@@ -189,6 +189,18 @@ export const TOOLS: Tool[] = [
 
   // PDF Suite
   {
+    id: 'aadhaar-id-card-printer',
+    name: 'Aadhaar & ID Card Print Maker (Both Sides)',
+    slug: 'aadhaar-id-card-printer',
+    category: 'pdf',
+    professions: ['lawyers', 'teachers', 'doctors', 'drivers', 'real-estate', 'finance'],
+    description: 'Upload e-Aadhaar PDF or card photos (Front & Back). Automatically crops and formats both sides to standard wallet card size (85.6 × 54 mm) on an A4 page for instant printing & lamination.',
+    keywords: ['aadhaar print online', 'aadhaar card both side print', 'print e aadhaar pdf', 'id card front back print a4', 'pan card print maker', 'aadhaar crop for print'],
+    icon: 'CreditCardIcon',
+    isPopular: true,
+    badge: 'Daily / Aadhaar',
+  },
+  {
     id: 'ocr-text-extractor',
     name: 'OCR Document & Image Text Scanner',
     slug: 'ocr-text-extractor',

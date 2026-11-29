@@ -43,7 +43,8 @@ import {
   Calculator,
   UserCheck,
   Minimize2,
-  ScanText
+  ScanText,
+  CreditCard
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
 import AdBanner from '@/components/AdBanner';
@@ -130,7 +131,7 @@ function HomeContent() {
       return (
         tool.badge?.toLowerCase().includes('daily') || 
         tool.category === 'text' || 
-        ['whiteboard', 'ocr-text-extractor', 'compress-pdf', 'doc-scanner', 'qr-code-generator', 'password-generator', 'age-calculator', 'unit-converter', 'diff-checker', 'word-counter'].includes(tool.id)
+        ['aadhaar-id-card-printer', 'whiteboard', 'ocr-text-extractor', 'compress-pdf', 'doc-scanner', 'qr-code-generator', 'password-generator', 'age-calculator', 'unit-converter', 'diff-checker', 'word-counter'].includes(tool.id)
       );
     }
     if (selectedCategory === 'business') return tool.category === 'business';
@@ -173,6 +174,7 @@ function HomeContent() {
       case 'RotateCwIcon': return <RotateCw className="w-6 h-6 text-sky-600" />;
       case 'Minimize2Icon': return <Minimize2 className="w-6 h-6 text-emerald-600" />;
       case 'ScanTextIcon': return <ScanText className="w-6 h-6 text-indigo-600" />;
+      case 'CreditCardIcon': return <CreditCard className="w-6 h-6 text-emerald-600" />;
       default: return <Sparkles className="w-6 h-6 text-indigo-500" />;
     }
   };
