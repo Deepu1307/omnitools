@@ -20,7 +20,11 @@ import {
   Sliders, 
   AlertCircle,
   Eye,
-  RefreshCw
+  RefreshCw,
+  ZoomIn,
+  ZoomOut,
+  X,
+  Maximize2
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
@@ -35,6 +39,7 @@ declare global {
 
 type InputMode = 'single-doc' | 'two-photos';
 type PrintLayout = 'side-by-side' | 'stacked' | 'double-set';
+type VerticalPlacement = 'top' | 'center' | 'custom';
 
 interface CropBox {
   x: number; // percentage (0 - 100)
@@ -55,10 +60,9 @@ export default function AadhaarIdCardPrinterPage() {
   const [isPasswordRequired, setIsPasswordRequired] = useState<boolean>(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
-  // Crop boxes for single doc mode (in percentage of rendered document)
-  // Standard UIDAI e-Aadhaar has cards at the bottom: Left (Front), Right (Back)
-  const [frontCrop, setFrontCrop] = useState<CropBox>({ x: 5, y: 70, width: 44, height: 27 });
-  const [backCrop, setBackCrop] = useState<CropBox>({ x: 51, y: 70, width: 44, height: 27 });
+  // Calibrated UIDAI e-Aadhaar crop boxes (percentage of rendered document)
+  const [frontCrop, setFrontCrop] = useState<CropBox>({ x: 4.5, y: 70.5, width: 44.5, height: 27.5 });
+  const [backCrop, setBackCrop] = useState<CropBox>({ x: 50.5, y: 70.5, width: 44.5, height: 27.5 });
   const [activeCropSelect, setActiveCropSelect] = useState<'front' | 'back'>('front');
 
   // Two photos mode
@@ -67,8 +71,14 @@ export default function AadhaarIdCardPrinterPage() {
   const [frontRotation, setFrontRotation] = useState<number>(0);
   const [backRotation, setBackRotation] = useState<number>(0);
 
+  // Layout & Margin Controls (Addressing user feedback for margins, padding, size)
+  const [verticalPlacement, setVerticalPlacement] = useState<VerticalPlacement>('top');
+  const [topMarginMm, setTopMarginMm] = useState<number>(30); // 10mm - 180mm
+  const [cardGapMm, setCardGapMm] = useState<number>(0); // 0mm - 40mm
+  const [cardScalePct, setCardScalePct] = useState<number>(100); // 80% - 150%
+  const [includePageGuide, setIncludePageGuide] = useState<boolean>(true); // Title & instruction text
+
   // Enhancement options
-  const [enhanceContrast, setEnhanceContrast] = useState<boolean>(true);
   const [showCutMarks, setShowCutMarks] = useState<boolean>(true);
   const [roundedCorners, setRoundedCorners] = useState<boolean>(false);
 
@@ -76,10 +86,13 @@ export default function AadhaarIdCardPrinterPage() {
   const [previewSheetUrl, setPreviewSheetUrl] = useState<string | null>(null);
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
 
+  // High-Res Zoom / Preview Modal
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
+  const [modalZoom, setModalZoom] = useState<number>(1);
+
   const singleFileInputRef = useRef<HTMLInputElement>(null);
   const frontPhotoInputRef = useRef<HTMLInputElement>(null);
   const backPhotoInputRef = useRef<HTMLInputElement>(null);
-  const printSheetCanvasRef = useRef<HTMLCanvasElement>(null);
 
   // Load PDF.js dynamically
   const ensurePdfJs = async (): Promise<any> => {
@@ -124,7 +137,7 @@ export default function AadhaarIdCardPrinterPage() {
           const pdfDoc = await loadingTask.promise;
           const page = await pdfDoc.getPage(1);
           
-          // Render page to high-res canvas (scale 2.0 = ~150-200 DPI for editing)
+          // Render page to high-res canvas (scale 2.2 = crisp text for editing)
           const viewport = page.getViewport({ scale: 2.2 });
           const canvas = document.createElement('canvas');
           canvas.width = viewport.width;
@@ -162,10 +175,9 @@ export default function AadhaarIdCardPrinterPage() {
 
   // Preset crop alignments for standard e-Aadhaar
   const applyAadhaarPreset = () => {
-    // Standard UIDAI e-Aadhaar: Card section is in bottom 28% of page
-    // Front card is on left (approx 5% to 48%), Back card is on right (approx 52% to 95%)
-    setFrontCrop({ x: 4.8, y: 70.8, width: 44.2, height: 27.2 });
-    setBackCrop({ x: 51.0, y: 70.8, width: 44.2, height: 27.2 });
+    // Calibrated exactly to official UIDAI e-Aadhaar
+    setFrontCrop({ x: 4.5, y: 70.5, width: 44.5, height: 27.5 });
+    setBackCrop({ x: 50.5, y: 70.5, width: 44.5, height: 27.5 });
   };
 
   const applyTopBottomPreset = () => {
@@ -251,8 +263,7 @@ export default function AadhaarIdCardPrinterPage() {
         }
       }
 
-      // Standard A4 Canvas Dimensions at 300 DPI
-      // 210mm x 297mm => 2480 x 3508 pixels
+      // Standard A4 Canvas Dimensions at 300 DPI: 210mm x 297mm => 2480 x 3508 pixels
       const sheetWidth = 2480;
       const sheetHeight = 3508;
       const sheetCanvas = document.createElement('canvas');
@@ -265,11 +276,12 @@ export default function AadhaarIdCardPrinterPage() {
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, sheetWidth, sheetHeight);
 
-      // Card Dimensions in 300 DPI pixels:
+      // Card Dimensions in 300 DPI pixels (1 mm = 11.811 pixels at 300 DPI)
       // Standard CR-80 ID card: 85.6mm x 54.0mm
-      // 1 mm = 11.811 pixels at 300 DPI
-      const cardWidth = Math.round(85.6 * 11.811);  // ~1011 pixels
-      const cardHeight = Math.round(54.0 * 11.811); // ~638 pixels
+      const scaleMultiplier = cardScalePct / 100;
+      const cardWidth = Math.round(85.6 * 11.811 * scaleMultiplier);
+      const cardHeight = Math.round(54.0 * 11.811 * scaleMultiplier);
+      const gapPx = Math.round(cardGapMm * 11.811);
 
       // Helper to draw a single card
       const drawCard = (cardCanvas: HTMLCanvasElement | null, x: number, y: number, label: string) => {
@@ -277,7 +289,7 @@ export default function AadhaarIdCardPrinterPage() {
 
         ctx.save();
         if (roundedCorners) {
-          const radius = 35; // ~3mm rounded corners
+          const radius = Math.round(35 * scaleMultiplier); // ~3mm rounded corners
           ctx.beginPath();
           ctx.moveTo(x + radius, y);
           ctx.lineTo(x + cardWidth - radius, y);
@@ -325,62 +337,83 @@ export default function AadhaarIdCardPrinterPage() {
         }
       };
 
+      // Determine Starting Vertical Position based on user placement preference
+      let startY: number;
+      if (verticalPlacement === 'center') {
+        if (printLayout === 'stacked') {
+          const totalContentHeight = cardHeight * 2 + gapPx;
+          startY = Math.round((sheetHeight - totalContentHeight) / 2);
+        } else {
+          startY = Math.round((sheetHeight - cardHeight) / 2);
+        }
+      } else if (verticalPlacement === 'top') {
+        startY = Math.round(30 * 11.811); // Clean 30mm from top margin
+      } else {
+        startY = Math.round(topMarginMm * 11.811);
+      }
+
       // Layout Placement logic
       if (printLayout === 'side-by-side') {
         // Front and Back placed horizontally side by side for folding & lamination
-        // Total width = cardWidth * 2
-        const startX = Math.round((sheetWidth - (cardWidth * 2)) / 2);
-        const startY = Math.round(sheetHeight * 0.18); // placed nicely in top 1/3
+        const totalWidth = (cardWidth * 2) + gapPx;
+        const startX = Math.round((sheetWidth - totalWidth) / 2);
 
         drawCard(frontCanvas, startX, startY, 'FRONT');
-        drawCard(backCanvas, startX + cardWidth, startY, 'BACK');
+        drawCard(backCanvas, startX + cardWidth + gapPx, startY, 'BACK');
 
-        // Central vertical fold line (dashed)
-        ctx.save();
-        ctx.strokeStyle = '#cbd5e1';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([12, 8]);
-        ctx.beginPath();
-        ctx.moveTo(startX + cardWidth, startY - 20);
-        ctx.lineTo(startX + cardWidth, startY + cardHeight + 20);
-        ctx.stroke();
-        ctx.restore();
+        // Central vertical fold line (dashed) when gap is small/zero
+        if (gapPx <= 15) {
+          ctx.save();
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([12, 8]);
+          ctx.beginPath();
+          ctx.moveTo(startX + cardWidth + (gapPx / 2), startY - 20);
+          ctx.lineTo(startX + cardWidth + (gapPx / 2), startY + cardHeight + 20);
+          ctx.stroke();
+          ctx.restore();
+        }
 
-        // Print header & instructions
-        ctx.fillStyle = '#64748b';
-        ctx.font = 'bold 32px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Aadhaar / ID Card Printable Format (Standard 85.6 × 54.0 mm)', sheetWidth / 2, startY - 70);
-        ctx.font = '24px sans-serif';
-        ctx.fillStyle = '#94a3b8';
-        ctx.fillText('Cut along outer solid border • Fold along center dotted line • Laminate for wallet card', sheetWidth / 2, startY + cardHeight + 80);
+        // Print header & instructions if enabled
+        if (includePageGuide) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = 'bold 30px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`Aadhaar / ID Card Printable Format (${Math.round(85.6 * scaleMultiplier)} × ${Math.round(54.0 * scaleMultiplier)} mm)`, sheetWidth / 2, startY - 60);
+          ctx.font = '22px sans-serif';
+          ctx.fillStyle = '#94a3b8';
+          ctx.fillText('Cut along outer solid border • Fold along center dotted line • Laminate for wallet card', sheetWidth / 2, startY + cardHeight + 70);
+        }
       } else if (printLayout === 'stacked') {
         // Standard Xerox / Document submission format (Front on top, Back on bottom centered)
         const startX = Math.round((sheetWidth - cardWidth) / 2);
-        const startY1 = Math.round(sheetHeight * 0.15);
-        const gap = 80;
-        const startY2 = startY1 + cardHeight + gap;
+        const effectiveGap = gapPx > 0 ? gapPx : Math.round(15 * 11.811); // default 15mm gap
+        const startY1 = startY;
+        const startY2 = startY1 + cardHeight + effectiveGap;
 
         drawCard(frontCanvas, startX, startY1, 'FRONT');
         drawCard(backCanvas, startX, startY2, 'BACK');
 
-        ctx.fillStyle = '#64748b';
-        ctx.font = 'bold 30px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('OFFICIAL IDENTITY DOCUMENT COPY', sheetWidth / 2, startY1 - 60);
+        if (includePageGuide) {
+          ctx.fillStyle = '#64748b';
+          ctx.font = 'bold 30px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('OFFICIAL IDENTITY DOCUMENT COPY', sheetWidth / 2, startY1 - 50);
+        }
       } else if (printLayout === 'double-set') {
         // Two complete sets on one sheet to save paper
-        const startX = Math.round((sheetWidth - (cardWidth * 2)) / 2);
-        const set1Y = Math.round(sheetHeight * 0.12);
+        const totalWidth = (cardWidth * 2) + gapPx;
+        const startX = Math.round((sheetWidth - totalWidth) / 2);
+        const set1Y = Math.round(sheetHeight * 0.10);
         const set2Y = Math.round(sheetHeight * 0.52);
 
         // Set 1
         drawCard(frontCanvas, startX, set1Y, 'FRONT 1');
-        drawCard(backCanvas, startX + cardWidth, set1Y, 'BACK 1');
+        drawCard(backCanvas, startX + cardWidth + gapPx, set1Y, 'BACK 1');
 
         // Set 2
         drawCard(frontCanvas, startX, set2Y, 'FRONT 2');
-        drawCard(backCanvas, startX + cardWidth, set2Y, 'BACK 2');
+        drawCard(backCanvas, startX + cardWidth + gapPx, set2Y, 'BACK 2');
 
         // Divider line between sets
         ctx.save();
@@ -388,17 +421,19 @@ export default function AadhaarIdCardPrinterPage() {
         ctx.lineWidth = 2;
         ctx.setLineDash([20, 15]);
         ctx.beginPath();
-        ctx.moveTo(100, Math.round(sheetHeight * 0.45));
-        ctx.lineTo(sheetWidth - 100, Math.round(sheetHeight * 0.45));
+        ctx.moveTo(100, Math.round(sheetHeight * 0.46));
+        ctx.lineTo(sheetWidth - 100, Math.round(sheetHeight * 0.46));
         ctx.stroke();
         ctx.restore();
       }
 
       // Footer note
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '22px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('Generated privately in-browser by LocalKit.online • Zero Cloud Storage • Exact 1:1 Scale', sheetWidth / 2, sheetHeight - 80);
+      if (includePageGuide) {
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '20px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Generated privately in-browser by LocalKit.online • Zero Cloud Storage • Scale 1:1', sheetWidth / 2, sheetHeight - 60);
+      }
 
       const previewDataUrl = sheetCanvas.toDataURL('image/png', 0.95);
       setPreviewSheetUrl(previewDataUrl);
@@ -414,7 +449,23 @@ export default function AadhaarIdCardPrinterPage() {
     if (docCanvasUrl || (frontPhotoUrl || backPhotoUrl)) {
       generatePrintSheet();
     }
-  }, [docCanvasUrl, frontCrop, backCrop, frontPhotoUrl, backPhotoUrl, frontRotation, backRotation, printLayout, showCutMarks, roundedCorners]);
+  }, [
+    docCanvasUrl, 
+    frontCrop, 
+    backCrop, 
+    frontPhotoUrl, 
+    backPhotoUrl, 
+    frontRotation, 
+    backRotation, 
+    printLayout, 
+    showCutMarks, 
+    roundedCorners,
+    verticalPlacement,
+    topMarginMm,
+    cardGapMm,
+    cardScalePct,
+    includePageGuide
+  ]);
 
   // Export to High-Res Print-Ready PDF
   const handleExportPdf = async () => {
@@ -496,8 +547,19 @@ export default function AadhaarIdCardPrinterPage() {
     printWindow.document.close();
   };
 
+  // Close modal on Escape key
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isPreviewModalOpen) {
+        setIsPreviewModalOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isPreviewModalOpen]);
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
       {/* Top Navigation */}
       <div className="flex items-center justify-between mb-6">
         <Link
@@ -520,7 +582,7 @@ export default function AadhaarIdCardPrinterPage() {
           Aadhaar & ID Card Print Maker
         </h1>
         <p className="text-sm text-slate-500 mt-1 max-w-3xl">
-          Upload your e-Aadhaar PDF or ID photos. Automatically crops and aligns Front & Back to exact physical wallet card scale (85.6 × 54 mm) on an A4 sheet for instant lamination or Xerox submission.
+          Upload your e-Aadhaar PDF or ID photos. Automatically crops, aligns, and adjusts margins on an A4 sheet for physical lamination or clean official document Xerox submission.
         </p>
       </div>
 
@@ -550,7 +612,7 @@ export default function AadhaarIdCardPrinterPage() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Left Column: Upload & Card Adjustments */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-6 space-y-6">
           {inputMode === 'single-doc' ? (
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -580,7 +642,7 @@ export default function AadhaarIdCardPrinterPage() {
                   {docFile ? docFile.name : 'Click or Drag & Drop e-Aadhaar PDF or Image'}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Supports UIDAI PDF, JPEG, PNG • Password Protected PDFs handled
+                  Supports UIDAI PDF, JPEG, PNG • Password Protected PDFs handled locally
                 </p>
               </div>
 
@@ -619,8 +681,8 @@ export default function AadhaarIdCardPrinterPage() {
               {docCanvasUrl && (
                 <div className="space-y-4 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-800">Quick Crop Presets</label>
-                    <div className="flex items-center gap-1">
+                    <label className="text-xs font-bold text-slate-800">Crop Alignment Presets</label>
+                    <div className="flex items-center gap-1.5">
                       <button
                         onClick={applyAadhaarPreset}
                         className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors"
@@ -641,7 +703,7 @@ export default function AadhaarIdCardPrinterPage() {
                     <img 
                       src={docCanvasUrl} 
                       alt="Uploaded Document" 
-                      className="w-full h-auto block max-h-[340px] object-contain mx-auto" 
+                      className="w-full h-auto block max-h-[320px] object-contain mx-auto" 
                     />
                     {/* Front Card Overlay Box (Green) */}
                     <div
@@ -684,59 +746,128 @@ export default function AadhaarIdCardPrinterPage() {
                     </div>
                   </div>
 
-                  {/* Fine Adjustment Sliders */}
-                  <div className="p-3 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5">
+                  {/* Detailed 4-Way Crop Adjustment Sliders */}
+                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-700">
-                        Adjusting: {activeCropSelect === 'front' ? '🟢 Front Card' : '🔵 Back Card'}
+                      <span className="font-bold text-slate-800">
+                        Fine-Tuning: {activeCropSelect === 'front' ? '🟢 Front Side Card' : '🔵 Back Side Card'}
                       </span>
-                      <div className="flex gap-1">
+                      <div className="flex gap-1.5">
                         <button
                           onClick={() => setActiveCropSelect('front')}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${activeCropSelect === 'front' ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'}`}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                            activeCropSelect === 'front' 
+                              ? 'bg-emerald-600 text-white shadow-2xs' 
+                              : 'bg-white border border-slate-200 text-slate-600'
+                          }`}
                         >
-                          Front
+                          Select Front
                         </button>
                         <button
                           onClick={() => setActiveCropSelect('back')}
-                          className={`px-2 py-0.5 rounded text-[10px] font-bold ${activeCropSelect === 'back' ? 'bg-sky-600 text-white' : 'bg-slate-200 text-slate-600'}`}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                            activeCropSelect === 'back' 
+                              ? 'bg-sky-600 text-white shadow-2xs' 
+                              : 'bg-white border border-slate-200 text-slate-600'
+                          }`}
                         >
-                          Back
+                          Select Back
                         </button>
                       </div>
                     </div>
 
-                    {/* Vertical position slider */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <span className="w-12 shrink-0">Vertical:</span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="80"
-                        value={activeCropSelect === 'front' ? frontCrop.y : backCrop.y}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, y: val });
-                          else setBackCrop({ ...backCrop, y: val });
-                        }}
-                        className="flex-1 accent-indigo-600"
-                      />
-                    </div>
-                    {/* Horizontal position slider */}
-                    <div className="flex items-center gap-2 text-[11px] text-slate-600">
-                      <span className="w-12 shrink-0">Horiz:</span>
-                      <input
-                        type="range"
-                        min="0"
-                        max="70"
-                        value={activeCropSelect === 'front' ? frontCrop.x : backCrop.x}
-                        onChange={(e) => {
-                          const val = parseFloat(e.target.value);
-                          if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, x: val });
-                          else setBackCrop({ ...backCrop, x: val });
-                        }}
-                        className="flex-1 accent-indigo-600"
-                      />
+                    <div className="grid grid-cols-2 gap-3 text-[11px] text-slate-600">
+                      {/* Vertical Y */}
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <span>Top Position (Y):</span>
+                          <span className="font-mono text-slate-800">
+                            {activeCropSelect === 'front' ? frontCrop.y : backCrop.y}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="85"
+                          step="0.5"
+                          value={activeCropSelect === 'front' ? frontCrop.y : backCrop.y}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, y: val });
+                            else setBackCrop({ ...backCrop, y: val });
+                          }}
+                          className="w-full accent-indigo-600"
+                        />
+                      </div>
+
+                      {/* Horizontal X */}
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <span>Left Position (X):</span>
+                          <span className="font-mono text-slate-800">
+                            {activeCropSelect === 'front' ? frontCrop.x : backCrop.x}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min="0"
+                          max="70"
+                          step="0.5"
+                          value={activeCropSelect === 'front' ? frontCrop.x : backCrop.x}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, x: val });
+                            else setBackCrop({ ...backCrop, x: val });
+                          }}
+                          className="w-full accent-indigo-600"
+                        />
+                      </div>
+
+                      {/* Width */}
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <span>Card Width:</span>
+                          <span className="font-mono text-slate-800">
+                            {activeCropSelect === 'front' ? frontCrop.width : backCrop.width}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min="20"
+                          max="60"
+                          step="0.5"
+                          value={activeCropSelect === 'front' ? frontCrop.width : backCrop.width}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, width: val });
+                            else setBackCrop({ ...backCrop, width: val });
+                          }}
+                          className="w-full accent-indigo-600"
+                        />
+                      </div>
+
+                      {/* Height */}
+                      <div>
+                        <div className="flex justify-between mb-1">
+                          <span>Card Height:</span>
+                          <span className="font-mono text-slate-800">
+                            {activeCropSelect === 'front' ? frontCrop.height : backCrop.height}%
+                          </span>
+                        </div>
+                        <input
+                          type="range"
+                          min="15"
+                          max="45"
+                          step="0.5"
+                          value={activeCropSelect === 'front' ? frontCrop.height : backCrop.height}
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, height: val });
+                            else setBackCrop({ ...backCrop, height: val });
+                          }}
+                          className="w-full accent-indigo-600"
+                        />
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -838,19 +969,31 @@ export default function AadhaarIdCardPrinterPage() {
             </div>
           )}
 
-          {/* Layout & Print Preferences */}
-          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-4">
-            <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
-              <Sliders className="w-4 h-4 text-indigo-600" />
-              A4 Sheet Layout & Options
-            </h3>
+          {/* User Controls: Margins, Padding, Sizing & Alignment */}
+          <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Sliders className="w-4 h-4 text-indigo-600" />
+                A4 Margin, Spacing & Size Controls
+              </h3>
+              <button
+                onClick={generatePrintSheet}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+              >
+                <RefreshCw className="w-3 h-3" />
+                <span>Update Preview</span>
+              </button>
+            </div>
 
             {/* Layout Mode Selector */}
             <div className="space-y-2">
-              <label className="text-xs font-semibold text-slate-600">Print Alignment Format:</label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label className="text-xs font-semibold text-slate-600">Print Format:</label>
+              <div className="grid grid-cols-3 gap-2">
                 <button
-                  onClick={() => setPrintLayout('side-by-side')}
+                  onClick={() => {
+                    setPrintLayout('side-by-side');
+                    setCardGapMm(0);
+                  }}
                   className={`p-2.5 rounded-xl border text-left transition-all ${
                     printLayout === 'side-by-side'
                       ? 'border-indigo-600 bg-indigo-50/60 text-indigo-900 font-bold'
@@ -858,11 +1001,14 @@ export default function AadhaarIdCardPrinterPage() {
                   }`}
                 >
                   <p className="text-xs">Fold & Laminate</p>
-                  <p className="text-[10px] text-slate-500 font-normal">Side-by-side with fold line</p>
+                  <p className="text-[10px] text-slate-500 font-normal">Side-by-side</p>
                 </button>
 
                 <button
-                  onClick={() => setPrintLayout('stacked')}
+                  onClick={() => {
+                    setPrintLayout('stacked');
+                    if (cardGapMm === 0) setCardGapMm(15);
+                  }}
                   className={`p-2.5 rounded-xl border text-left transition-all ${
                     printLayout === 'stacked'
                       ? 'border-indigo-600 bg-indigo-50/60 text-indigo-900 font-bold'
@@ -870,7 +1016,7 @@ export default function AadhaarIdCardPrinterPage() {
                   }`}
                 >
                   <p className="text-xs">Stacked Xerox</p>
-                  <p className="text-[10px] text-slate-500 font-normal">Vertical document copy</p>
+                  <p className="text-[10px] text-slate-500 font-normal">Vertical format</p>
                 </button>
 
                 <button
@@ -881,20 +1027,129 @@ export default function AadhaarIdCardPrinterPage() {
                       : 'border-slate-200 hover:bg-slate-50 text-slate-700 text-xs'
                   }`}
                 >
-                  <p className="text-xs">2 Sets (Save Paper)</p>
-                  <p className="text-[10px] text-slate-500 font-normal">Double copy on 1 page</p>
+                  <p className="text-xs">2 Sets</p>
+                  <p className="text-[10px] text-slate-500 font-normal">Save paper</p>
                 </button>
+              </div>
+            </div>
+
+            {/* Vertical Margin & Position on A4 Sheet */}
+            <div className="space-y-2">
+              <label className="text-xs font-semibold text-slate-600">Vertical Margin on Page:</label>
+              <div className="grid grid-cols-3 gap-2 mb-2">
+                <button
+                  onClick={() => {
+                    setVerticalPlacement('top');
+                    setTopMarginMm(25);
+                  }}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                    verticalPlacement === 'top'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Top Margin (25mm)
+                </button>
+                <button
+                  onClick={() => setVerticalPlacement('center')}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                    verticalPlacement === 'center'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Center of Page
+                </button>
+                <button
+                  onClick={() => setVerticalPlacement('custom')}
+                  className={`py-1.5 px-2 rounded-lg text-xs font-semibold border transition-colors ${
+                    verticalPlacement === 'custom'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  Custom Margin
+                </button>
+              </div>
+
+              {verticalPlacement === 'custom' && (
+                <div className="flex items-center gap-3 text-xs text-slate-600 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+                  <span className="w-24 shrink-0">Top Padding:</span>
+                  <input
+                    type="range"
+                    min="10"
+                    max="160"
+                    step="5"
+                    value={topMarginMm}
+                    onChange={(e) => setTopMarginMm(parseInt(e.target.value))}
+                    className="flex-1 accent-indigo-600"
+                  />
+                  <span className="font-mono text-slate-800 w-12 text-right">{topMarginMm} mm</span>
+                </div>
+              )}
+            </div>
+
+            {/* Card Spacing & Gap Slider */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>Card Separation Gap:</span>
+                <span className="font-mono font-bold text-slate-800">
+                  {cardGapMm === 0 ? '0 mm (Seamless Fold)' : `${cardGapMm} mm`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="35"
+                step="2"
+                value={cardGapMm}
+                onChange={(e) => setCardGapMm(parseInt(e.target.value))}
+                className="w-full accent-indigo-600"
+              />
+            </div>
+
+            {/* Card Scale Slider */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-slate-600">
+                <span>Card Print Scale:</span>
+                <span className="font-mono font-bold text-slate-800">
+                  {cardScalePct}% {cardScalePct === 100 ? '(Exact 85.6 × 54 mm)' : '(Enlarged)'}
+                </span>
+              </div>
+              <input
+                type="range"
+                min="85"
+                max="140"
+                step="5"
+                value={cardScalePct}
+                onChange={(e) => setCardScalePct(parseInt(e.target.value))}
+                className="w-full accent-indigo-600"
+              />
+              <div className="flex justify-between text-[10px] text-slate-400">
+                <span>85% (Compact)</span>
+                <span>100% (Standard Physical Card)</span>
+                <span>140% (Large Xerox)</span>
               </div>
             </div>
 
             {/* Toggles */}
             <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
               <label className="flex items-center justify-between cursor-pointer py-1">
-                <span className="text-slate-700 font-medium">Show Scissor Cut Marks & Border</span>
+                <span className="text-slate-700 font-medium">Show Scissor Cut Marks & Outer Border</span>
                 <input
                   type="checkbox"
                   checked={showCutMarks}
                   onChange={(e) => setShowCutMarks(e.target.checked)}
+                  className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 accent-indigo-600"
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer py-1">
+                <span className="text-slate-700 font-medium">Include Title & Cutting Guide Instructions</span>
+                <input
+                  type="checkbox"
+                  checked={includePageGuide}
+                  onChange={(e) => setIncludePageGuide(e.target.checked)}
                   className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 accent-indigo-600"
                 />
               </label>
@@ -913,7 +1168,7 @@ export default function AadhaarIdCardPrinterPage() {
         </div>
 
         {/* Right Column: Live Printable Sheet Preview & Action Bar */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className="lg:col-span-6 space-y-4">
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
               <div>
@@ -922,12 +1177,21 @@ export default function AadhaarIdCardPrinterPage() {
                   Print-Ready A4 Sheet Preview
                 </h2>
                 <p className="text-xs text-slate-500">
-                  Exact standard physical card scale: <strong>85.6 mm × 54.0 mm</strong>
+                  Scaled size: <strong>{Math.round(85.6 * (cardScalePct / 100))} mm × {Math.round(54.0 * (cardScalePct / 100))} mm</strong>
                 </p>
               </div>
 
               {/* Action Buttons */}
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsPreviewModalOpen(true)}
+                  disabled={!previewSheetUrl}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold shadow-2xs disabled:opacity-40 transition-colors"
+                  title="Open high-resolution full page preview modal"
+                >
+                  <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Preview</span>
+                </button>
                 <button
                   onClick={handleDirectPrint}
                   disabled={!previewSheetUrl}
@@ -948,15 +1212,26 @@ export default function AadhaarIdCardPrinterPage() {
             </div>
 
             {/* A4 Sheet Container */}
-            <div className="relative bg-slate-100 p-4 rounded-2xl flex justify-center items-center min-h-[460px] overflow-hidden border border-slate-200/80">
+            <div className="relative bg-slate-100 p-4 rounded-2xl flex justify-center items-center min-h-[480px] overflow-hidden border border-slate-200/80 group">
               {previewSheetUrl ? (
-                <div className="bg-white shadow-2xl rounded border border-slate-200 max-w-full overflow-hidden transition-all duration-300">
-                  <img
-                    src={previewSheetUrl}
-                    alt="A4 ID Card Print Preview"
-                    className="max-h-[600px] w-auto h-auto object-contain block mx-auto"
-                  />
-                </div>
+                <>
+                  <div className="bg-white shadow-2xl rounded border border-slate-200 max-w-full overflow-hidden transition-all duration-300">
+                    <img
+                      src={previewSheetUrl}
+                      alt="A4 ID Card Print Preview"
+                      className="max-h-[600px] w-auto h-auto object-contain block mx-auto cursor-zoom-in"
+                      onClick={() => setIsPreviewModalOpen(true)}
+                    />
+                  </div>
+                  {/* Floating Zoom Button */}
+                  <button
+                    onClick={() => setIsPreviewModalOpen(true)}
+                    className="absolute top-6 right-6 p-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 shadow-md border border-slate-200/80 hover:text-indigo-600 transition-all z-10"
+                    title="Click to Zoom / Full Preview"
+                  >
+                    <ZoomIn className="w-4 h-4" />
+                  </button>
+                </>
               ) : (
                 <div className="text-center py-12 px-4 max-w-sm">
                   <CreditCard className="w-12 h-12 text-slate-300 mx-auto mb-3 stroke-[1.5]" />
@@ -984,6 +1259,100 @@ export default function AadhaarIdCardPrinterPage() {
           </div>
         </div>
       </div>
+
+      {/* High-Resolution Full-Screen Preview Modal */}
+      {isPreviewModalOpen && previewSheetUrl && (
+        <div 
+          className="fixed inset-0 z-50 bg-slate-900/80 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-fadeIn"
+          onClick={() => setIsPreviewModalOpen(false)}
+        >
+          {/* Modal Top Bar */}
+          <div 
+            className="flex items-center justify-between bg-white rounded-2xl px-5 py-3 shadow-xl max-w-5xl mx-auto w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3">
+              <CreditCard className="w-5 h-5 text-indigo-600" />
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">A4 Document Print Preview (High Resolution)</h3>
+                <p className="text-[11px] text-slate-500">Inspect exact text clarity, photo sharpness, and cutting borders</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl mr-2">
+                <button
+                  onClick={() => setModalZoom((z) => Math.max(0.6, z - 0.2))}
+                  className="p-1.5 rounded-lg text-slate-600 hover:bg-white transition-colors"
+                  title="Zoom Out"
+                >
+                  <ZoomOut className="w-4 h-4" />
+                </button>
+                <span className="text-xs font-mono font-bold px-1.5 text-slate-700">{Math.round(modalZoom * 100)}%</span>
+                <button
+                  onClick={() => setModalZoom((z) => Math.min(2.5, z + 0.2))}
+                  className="p-1.5 rounded-lg text-slate-600 hover:bg-white transition-colors"
+                  title="Zoom In"
+                >
+                  <ZoomIn className="w-4 h-4" />
+                </button>
+                <button
+                  onClick={() => setModalZoom(1)}
+                  className="px-2 py-1 text-[11px] font-semibold text-slate-600 hover:bg-white rounded-lg transition-colors"
+                >
+                  Reset
+                </button>
+              </div>
+
+              <button
+                onClick={handleDirectPrint}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-black transition-colors"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>Print</span>
+              </button>
+
+              <button
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+
+              <button
+                onClick={() => setIsPreviewModalOpen(false)}
+                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-800 hover:bg-slate-100 transition-colors ml-2"
+                title="Close (Esc)"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Modal Preview Area */}
+          <div 
+            className="flex-1 overflow-auto flex items-center justify-center p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div 
+              style={{ transform: `scale(${modalZoom})`, transformOrigin: 'center center' }} 
+              className="bg-white shadow-2xl rounded-lg p-2 max-w-full transition-transform duration-200"
+            >
+              <img
+                src={previewSheetUrl}
+                alt="Full resolution print preview"
+                className="max-h-[80vh] w-auto h-auto object-contain block mx-auto"
+              />
+            </div>
+          </div>
+
+          {/* Modal Bottom Footer */}
+          <div className="text-center text-xs text-white/70">
+            Press <kbd className="px-1.5 py-0.5 rounded bg-white/20 text-white font-mono">Esc</kbd> or click outside to exit preview
+          </div>
+        </div>
+      )}
 
       <div className="mt-12">
         <AdBanner slot="bottom-content" />
