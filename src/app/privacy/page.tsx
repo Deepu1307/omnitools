@@ -6,6 +6,16 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Privacy Policy — 100% Private, Zero Cloud Uploads',
   description: 'LocalKit.online is architected with complete client-side privacy. Your files, images, PDFs, and calculations never leave your browser.',
+  alternates: {
+    canonical: 'https://localkit.online/privacy',
+  },
+  openGraph: {
+    title: 'Privacy Policy | LocalKit.online',
+    description: 'LocalKit.online is architected with complete client-side privacy. Your files, images, PDFs, and calculations never leave your browser.',
+    url: 'https://localkit.online/privacy',
+    siteName: 'LocalKit.online',
+    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+  },
 };
 
 export default function PrivacyPage() {

@@ -6,6 +6,16 @@ import { Metadata } from 'next';
 export const metadata: Metadata = {
   title: 'Terms of Service — LocalKit.online',
   description: 'Terms and conditions for utilizing the free, client-side web tools provided by LocalKit.online.',
+  alternates: {
+    canonical: 'https://localkit.online/terms',
+  },
+  openGraph: {
+    title: 'Terms of Service | LocalKit.online',
+    description: 'Terms and conditions for utilizing the free, client-side web tools provided by LocalKit.online.',
+    url: 'https://localkit.online/terms',
+    siteName: 'LocalKit.online',
+    images: [{ url: '/og-image.png', width: 1200, height: 630 }],
+  },
 };
 
 export default function TermsPage() {
