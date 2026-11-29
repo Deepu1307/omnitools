@@ -77,10 +77,9 @@ export default function AadhaarIdCardPrinterPage() {
   const [topMarginMm, setTopMarginMm] = useState<number>(15); // Reduced 15mm default margin
   const [cardGapMm, setCardGapMm] = useState<number>(0); // 0mm - 40mm
   const [cardScalePct, setCardScalePct] = useState<number>(100); // 85% - 130%
-  const [includePageGuide, setIncludePageGuide] = useState<boolean>(true); // Title & instruction text
 
-  // Enhancement options
-  const [showCutMarks, setShowCutMarks] = useState<boolean>(true);
+  // Clean Print Options (Zero watermarks, zero useless lines)
+  const [showCutMarks, setShowCutMarks] = useState<boolean>(true); // Faint hairline outline for scissors
   const [roundedCorners, setRoundedCorners] = useState<boolean>(false);
 
   // Generated printable preview
@@ -203,7 +202,6 @@ export default function AadhaarIdCardPrinterPage() {
     setTopMarginMm(15);
     setCardGapMm(0);
     setCardScalePct(100);
-    setIncludePageGuide(true);
     setShowCutMarks(true);
     setRoundedCorners(false);
     applyAadhaarPreset();
@@ -417,32 +415,11 @@ export default function AadhaarIdCardPrinterPage() {
         ctx.drawImage(cardCanvas, x, y, cardWidth, cardHeight);
         ctx.restore();
 
-        // Optional outer border and cut marks
+        // Optional clean hairline border for cutting guidance (no crosshairs or messy lines)
         if (showCutMarks) {
-          ctx.strokeStyle = '#94a3b8'; // Slate 400
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#cbd5e1'; // Very clean subtle light slate
+          ctx.lineWidth = 1;
           ctx.strokeRect(x, y, cardWidth, cardHeight);
-
-          // Corner guide marks (for easy cutting with ruler/scissors)
-          ctx.strokeStyle = '#64748b';
-          ctx.lineWidth = 3;
-          const markLen = 25;
-          // Top-left
-          ctx.beginPath();
-          ctx.moveTo(x - markLen, y); ctx.lineTo(x, y); ctx.lineTo(x, y - markLen);
-          ctx.stroke();
-          // Top-right
-          ctx.beginPath();
-          ctx.moveTo(x + cardWidth + markLen, y); ctx.lineTo(x + cardWidth, y); ctx.lineTo(x + cardWidth, y - markLen);
-          ctx.stroke();
-          // Bottom-left
-          ctx.beginPath();
-          ctx.moveTo(x - markLen, y + cardHeight); ctx.lineTo(x, y + cardHeight); ctx.lineTo(x, y + cardHeight + markLen);
-          ctx.stroke();
-          // Bottom-right
-          ctx.beginPath();
-          ctx.moveTo(x + cardWidth + markLen, y + cardHeight); ctx.lineTo(x + cardWidth, y + cardHeight); ctx.lineTo(x + cardWidth, y + cardHeight + markLen);
-          ctx.stroke();
         }
       };
 
@@ -467,7 +444,7 @@ export default function AadhaarIdCardPrinterPage() {
       const contentHeight = printLayout === 'stacked' ? (cardHeight * 2 + gapPx) : cardHeight;
       startY = Math.max(minSafeEdgePx, Math.min(startY, sheetHeight - contentHeight - minSafeEdgePx));
 
-      // Layout Placement logic
+      // Layout Placement logic - Clean print with ZERO distracting text or watermark lines
       if (printLayout === 'side-by-side') {
         // Front and Back placed horizontally side by side for folding & lamination
         const totalWidth = (cardWidth * 2) + gapPx;
@@ -477,30 +454,17 @@ export default function AadhaarIdCardPrinterPage() {
         drawCard(frontCanvas, startX, startY, 'FRONT');
         drawCard(backCanvas, startX + cardWidth + gapPx, startY, 'BACK');
 
-        // Central vertical fold line (dashed) when gap is small/zero
+        // Central vertical fold line (dashed) strictly within card height (no protrusion into paper)
         if (gapPx <= 15) {
           ctx.save();
           ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([12, 8]);
+          ctx.lineWidth = 1;
+          ctx.setLineDash([8, 6]);
           ctx.beginPath();
-          ctx.moveTo(startX + cardWidth + (gapPx / 2), startY - 20);
-          ctx.lineTo(startX + cardWidth + (gapPx / 2), startY + cardHeight + 20);
+          ctx.moveTo(startX + cardWidth + (gapPx / 2), startY);
+          ctx.lineTo(startX + cardWidth + (gapPx / 2), startY + cardHeight);
           ctx.stroke();
           ctx.restore();
-        }
-
-        // Print header & instructions if enabled
-        if (includePageGuide) {
-          ctx.fillStyle = '#64748b';
-          ctx.font = 'bold 26px sans-serif';
-          ctx.textAlign = 'center';
-          const headerY = Math.max(minSafeEdgePx + 15, startY - 35);
-          ctx.fillText(`Aadhaar / ID Card Printable Format (${Math.round(85.6 * scaleMultiplier)} × ${Math.round(54.0 * scaleMultiplier)} mm)`, sheetWidth / 2, headerY);
-          ctx.font = '20px sans-serif';
-          ctx.fillStyle = '#94a3b8';
-          const footerGuideY = Math.min(sheetHeight - minSafeEdgePx - 10, startY + cardHeight + 45);
-          ctx.fillText('Cut along outer solid border • Fold along center dotted line • Laminate for wallet card', sheetWidth / 2, footerGuideY);
         }
       } else if (printLayout === 'stacked') {
         // Standard Xerox / Document submission format (Front on top, Back on bottom centered)
@@ -511,14 +475,6 @@ export default function AadhaarIdCardPrinterPage() {
 
         drawCard(frontCanvas, startX, startY1, 'FRONT');
         drawCard(backCanvas, startX, startY2, 'BACK');
-
-        if (includePageGuide) {
-          ctx.fillStyle = '#64748b';
-          ctx.font = 'bold 26px sans-serif';
-          ctx.textAlign = 'center';
-          const headerY = Math.max(minSafeEdgePx + 15, startY1 - 35);
-          ctx.fillText('OFFICIAL IDENTITY DOCUMENT COPY', sheetWidth / 2, headerY);
-        }
       } else if (printLayout === 'double-set') {
         // Two complete sets on one sheet to save paper
         const totalWidth = (cardWidth * 2) + gapPx;
@@ -534,24 +490,16 @@ export default function AadhaarIdCardPrinterPage() {
         drawCard(frontCanvas, startX, set2Y, 'FRONT 2');
         drawCard(backCanvas, startX + cardWidth + gapPx, set2Y, 'BACK 2');
 
-        // Divider line between sets
+        // Subtle divider line strictly between sets
         ctx.save();
         ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([20, 15]);
+        ctx.lineWidth = 1;
+        ctx.setLineDash([12, 10]);
         ctx.beginPath();
-        ctx.moveTo(100, Math.round(sheetHeight * 0.45));
-        ctx.lineTo(sheetWidth - 100, Math.round(sheetHeight * 0.45));
+        ctx.moveTo(startX, Math.round(sheetHeight * 0.45));
+        ctx.lineTo(startX + totalWidth, Math.round(sheetHeight * 0.45));
         ctx.stroke();
         ctx.restore();
-      }
-
-      // Footer note
-      if (includePageGuide) {
-        ctx.fillStyle = '#94a3b8';
-        ctx.font = '18px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('Generated privately in-browser by LocalKit.online • Zero Cloud Storage • Scale 1:1 A4', sheetWidth / 2, sheetHeight - 40);
       }
 
       const previewDataUrl = sheetCanvas.toDataURL('image/png', 0.95);
@@ -582,8 +530,7 @@ export default function AadhaarIdCardPrinterPage() {
     verticalPlacement,
     topMarginMm,
     cardGapMm,
-    cardScalePct,
-    includePageGuide
+    cardScalePct
   ]);
 
   // Export to High-Res Print-Ready PDF
@@ -1387,7 +1334,10 @@ export default function AadhaarIdCardPrinterPage() {
             {/* Toggles */}
             <div className="pt-2 border-t border-slate-100 space-y-2 text-xs">
               <label className="flex items-center justify-between cursor-pointer py-1">
-                <span className="text-slate-700 font-medium">Show Scissor Cut Marks & Outer Border</span>
+                <div>
+                  <span className="text-slate-800 font-semibold block">Scissor Cutting Border (Thin Hairline)</span>
+                  <span className="text-[11px] text-slate-400">Subtle 1px border around card for cutting</span>
+                </div>
                 <input
                   type="checkbox"
                   checked={showCutMarks}
@@ -1397,17 +1347,10 @@ export default function AadhaarIdCardPrinterPage() {
               </label>
 
               <label className="flex items-center justify-between cursor-pointer py-1">
-                <span className="text-slate-700 font-medium">Include Title & Cutting Guide Instructions</span>
-                <input
-                  type="checkbox"
-                  checked={includePageGuide}
-                  onChange={(e) => setIncludePageGuide(e.target.checked)}
-                  className="rounded text-indigo-600 focus:ring-indigo-500 w-4 h-4 accent-indigo-600"
-                />
-              </label>
-
-              <label className="flex items-center justify-between cursor-pointer py-1">
-                <span className="text-slate-700 font-medium">PVC Rounded Corner Cutout Style</span>
+                <div>
+                  <span className="text-slate-800 font-semibold block">PVC Rounded Corners</span>
+                  <span className="text-[11px] text-slate-400">Smooth rounded corners for ID card pouch</span>
+                </div>
                 <input
                   type="checkbox"
                   checked={roundedCorners}
