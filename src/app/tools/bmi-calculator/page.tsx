@@ -18,25 +18,45 @@ export default function BmiCalculatorPage() {
   const [unitSystem, setUnitSystem] = useState<'metric' | 'imperial'>('metric');
   
   // Metric inputs
-  const [heightCm, setHeightCm] = useState<number>(175);
-  const [weightKg, setWeightKg] = useState<number>(70);
+  const [heightCm, setHeightCm] = useState<number | ''>(175);
+  const [weightKg, setWeightKg] = useState<number | ''>(70);
 
   // Imperial inputs
-  const [heightFeet, setHeightFeet] = useState<number>(5);
-  const [heightInches, setHeightInches] = useState<number>(9);
-  const [weightLbs, setWeightLbs] = useState<number>(155);
+  const [heightFeet, setHeightFeet] = useState<number | ''>(5);
+  const [heightInches, setHeightInches] = useState<number | ''>(9);
+  const [weightLbs, setWeightLbs] = useState<number | ''>(154);
+
+  const handleUnitSystemChange = (newSys: 'metric' | 'imperial') => {
+    if (newSys === unitSystem) return;
+    if (newSys === 'imperial') {
+      const cm = Number(heightCm) || 175;
+      const totalIn = Math.round(cm / 2.54);
+      setHeightFeet(Math.floor(totalIn / 12));
+      setHeightInches(totalIn % 12);
+      const kg = Number(weightKg) || 70;
+      setWeightLbs(Math.round(kg * 2.20462));
+    } else {
+      const ft = Number(heightFeet) || 5;
+      const inch = Number(heightInches) || 9;
+      const totalIn = ft * 12 + inch;
+      setHeightCm(Math.round(totalIn * 2.54));
+      const lbs = Number(weightLbs) || 154;
+      setWeightKg(Math.round(lbs / 2.20462));
+    }
+    setUnitSystem(newSys);
+  };
 
   const calculateBmi = () => {
     let hMeters = 0;
     let wKg = 0;
 
     if (unitSystem === 'metric') {
-      hMeters = heightCm / 100;
-      wKg = weightKg;
+      hMeters = (Number(heightCm) || 0) / 100;
+      wKg = Number(weightKg) || 0;
     } else {
-      const totalInches = heightFeet * 12 + heightInches;
+      const totalInches = (Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0);
       hMeters = totalInches * 0.0254;
-      wKg = weightLbs * 0.45359237;
+      wKg = (Number(weightLbs) || 0) * 0.45359237;
     }
 
     if (hMeters <= 0 || wKg <= 0) return null;
@@ -100,17 +120,19 @@ export default function BmiCalculatorPage() {
       {/* Unit System Switcher */}
       <div className="flex gap-2 mb-6">
         <button
-          onClick={() => setUnitSystem('metric')}
+          type="button"
+          onClick={() => handleUnitSystemChange('metric')}
           className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-            unitSystem === 'metric' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'
+            unitSystem === 'metric' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
           Metric (cm, kg)
         </button>
         <button
-          onClick={() => setUnitSystem('imperial')}
+          type="button"
+          onClick={() => handleUnitSystemChange('imperial')}
           className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-            unitSystem === 'imperial' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200'
+            unitSystem === 'imperial' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
           }`}
         >
           Imperial (feet, inches, lbs)
@@ -128,24 +150,46 @@ export default function BmiCalculatorPage() {
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
                   Height (cm)
                 </label>
-                <input
-                  type="number"
-                  value={heightCm}
-                  onChange={(e) => setHeightCm(Number(e.target.value))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="50"
+                    max="260"
+                    value={heightCm}
+                    placeholder="175"
+                    onChange={(e) => setHeightCm(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3.5 top-3 text-xs font-semibold text-slate-400">cm</span>
+                </div>
+                {Number(heightCm) > 0 && (
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    ≈ {Math.floor(Math.round(Number(heightCm) / 2.54) / 12)} ft {Math.round(Number(heightCm) / 2.54) % 12} in
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
                   Weight (kg)
                 </label>
-                <input
-                  type="number"
-                  value={weightKg}
-                  onChange={(e) => setWeightKg(Number(e.target.value))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="20"
+                    max="300"
+                    value={weightKg}
+                    placeholder="70"
+                    onChange={(e) => setWeightKg(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3.5 top-3 text-xs font-semibold text-slate-400">kg</span>
+                </div>
+                {Number(weightKg) > 0 && (
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    ≈ {Math.round(Number(weightKg) * 2.20462 * 10) / 10} lbs
+                  </p>
+                )}
               </div>
             </>
           ) : (
@@ -155,33 +199,59 @@ export default function BmiCalculatorPage() {
                   Height (Feet & Inches)
                 </label>
                 <div className="grid grid-cols-2 gap-3">
-                  <input
-                    type="number"
-                    value={heightFeet}
-                    placeholder="Feet"
-                    onChange={(e) => setHeightFeet(Number(e.target.value))}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500"
-                  />
-                  <input
-                    type="number"
-                    value={heightInches}
-                    placeholder="Inches"
-                    onChange={(e) => setHeightInches(Number(e.target.value))}
-                    className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500"
-                  />
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="1"
+                      max="8"
+                      value={heightFeet}
+                      placeholder="Feet"
+                      onChange={(e) => setHeightFeet(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                      className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    />
+                    <span className="absolute right-3 top-3 text-xs font-semibold text-slate-400">ft</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      min="0"
+                      max="11"
+                      value={heightInches}
+                      placeholder="Inches"
+                      onChange={(e) => setHeightInches(e.target.value === '' ? '' : Math.max(0, Math.min(11, Number(e.target.value))))}
+                      className="w-full px-4 py-2.5 pr-10 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                    />
+                    <span className="absolute right-3 top-3 text-xs font-semibold text-slate-400">in</span>
+                  </div>
                 </div>
+                {(Number(heightFeet) > 0 || Number(heightInches) > 0) && (
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    ≈ {Math.round(((Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0)) * 2.54)} cm
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">
                   Weight (lbs)
                 </label>
-                <input
-                  type="number"
-                  value={weightLbs}
-                  onChange={(e) => setWeightLbs(Number(e.target.value))}
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500"
-                />
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="40"
+                    max="660"
+                    value={weightLbs}
+                    placeholder="154"
+                    onChange={(e) => setWeightLbs(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-base font-bold focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3.5 top-3 text-xs font-semibold text-slate-400">lbs</span>
+                </div>
+                {Number(weightLbs) > 0 && (
+                  <p className="text-[11px] text-slate-400 mt-1 font-medium">
+                    ≈ {Math.round(Number(weightLbs) / 2.20462 * 10) / 10} kg
+                  </p>
+                )}
               </div>
             </>
           )}

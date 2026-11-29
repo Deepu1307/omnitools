@@ -16,18 +16,87 @@ import AdBanner from '@/components/AdBanner';
 
 export default function CalorieCalculatorPage() {
   const [gender, setGender] = useState<'male' | 'female'>('male');
-  const [age, setAge] = useState<number>(28);
-  const [weightKg, setWeightKg] = useState<number>(75);
-  const [heightCm, setHeightCm] = useState<number>(178);
+  const [age, setAge] = useState<number | ''>(28);
+
+  // Height and Weight unit modes
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'ft_in'>('cm');
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>('kg');
+
+  // Values
+  const [heightCm, setHeightCm] = useState<number | ''>(178);
+  const [heightFeet, setHeightFeet] = useState<number | ''>(5);
+  const [heightInches, setHeightInches] = useState<number | ''>(10);
+
+  const [weightKg, setWeightKg] = useState<number | ''>(75);
+  const [weightLbs, setWeightLbs] = useState<number | ''>(165);
+
   const [activity, setActivity] = useState<number>(1.375); // 1.2 sedentary, 1.375 light, 1.55 moderate, 1.725 very active
+
+  // Helper to switch height unit with bi-directional auto-conversion
+  const handleHeightUnitChange = (newUnit: 'cm' | 'ft_in') => {
+    if (newUnit === heightUnit) return;
+    if (newUnit === 'ft_in') {
+      const cmVal = Number(heightCm) || 178;
+      const totalInches = Math.round(cmVal / 2.54);
+      setHeightFeet(Math.floor(totalInches / 12));
+      setHeightInches(totalInches % 12);
+    } else {
+      const ft = Number(heightFeet) || 0;
+      const inch = Number(heightInches) || 0;
+      const totalInches = ft * 12 + inch;
+      const cmVal = Math.round(totalInches * 2.54);
+      setHeightCm(cmVal > 0 ? cmVal : 178);
+    }
+    setHeightUnit(newUnit);
+  };
+
+  // Helper to switch weight unit with bi-directional auto-conversion
+  const handleWeightUnitChange = (newUnit: 'kg' | 'lbs') => {
+    if (newUnit === weightUnit) return;
+    if (newUnit === 'lbs') {
+      const kgVal = Number(weightKg) || 75;
+      setWeightLbs(Math.round(kgVal * 2.20462));
+    } else {
+      const lbsVal = Number(weightLbs) || 165;
+      setWeightKg(Math.round(lbsVal / 2.20462));
+    }
+    setWeightUnit(newUnit);
+  };
+
+  // Global presets
+  const isAllMetric = heightUnit === 'cm' && weightUnit === 'kg';
+  const isAllImperial = heightUnit === 'ft_in' && weightUnit === 'lbs';
+
+  const applyPreset = (preset: 'metric' | 'imperial') => {
+    if (preset === 'metric') {
+      handleHeightUnitChange('cm');
+      handleWeightUnitChange('kg');
+    } else {
+      handleHeightUnitChange('ft_in');
+      handleWeightUnitChange('lbs');
+    }
+  };
 
   // Mifflin-St Jeor Formula
   const calculateCalories = () => {
-    const safeWeight = Math.max(1, weightKg || 70);
-    const safeHeight = Math.max(1, heightCm || 170);
-    const safeAge = Math.max(1, age || 25);
+    let finalHeightCm = 170;
+    if (heightUnit === 'cm') {
+      finalHeightCm = Number(heightCm) > 0 ? Number(heightCm) : 170;
+    } else {
+      const totalInches = (Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0);
+      finalHeightCm = totalInches > 0 ? totalInches * 2.54 : 170;
+    }
 
-    let bmr = 10 * safeWeight + 6.25 * safeHeight - 5 * safeAge;
+    let finalWeightKg = 70;
+    if (weightUnit === 'kg') {
+      finalWeightKg = Number(weightKg) > 0 ? Number(weightKg) : 70;
+    } else {
+      finalWeightKg = Number(weightLbs) > 0 ? Number(weightLbs) * 0.45359237 : 70;
+    }
+
+    const safeAge = Number(age) > 0 ? Number(age) : 25;
+
+    let bmr = 10 * finalWeightKg + 6.25 * finalHeightCm - 5 * safeAge;
     bmr = gender === 'male' ? bmr + 5 : bmr - 161;
 
     const tdee = Math.max(800, Math.round(bmr * activity));
@@ -47,6 +116,8 @@ export default function CalorieCalculatorPage() {
       proteinGrams,
       carbGrams,
       fatGrams,
+      finalHeightCm: Math.round(finalHeightCm),
+      finalWeightKg: Math.round(finalWeightKg * 10) / 10,
     };
   };
 
@@ -71,24 +142,54 @@ export default function CalorieCalculatorPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         {/* Controls Column */}
         <div className="lg:col-span-1 bg-white rounded-2xl border border-slate-200 p-6 space-y-5 shadow-sm">
-          <h3 className="font-bold text-base text-slate-800 border-b border-slate-100 pb-3">Your Profile</h3>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+            <h3 className="font-bold text-base text-slate-800">Your Profile</h3>
+            
+            {/* Quick Unit System Switcher */}
+            <div className="inline-flex bg-slate-100 p-0.5 rounded-lg text-xs">
+              <button
+                type="button"
+                onClick={() => applyPreset('metric')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                  isAllMetric
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                Metric
+              </button>
+              <button
+                type="button"
+                onClick={() => applyPreset('imperial')}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all ${
+                  isAllImperial
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                Imperial
+              </button>
+            </div>
+          </div>
 
           {/* Gender */}
           <div>
             <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-2">Gender</label>
             <div className="grid grid-cols-2 gap-2">
               <button
+                type="button"
                 onClick={() => setGender('male')}
                 className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                  gender === 'male' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
+                  gender === 'male' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 Male
               </button>
               <button
+                type="button"
                 onClick={() => setGender('female')}
                 className={`py-2 rounded-xl text-xs font-bold transition-all ${
-                  gender === 'female' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600'
+                  gender === 'female' ? 'bg-amber-600 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
                 }`}
               >
                 Female
@@ -96,35 +197,176 @@ export default function CalorieCalculatorPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">Age</label>
-              <input
-                type="number"
-                value={age}
-                onChange={(e) => setAge(Number(e.target.value))}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">Height (cm)</label>
-              <input
-                type="number"
-                value={heightCm}
-                onChange={(e) => setHeightCm(Number(e.target.value))}
-                className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500"
-              />
-            </div>
-          </div>
-
+          {/* Age */}
           <div>
-            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">Weight (kg)</label>
+            <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 block mb-1">Age (Years)</label>
             <input
               type="number"
-              value={weightKg}
-              onChange={(e) => setWeightKg(Number(e.target.value))}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500"
+              min="10"
+              max="120"
+              value={age}
+              placeholder="28"
+              onChange={(e) => setAge(e.target.value === '' ? '' : Math.max(1, Number(e.target.value)))}
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
             />
+          </div>
+
+          {/* Height with Flexible Units (cm / feet + inches) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Height
+              </label>
+              <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => handleHeightUnitChange('cm')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all ${
+                    heightUnit === 'cm'
+                      ? 'bg-amber-600 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  cm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleHeightUnitChange('ft_in')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all ${
+                    heightUnit === 'ft_in'
+                      ? 'bg-amber-600 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  ft + in
+                </button>
+              </div>
+            </div>
+
+            {heightUnit === 'cm' ? (
+              <div className="relative">
+                <input
+                  type="number"
+                  min="50"
+                  max="260"
+                  value={heightCm}
+                  placeholder="178"
+                  onChange={(e) => setHeightCm(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                  className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                />
+                <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-slate-400">cm</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="1"
+                    max="8"
+                    value={heightFeet}
+                    placeholder="5"
+                    onChange={(e) => setHeightFeet(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3 top-2.5 text-xs font-semibold text-slate-400">ft</span>
+                </div>
+                <div className="relative">
+                  <input
+                    type="number"
+                    min="0"
+                    max="11"
+                    value={heightInches}
+                    placeholder="10"
+                    onChange={(e) => setHeightInches(e.target.value === '' ? '' : Math.max(0, Math.min(11, Number(e.target.value))))}
+                    className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3 top-2.5 text-xs font-semibold text-slate-400">in</span>
+                </div>
+              </div>
+            )}
+
+            {/* Live conversion subtitle */}
+            <p className="text-[11px] text-slate-400 mt-1 font-medium">
+              {heightUnit === 'cm' && Number(heightCm) > 0 && (
+                <>≈ {Math.floor(Math.round(Number(heightCm) / 2.54) / 12)} ft {Math.round(Number(heightCm) / 2.54) % 12} in</>
+              )}
+              {heightUnit === 'ft_in' && (Number(heightFeet) > 0 || Number(heightInches) > 0) && (
+                <>≈ {Math.round(((Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0)) * 2.54)} cm</>
+              )}
+            </p>
+          </div>
+
+          {/* Weight with Flexible Units (kg / lbs) */}
+          <div>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Weight
+              </label>
+              <div className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => handleWeightUnitChange('kg')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all ${
+                    weightUnit === 'kg'
+                      ? 'bg-amber-600 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  kg
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleWeightUnitChange('lbs')}
+                  className={`px-2 py-0.5 rounded-md font-bold transition-all ${
+                    weightUnit === 'lbs'
+                      ? 'bg-amber-600 text-white shadow-2xs'
+                      : 'text-slate-500 hover:text-slate-800'
+                  }`}
+                >
+                  lbs
+                </button>
+              </div>
+            </div>
+
+            <div className="relative">
+              {weightUnit === 'kg' ? (
+                <>
+                  <input
+                    type="number"
+                    min="20"
+                    max="300"
+                    value={weightKg}
+                    placeholder="75"
+                    onChange={(e) => setWeightKg(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-slate-400">kg</span>
+                </>
+              ) : (
+                <>
+                  <input
+                    type="number"
+                    min="40"
+                    max="660"
+                    value={weightLbs}
+                    placeholder="165"
+                    onChange={(e) => setWeightLbs(e.target.value === '' ? '' : Math.max(0, Number(e.target.value)))}
+                    className="w-full px-4 py-2.5 pr-12 rounded-xl border border-slate-300 text-slate-800 text-sm font-bold focus:ring-2 focus:ring-amber-500 focus:outline-none"
+                  />
+                  <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-slate-400">lbs</span>
+                </>
+              )}
+            </div>
+
+            {/* Live conversion subtitle */}
+            <p className="text-[11px] text-slate-400 mt-1 font-medium">
+              {weightUnit === 'kg' && Number(weightKg) > 0 && (
+                <>≈ {Math.round(Number(weightKg) * 2.20462 * 10) / 10} lbs</>
+              )}
+              {weightUnit === 'lbs' && Number(weightLbs) > 0 && (
+                <>≈ {Math.round(Number(weightLbs) / 2.20462 * 10) / 10} kg</>
+              )}
+            </p>
           </div>
 
           {/* Activity Level */}
@@ -133,7 +375,7 @@ export default function CalorieCalculatorPage() {
             <select
               value={activity}
               onChange={(e) => setActivity(parseFloat(e.target.value))}
-              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-semibold focus:ring-2 focus:ring-amber-500 bg-white"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-slate-800 text-xs font-semibold focus:ring-2 focus:ring-amber-500 focus:outline-none bg-white"
             >
               <option value={1.2}>Sedentary (Desk Job, Little Exercise)</option>
               <option value={1.375}>Light Exercise (1-2 days/week)</option>
@@ -166,7 +408,9 @@ export default function CalorieCalculatorPage() {
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 block">Fat Loss Deficit</span>
                 <span className="text-2xl font-black text-slate-900 mt-1 block">{stats.weightLoss.toLocaleString()} kcal</span>
-                <span className="text-[11px] text-slate-400">500 kcal deficit (~0.5 kg loss per week)</span>
+                <span className="text-[11px] text-slate-400">
+                  500 kcal deficit ({weightUnit === 'kg' ? '~0.5 kg loss per week' : '~1.1 lbs loss per week'})
+                </span>
               </div>
             </div>
 
@@ -177,7 +421,9 @@ export default function CalorieCalculatorPage() {
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-amber-700 block">Muscle Gain Surplus</span>
                 <span className="text-2xl font-black text-slate-900 mt-1 block">{stats.muscleGain.toLocaleString()} kcal</span>
-                <span className="text-[11px] text-slate-400">300 kcal lean building surplus</span>
+                <span className="text-[11px] text-slate-400">
+                  300 kcal lean building surplus ({weightUnit === 'kg' ? '~0.3 kg gain per week' : '~0.7 lbs gain per week'})
+                </span>
               </div>
             </div>
           </div>
