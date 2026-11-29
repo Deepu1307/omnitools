@@ -43,6 +43,7 @@ const COLORS = [
 
 export default function WhiteboardPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
   const [currentTool, setCurrentTool] = useState<ToolType>('pen');
@@ -60,8 +61,40 @@ export default function WhiteboardPage() {
   const canvasBgRef = useRef(canvasBg);
   canvasBgRef.current = canvasBg;
 
+  const drawBackground = (ctx: CanvasRenderingContext2D, width: number, height: number, bg: CanvasBg) => {
+    ctx.fillStyle = bg === 'dark' ? '#090d16' : '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+
+    if (bg === 'dots') {
+      ctx.fillStyle = bg === 'dark' ? '#334155' : '#cbd5e1';
+      for (let x = 20; x < width; x += 25) {
+        for (let y = 20; y < height; y += 25) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    } else if (bg === 'grid') {
+      ctx.strokeStyle = bg === 'dark' ? '#1e293b' : '#f1f5f9';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < width; x += 30) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, height);
+        ctx.stroke();
+      }
+      for (let y = 0; y < height; y += 30) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+    }
+  };
+
   const resizeCanvas = () => {
     const canvas = canvasRef.current;
+    const bgCanvas = bgCanvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
     const ctx = canvas.getContext('2d');
@@ -74,7 +107,7 @@ export default function WhiteboardPage() {
 
     if (canvas.width === newWidth && canvas.height === newHeight) return;
 
-    // Snapshot existing content before resizing
+    // Snapshot existing user drawings before resizing
     let tempCanvas: HTMLCanvasElement | null = null;
     if (canvas.width > 0 && canvas.height > 0) {
       tempCanvas = document.createElement('canvas');
@@ -88,8 +121,17 @@ export default function WhiteboardPage() {
 
     canvas.width = newWidth;
     canvas.height = newHeight;
+    ctx.clearRect(0, 0, newWidth, newHeight);
 
-    drawBackground(ctx, canvas.width, canvas.height, canvasBgRef.current);
+    if (bgCanvas) {
+      bgCanvas.width = newWidth;
+      bgCanvas.height = newHeight;
+      const bgCtx = bgCanvas.getContext('2d');
+      if (bgCtx) {
+        drawBackground(bgCtx, newWidth, newHeight, canvasBgRef.current);
+      }
+    }
+
     if (tempCanvas) {
       ctx.drawImage(tempCanvas, 0, 0);
     }
@@ -134,47 +176,21 @@ export default function WhiteboardPage() {
     };
   }, [isMaximized]);
 
-  const drawBackground = (ctx: CanvasRenderingContext2D, width: number, height: number, bg: CanvasBg) => {
-    ctx.fillStyle = bg === 'dark' ? '#090d16' : '#ffffff';
-    ctx.fillRect(0, 0, width, height);
-
-    if (bg === 'dots') {
-      ctx.fillStyle = '#cbd5e1';
-      for (let x = 20; x < width; x += 25) {
-        for (let y = 20; y < height; y += 25) {
-          ctx.beginPath();
-          ctx.arc(x, y, 1.2, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-    } else if (bg === 'grid') {
-      ctx.strokeStyle = '#f1f5f9';
-      ctx.lineWidth = 1;
-      for (let x = 0; x < width; x += 30) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-        ctx.stroke();
-      }
-      for (let y = 0; y < height; y += 30) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(width, y);
-        ctx.stroke();
-      }
-    }
-  };
-
   const handleBgChange = (newBg: CanvasBg) => {
     setCanvasBg(newBg);
     canvasBgRef.current = newBg;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext('2d');
-    if (canvas && ctx) {
-      // Re-apply drawing on top of new background
-      const currentDrawing = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      drawBackground(ctx, canvas.width, canvas.height, newBg);
-      ctx.putImageData(currentDrawing, 0, 0);
+    const bgCanvas = bgCanvasRef.current;
+    if (bgCanvas) {
+      const bgCtx = bgCanvas.getContext('2d');
+      if (bgCtx) {
+        drawBackground(bgCtx, bgCanvas.width, bgCanvas.height, newBg);
+      }
+    }
+    // Auto-adjust default brush color for high contrast
+    if (newBg === 'dark' && currentColor === '#0f172a') {
+      setCurrentColor('#ffffff');
+    } else if (newBg !== 'dark' && currentColor === '#ffffff') {
+      setCurrentColor('#0f172a');
     }
   };
 
@@ -218,7 +234,7 @@ export default function WhiteboardPage() {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    drawBackground(ctx, canvas.width, canvas.height, canvasBg);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     saveState();
   };
 
@@ -252,17 +268,20 @@ export default function WhiteboardPage() {
     ctx.moveTo(pos.x, pos.y);
 
     if (currentTool === 'eraser') {
-      ctx.strokeStyle = canvasBg === 'dark' ? '#090d16' : '#ffffff';
+      ctx.globalCompositeOperation = 'destination-out';
       ctx.lineWidth = strokeWidth * 4;
       ctx.globalAlpha = 1;
-    } else if (currentTool === 'highlighter') {
-      ctx.strokeStyle = currentColor;
-      ctx.lineWidth = strokeWidth * 4;
-      ctx.globalAlpha = 0.35;
     } else {
-      ctx.strokeStyle = currentColor;
-      ctx.lineWidth = strokeWidth;
-      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = 'source-over';
+      if (currentTool === 'highlighter') {
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = strokeWidth * 4;
+        ctx.globalAlpha = 0.35;
+      } else {
+        ctx.strokeStyle = currentColor;
+        ctx.lineWidth = strokeWidth;
+        ctx.globalAlpha = 1;
+      }
     }
 
     ctx.lineCap = 'round';
@@ -283,6 +302,7 @@ export default function WhiteboardPage() {
     } else if (snapshotRef.current) {
       // Restore snapshot to preview live geometric shape without trail
       ctx.putImageData(snapshotRef.current, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = currentColor;
       ctx.lineWidth = strokeWidth;
       ctx.globalAlpha = 1;
@@ -317,10 +337,31 @@ export default function WhiteboardPage() {
     saveState();
   };
 
-  const handleExportPng = () => {
+  // Merge Background + Drawing Canvas for clean export
+  const getMergedCanvas = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
+    const bgCanvas = bgCanvasRef.current;
+    if (!canvas) return null;
+
+    const exportCanvas = document.createElement('canvas');
+    exportCanvas.width = canvas.width;
+    exportCanvas.height = canvas.height;
+    const ctx = exportCanvas.getContext('2d');
+    if (!ctx) return null;
+
+    if (bgCanvas) {
+      ctx.drawImage(bgCanvas, 0, 0);
+    } else {
+      drawBackground(ctx, canvas.width, canvas.height, canvasBg);
+    }
+    ctx.drawImage(canvas, 0, 0);
+    return exportCanvas;
+  };
+
+  const handleExportPng = () => {
+    const exportCanvas = getMergedCanvas();
+    if (!exportCanvas) return;
+    const dataUrl = exportCanvas.toDataURL('image/png');
     const a = document.createElement('a');
     a.href = dataUrl;
     a.download = `localkit-whiteboard-${Date.now()}.png`;
@@ -328,19 +369,19 @@ export default function WhiteboardPage() {
   };
 
   const handleExportPdf = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const dataUrl = canvas.toDataURL('image/png');
+    const exportCanvas = getMergedCanvas();
+    if (!exportCanvas) return;
+    const dataUrl = exportCanvas.toDataURL('image/png');
     const pngBytes = await fetch(dataUrl).then((res) => res.arrayBuffer());
 
     const pdfDoc = await PDFDocument.create();
-    const page = pdfDoc.addPage([canvas.width, canvas.height]);
+    const page = pdfDoc.addPage([exportCanvas.width, exportCanvas.height]);
     const embeddedImage = await pdfDoc.embedPng(pngBytes);
     page.drawImage(embeddedImage, {
       x: 0,
       y: 0,
-      width: canvas.width,
-      height: canvas.height,
+      width: exportCanvas.width,
+      height: exportCanvas.height,
     });
 
     const pdfBytes = await pdfDoc.save();
@@ -368,15 +409,15 @@ export default function WhiteboardPage() {
 
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 mb-2 shadow-2xs">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60 mb-2">
             <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Interactive Visual Scratchpad • 100% In-Browser • Zero Lag</span>
+            <span>Smooth Vector Sketching • iPad & Stylus Ready</span>
           </div>
           <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-            Quick Whiteboard & Sketch Canvas
+            Whiteboard & Sketch Canvas
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Freeform drawing, wireframing, lesson notes, and concept diagrams with high-resolution PNG & PDF export.
+          <p className="mt-1 text-sm text-slate-500">
+            Brainstorm architectures, sketch ideas, annotate diagrams, and export high-resolution PNGs or vector PDFs with zero lag and zero uploads.
           </p>
         </div>
 
@@ -410,19 +451,31 @@ export default function WhiteboardPage() {
       <div 
         className={
           isMaximized
-            ? "fixed inset-0 z-50 bg-white flex flex-col h-screen w-screen overflow-hidden select-none"
-            : "bg-white rounded-3xl border border-slate-200/90 shadow-md overflow-hidden"
+            ? `fixed inset-0 z-50 flex flex-col h-screen w-screen overflow-hidden select-none transition-colors ${
+                canvasBg === 'dark' ? 'bg-[#090d16]' : 'bg-white'
+              }`
+            : `rounded-3xl border shadow-md overflow-hidden transition-colors ${
+                canvasBg === 'dark' ? 'bg-[#090d16] border-slate-800' : 'bg-white border-slate-200/90'
+              }`
         }
       >
-        {/* Floating Top Toolbar - Mobile-optimized single-row horizontal scroll */}
-        <div className="p-2 sm:p-3 border-b border-slate-100 bg-slate-50/70 flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar">
+        {/* Floating Top Toolbar */}
+        <div className={`p-2 sm:p-3 border-b flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar transition-colors ${
+          canvasBg === 'dark' 
+            ? 'bg-slate-900/95 border-slate-800 text-slate-100' 
+            : 'bg-slate-50/70 border-slate-100 text-slate-700'
+        }`}>
           {/* Drawing Tools */}
-          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+          <div className={`flex items-center gap-1 p-1 rounded-xl border shadow-2xs transition-colors ${
+            canvasBg === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200/80'
+          }`}>
             <button
               onClick={() => setCurrentTool('pen')}
               title="Pen (P)"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'pen' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'pen' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <PenTool className="w-4 h-4" />
@@ -431,7 +484,9 @@ export default function WhiteboardPage() {
               onClick={() => setCurrentTool('highlighter')}
               title="Highlighter"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'highlighter' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'highlighter' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Highlighter className="w-4 h-4" />
@@ -440,17 +495,21 @@ export default function WhiteboardPage() {
               onClick={() => setCurrentTool('eraser')}
               title="Eraser"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'eraser' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'eraser' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Eraser className="w-4 h-4" />
             </button>
-            <div className="h-4 w-px bg-slate-200 mx-1" />
+            <div className={`h-4 w-px mx-1 ${canvasBg === 'dark' ? 'bg-slate-700' : 'bg-slate-200'}`} />
             <button
               onClick={() => setCurrentTool('line')}
               title="Straight Line"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'line' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'line' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Minus className="w-4 h-4" />
@@ -459,7 +518,9 @@ export default function WhiteboardPage() {
               onClick={() => setCurrentTool('rectangle')}
               title="Rectangle"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'rectangle' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'rectangle' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Square className="w-4 h-4" />
@@ -468,7 +529,9 @@ export default function WhiteboardPage() {
               onClick={() => setCurrentTool('circle')}
               title="Circle"
               className={`p-2 rounded-lg transition-colors ${
-                currentTool === 'circle' ? 'bg-indigo-600 text-white shadow-2xs' : 'text-slate-600 hover:bg-slate-100'
+                currentTool === 'circle' 
+                  ? 'bg-indigo-600 text-white shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
               }`}
             >
               <Circle className="w-4 h-4" />
@@ -476,7 +539,9 @@ export default function WhiteboardPage() {
           </div>
 
           {/* Color Palette */}
-          <div className="flex items-center gap-1.5 bg-white px-2 py-1 rounded-xl border border-slate-200/80 shadow-2xs">
+          <div className={`flex items-center gap-1.5 px-2 py-1 rounded-xl border shadow-2xs transition-colors ${
+            canvasBg === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200/80'
+          }`}>
             {COLORS.map((c) => (
               <button
                 key={c.name}
@@ -488,15 +553,21 @@ export default function WhiteboardPage() {
                 style={{ backgroundColor: c.value }}
                 className={`w-6 h-6 rounded-full border transition-transform ${
                   currentColor === c.value && currentTool !== 'eraser'
-                    ? 'scale-125 border-indigo-600 ring-2 ring-indigo-200 shadow-2xs'
-                    : 'border-slate-300 hover:scale-110'
+                    ? 'scale-125 border-indigo-500 ring-2 ring-indigo-200 shadow-2xs'
+                    : c.name === 'White' && canvasBg !== 'dark'
+                      ? 'border-slate-300 hover:scale-110'
+                      : 'border-transparent hover:scale-110'
                 }`}
               />
             ))}
           </div>
 
           {/* Stroke Width Slider */}
-          <div className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs text-xs font-semibold text-slate-600">
+          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-xl border shadow-2xs text-xs font-semibold transition-colors ${
+            canvasBg === 'dark' 
+              ? 'bg-slate-800 border-slate-700 text-slate-300' 
+              : 'bg-white border-slate-200/80 text-slate-600'
+          }`}>
             <span>Size:</span>
             <input
               type="range"
@@ -504,40 +575,58 @@ export default function WhiteboardPage() {
               max="20"
               value={strokeWidth}
               onChange={(e) => setStrokeWidth(parseInt(e.target.value))}
-              className="w-20 accent-indigo-600"
+              className="w-16 sm:w-20 accent-indigo-600 cursor-pointer"
             />
-            <span className="font-mono text-slate-800 w-5">{strokeWidth}px</span>
+            <span className={`font-mono w-5 ${canvasBg === 'dark' ? 'text-slate-100' : 'text-slate-800'}`}>
+              {strokeWidth}px
+            </span>
           </div>
 
-          {/* Canvas Background & Utilities */}
-          <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
+          {/* Canvas Background (Day / Night / Dots) & Utilities */}
+          <div className={`flex items-center gap-1 p-1 rounded-xl border shadow-2xs transition-colors ${
+            canvasBg === 'dark' ? 'bg-slate-800 border-slate-700' : 'bg-white border-slate-200/80'
+          }`}>
             <button
               onClick={() => handleBgChange('white')}
-              title="Blank White Canvas"
-              className={`p-2 rounded-lg transition-colors ${canvasBg === 'white' ? 'bg-indigo-50 text-indigo-600 font-bold' : 'text-slate-600 hover:bg-slate-100'}`}
+              title="Day Mode (Pure White Canvas)"
+              className={`p-2 rounded-lg transition-colors ${
+                canvasBg === 'white' 
+                  ? 'bg-indigo-600 text-white font-bold shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <Sun className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleBgChange('dots')}
               title="Dot Grid Canvas"
-              className={`p-2 rounded-lg transition-colors ${canvasBg === 'dots' ? 'bg-indigo-50 text-indigo-600 font-bold' : 'text-slate-600 hover:bg-slate-100'}`}
+              className={`p-2 rounded-lg transition-colors ${
+                canvasBg === 'dots' 
+                  ? 'bg-indigo-600 text-white font-bold shadow-2xs' 
+                  : canvasBg === 'dark' ? 'text-slate-400 hover:text-white' : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <Grid className="w-4 h-4" />
             </button>
             <button
               onClick={() => handleBgChange('dark')}
-              title="Obsidian Dark Canvas"
-              className={`p-2 rounded-lg transition-colors ${canvasBg === 'dark' ? 'bg-indigo-50 text-indigo-600 font-bold' : 'text-slate-600 hover:bg-slate-100'}`}
+              title="Night Mode (Obsidian Dark Canvas)"
+              className={`p-2 rounded-lg transition-colors ${
+                canvasBg === 'dark' 
+                  ? 'bg-indigo-600 text-white font-bold shadow-2xs' 
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <Moon className="w-4 h-4" />
             </button>
-            <div className="h-4 w-px bg-slate-200 mx-1" />
+            <div className={`h-4 w-px mx-1 ${canvasBg === 'dark' ? 'bg-slate-700' : 'bg-slate-200'}`} />
             <button
               onClick={handleUndo}
               disabled={historyIndex <= 0}
               title="Undo (Ctrl+Z)"
-              className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition-colors"
+              className={`p-2 rounded-lg disabled:opacity-30 transition-colors ${
+                canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -545,25 +634,27 @@ export default function WhiteboardPage() {
               onClick={handleRedo}
               disabled={historyIndex >= history.length - 1}
               title="Redo (Ctrl+Y)"
-              className="p-2 rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 transition-colors"
+              className={`p-2 rounded-lg disabled:opacity-30 transition-colors ${
+                canvasBg === 'dark' ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
+              }`}
             >
               <RotateCw className="w-4 h-4" />
             </button>
             <button
               onClick={handleClear}
               title="Clear Whiteboard"
-              className="p-2 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors"
+              className="p-2 rounded-lg text-rose-500 hover:bg-rose-500/10 transition-colors"
             >
               <Trash2 className="w-4 h-4" />
             </button>
-            <div className="h-4 w-px bg-slate-200 mx-1" />
+            <div className={`h-4 w-px mx-1 ${canvasBg === 'dark' ? 'bg-slate-700' : 'bg-slate-200'}`} />
             <button
               onClick={() => setIsMaximized(!isMaximized)}
               title={isMaximized ? "Exit Fullscreen (Esc)" : "Maximize Whiteboard"}
               className={`p-2 rounded-lg transition-colors flex items-center gap-1.5 ${
                 isMaximized 
                   ? 'bg-indigo-600 text-white shadow-2xs font-bold hover:bg-indigo-700' 
-                  : 'text-slate-700 hover:bg-slate-100 hover:text-indigo-600'
+                  : canvasBg === 'dark' ? 'text-slate-200 hover:bg-slate-700' : 'text-slate-700 hover:bg-slate-100'
               }`}
             >
               {isMaximized ? (
@@ -585,9 +676,13 @@ export default function WhiteboardPage() {
             <div className="flex items-center gap-2">
               <button
                 onClick={handleExportPng}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs transition-colors"
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-bold shadow-2xs transition-colors ${
+                  canvasBg === 'dark'
+                    ? 'bg-slate-800 hover:bg-slate-700 text-slate-100 border-slate-700'
+                    : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-200'
+                }`}
               >
-                <Download className="w-3.5 h-3.5 text-slate-500" />
+                <Download className="w-3.5 h-3.5 text-slate-400" />
                 <span>PNG</span>
               </button>
               <button
@@ -601,30 +696,48 @@ export default function WhiteboardPage() {
           )}
         </div>
 
-        {/* Canvas Screen */}
+        {/* Canvas Screen: Background Canvas Layer + Transparent Drawing Canvas Layer */}
         <div 
           ref={containerRef}
-          className={`relative w-full ${isMaximized ? 'flex-1 h-full min-h-0' : 'h-[600px]'} overflow-hidden cursor-crosshair touch-none select-none`}
+          className={`relative w-full ${isMaximized ? 'flex-1 h-full min-h-0' : 'h-[600px]'} overflow-hidden cursor-crosshair touch-none select-none transition-colors ${
+            canvasBg === 'dark' ? 'bg-[#090d16]' : 'bg-white'
+          }`}
         >
+          {/* Background Canvas Layer */}
+          <canvas
+            ref={bgCanvasRef}
+            className="absolute inset-0 w-full h-full pointer-events-none select-none block"
+          />
+          {/* Transparent Drawing Canvas Layer */}
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
-            className="w-full h-full block"
+            className="absolute inset-0 w-full h-full block touch-none select-none"
           />
         </div>
 
         {/* Bottom Status Bar */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs text-slate-500 shrink-0">
-          <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
+        <div className={`p-3 border-t flex items-center justify-between text-xs transition-colors shrink-0 ${
+          canvasBg === 'dark'
+            ? 'bg-slate-900/90 border-slate-800 text-slate-400'
+            : 'bg-slate-50/60 border-slate-100 text-slate-500'
+        }`}>
+          <span className="flex items-center gap-1.5 text-emerald-600 font-medium">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             100% In-Browser Vector Graphics • Zero Server Storage
           </span>
           <div className="flex items-center gap-3">
             {isMaximized && (
-              <span className="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
-                Press <kbd className="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800 shadow-2xs">Esc</kbd> or click Minimize to return
+              <span className={`text-[11px] font-medium px-2.5 py-0.5 rounded-full border ${
+                canvasBg === 'dark'
+                  ? 'text-indigo-400 bg-indigo-950/50 border-indigo-800'
+                  : 'text-indigo-600 bg-indigo-50 border-indigo-100'
+              }`}>
+                Press <kbd className={`font-mono px-1.5 py-0.5 rounded border shadow-2xs ${
+                  canvasBg === 'dark' ? 'bg-slate-800 border-slate-700 text-indigo-300' : 'bg-white border-indigo-200 text-indigo-800'
+                }`}>Esc</kbd> or click Minimize to return
               </span>
             )}
             <span className="text-[11px] text-slate-400 hidden sm:inline">
