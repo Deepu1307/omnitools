@@ -198,7 +198,7 @@ export const TOOLS: Tool[] = [
     keywords: ['ocr text extractor', 'image to text', 'extract text from photo', 'client-side ocr', 'scanned document to text', 'free ocr online'],
     icon: 'ScanTextIcon',
     isPopular: true,
-    badge: 'AI / OCR',
+    badge: 'Daily AI / OCR',
   },
   {
     id: 'compress-pdf',
@@ -210,7 +210,7 @@ export const TOOLS: Tool[] = [
     keywords: ['compress pdf to 100kb', 'pdf compressor for govt jobs', 'reduce pdf size online', 'compress pdf to 200kb', 'offline pdf compressor'],
     icon: 'Minimize2Icon',
     isPopular: true,
-    badge: 'Govt / 100KB',
+    badge: 'Daily / 100KB',
   },
   {
     id: 'whiteboard',
@@ -222,7 +222,7 @@ export const TOOLS: Tool[] = [
     keywords: ['online whiteboard', 'sketch canvas', 'free whiteboard for teaching', 'draw online free', 'export whiteboard to pdf'],
     icon: 'PenToolIcon',
     isPopular: true,
-    badge: 'Interactive',
+    badge: 'Daily Scratchpad',
   },
   {
     id: 'pdf-splitter',

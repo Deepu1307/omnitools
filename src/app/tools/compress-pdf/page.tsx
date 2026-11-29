@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import ShareToolButton from '@/components/ShareToolButton';
 
 interface CompressionPreset {
   id: string;
@@ -160,13 +161,16 @@ export default function CompressPdfPage() {
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to All Tools</span>
-      </Link>
+      <div className="flex items-center justify-between mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to All Tools</span>
+        </Link>
+        <ShareToolButton toolName="PDF Target Size Compressor" slug="compress-pdf" />
+      </div>
 
       <div className="mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-3 shadow-2xs">

@@ -47,6 +47,7 @@ import {
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
 import AdBanner from '@/components/AdBanner';
+import ShareToolButton from '@/components/ShareToolButton';
 
 function HomeContent() {
   const searchParams = useSearchParams();
@@ -125,7 +126,13 @@ function HomeContent() {
     // Category mode
     if (selectedCategory === 'all') return true;
     if (selectedCategory === 'popular') return tool.isPopular;
-    if (selectedCategory === 'daily') return tool.badge?.includes('Daily') || tool.category === 'text';
+    if (selectedCategory === 'daily') {
+      return (
+        tool.badge?.toLowerCase().includes('daily') || 
+        tool.category === 'text' || 
+        ['whiteboard', 'ocr-text-extractor', 'compress-pdf', 'doc-scanner', 'qr-code-generator', 'password-generator', 'age-calculator', 'unit-converter', 'diff-checker', 'word-counter'].includes(tool.id)
+      );
+    }
     if (selectedCategory === 'business') return tool.category === 'business';
     if (selectedCategory === 'health') return tool.category === 'health';
     if (selectedCategory === 'security') return tool.category === 'security' || tool.category === 'developer';
@@ -425,13 +432,16 @@ function HomeContent() {
                       </p>
                     </div>
                   </div>
-                  <button
-                    onClick={(e) => toggleBookmark(e, tool.id)}
-                    className="text-amber-500 hover:text-slate-300 p-1 transition-colors"
-                    title="Unpin tool"
-                  >
-                    <Star className="w-3.5 h-3.5 fill-amber-500" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <ShareToolButton variant="icon" toolName={tool.name} slug={tool.slug} />
+                    <button
+                      onClick={(e) => toggleBookmark(e, tool.id)}
+                      className="text-amber-500 hover:text-slate-300 p-1 transition-colors"
+                      title="Unpin tool"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-amber-500" />
+                    </button>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -486,6 +496,7 @@ function HomeContent() {
                           {tool.badge}
                         </span>
                       )}
+                      <ShareToolButton variant="icon" toolName={tool.name} slug={tool.slug} />
                       <button
                         onClick={(e) => toggleBookmark(e, tool.id)}
                         title={bookmarkedToolIds.includes(tool.id) ? 'Remove from favorites' : 'Pin to favorites'}

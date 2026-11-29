@@ -12,7 +12,8 @@ import {
   FileText, 
   Calculator, 
   ShieldCheck,
-  ExternalLink 
+  ExternalLink,
+  Sparkles
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
@@ -48,10 +49,16 @@ export default function Navbar() {
 
   const navCategories = [
     {
+      id: 'all',
+      label: 'All Tools',
+      icon: <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />,
+      activeClass: 'text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100',
+    },
+    {
       id: 'daily',
       label: 'Daily Essentials',
       icon: <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500/20 shrink-0" />,
-      activeClass: 'text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100',
+      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
     },
     {
       id: 'business',

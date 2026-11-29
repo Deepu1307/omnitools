@@ -20,10 +20,12 @@ import {
   Sun,
   ShieldCheck,
   Sparkles,
-  Maximize2
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import ShareToolButton from '@/components/ShareToolButton';
 
 type ToolType = 'pen' | 'highlighter' | 'eraser' | 'line' | 'rectangle' | 'circle';
 type CanvasBg = 'white' | 'dots' | 'grid' | 'dark';
@@ -41,6 +43,8 @@ const COLORS = [
 
 export default function WhiteboardPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
   const [currentTool, setCurrentTool] = useState<ToolType>('pen');
   const [currentColor, setCurrentColor] = useState<string>('#4f46e5');
   const [strokeWidth, setStrokeWidth] = useState<number>(3);
@@ -51,36 +55,84 @@ export default function WhiteboardPage() {
   const [startPos, setStartPos] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const snapshotRef = useRef<ImageData | null>(null);
 
-  // Initialize and resize canvas
-  useEffect(() => {
+  const isMaximizedRef = useRef(isMaximized);
+  isMaximizedRef.current = isMaximized;
+  const canvasBgRef = useRef(canvasBg);
+  canvasBgRef.current = canvasBg;
+
+  const resizeCanvas = () => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const parent = canvas.parentElement;
-    if (!parent) return;
-
-    canvas.width = parent.clientWidth || 900;
-    canvas.height = 600;
-
+    const container = containerRef.current;
+    if (!canvas || !container) return;
     const ctx = canvas.getContext('2d');
-    if (ctx) {
-      drawBackground(ctx, canvas.width, canvas.height, canvasBg);
-      saveState();
+    if (!ctx) return;
+
+    const newWidth = container.clientWidth || 900;
+    const newHeight = isMaximizedRef.current 
+      ? (container.clientHeight || (typeof window !== 'undefined' ? window.innerHeight - 110 : 700))
+      : 600;
+
+    if (canvas.width === newWidth && canvas.height === newHeight) return;
+
+    // Snapshot existing content before resizing
+    let tempCanvas: HTMLCanvasElement | null = null;
+    if (canvas.width > 0 && canvas.height > 0) {
+      tempCanvas = document.createElement('canvas');
+      tempCanvas.width = canvas.width;
+      tempCanvas.height = canvas.height;
+      const tempCtx = tempCanvas.getContext('2d');
+      if (tempCtx) {
+        tempCtx.drawImage(canvas, 0, 0);
+      }
     }
 
+    canvas.width = newWidth;
+    canvas.height = newHeight;
+
+    drawBackground(ctx, canvas.width, canvas.height, canvasBgRef.current);
+    if (tempCanvas) {
+      ctx.drawImage(tempCanvas, 0, 0);
+    }
+  };
+
+  // Initialize and resize canvas
+  useEffect(() => {
+    resizeCanvas();
+    saveState();
+
     const handleResize = () => {
-      // Keep existing drawing on window resize
-      const currentData = ctx?.getImageData(0, 0, canvas.width, canvas.height);
-      canvas.width = parent.clientWidth || 900;
-      canvas.height = 600;
-      if (ctx && currentData) {
-        drawBackground(ctx, canvas.width, canvas.height, canvasBg);
-        ctx.putImageData(currentData, 0, 0);
-      }
+      resizeCanvas();
     };
 
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Handle maximize state changes and Esc key
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.body.style.overflow = isMaximized ? 'hidden' : '';
+    }
+
+    const timer = setTimeout(() => {
+      resizeCanvas();
+    }, 60);
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isMaximized) {
+        setIsMaximized(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', handleKeyDown);
+      if (typeof document !== 'undefined') {
+        document.body.style.overflow = '';
+      }
+    };
+  }, [isMaximized]);
 
   const drawBackground = (ctx: CanvasRenderingContext2D, width: number, height: number, bg: CanvasBg) => {
     ctx.fillStyle = bg === 'dark' ? '#090d16' : '#ffffff';
@@ -115,6 +167,7 @@ export default function WhiteboardPage() {
 
   const handleBgChange = (newBg: CanvasBg) => {
     setCanvasBg(newBg);
+    canvasBgRef.current = newBg;
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (canvas && ctx) {
@@ -302,13 +355,16 @@ export default function WhiteboardPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to All Tools</span>
-      </Link>
+      <div className="flex items-center justify-between mb-6">
+        <Link
+          href="/"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to All Tools</span>
+        </Link>
+        <ShareToolButton toolName="Quick Whiteboard & Sketch Canvas" slug="whiteboard" />
+      </div>
 
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -325,6 +381,14 @@ export default function WhiteboardPage() {
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
+          <button
+            onClick={() => setIsMaximized(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold shadow-sm transition-colors"
+            title="Maximize Canvas (Full Screen Mode)"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+            <span>Maximize Canvas</span>
+          </button>
           <button
             onClick={handleExportPng}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs transition-colors"
@@ -343,9 +407,15 @@ export default function WhiteboardPage() {
       </div>
 
       {/* Main Canvas Workspace */}
-      <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md overflow-hidden">
+      <div 
+        className={
+          isMaximized
+            ? "fixed inset-0 z-50 bg-white flex flex-col h-screen w-screen overflow-hidden select-none"
+            : "bg-white rounded-3xl border border-slate-200/90 shadow-md overflow-hidden"
+        }
+      >
         {/* Floating Top Toolbar */}
-        <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
           {/* Drawing Tools */}
           <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
             <button
@@ -486,11 +556,56 @@ export default function WhiteboardPage() {
             >
               <Trash2 className="w-4 h-4" />
             </button>
+            <div className="h-4 w-px bg-slate-200 mx-1" />
+            <button
+              onClick={() => setIsMaximized(!isMaximized)}
+              title={isMaximized ? "Exit Fullscreen (Esc)" : "Maximize Whiteboard"}
+              className={`p-2 rounded-lg transition-colors flex items-center gap-1.5 ${
+                isMaximized 
+                  ? 'bg-indigo-600 text-white shadow-2xs font-bold hover:bg-indigo-700' 
+                  : 'text-slate-700 hover:bg-slate-100 hover:text-indigo-600'
+              }`}
+            >
+              {isMaximized ? (
+                <>
+                  <Minimize2 className="w-4 h-4" />
+                  <span className="text-xs font-semibold hidden md:inline">Exit Fullscreen (Esc)</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-4 h-4" />
+                  <span className="text-xs font-semibold hidden md:inline">Maximize</span>
+                </>
+              )}
+            </button>
           </div>
+
+          {/* Quick Exports in Fullscreen mode */}
+          {isMaximized && (
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleExportPng}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs transition-colors"
+              >
+                <Download className="w-3.5 h-3.5 text-slate-500" />
+                <span>PNG</span>
+              </button>
+              <button
+                onClick={handleExportPdf}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs transition-colors"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                <span>PDF</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Canvas Screen */}
-        <div className="relative w-full h-[600px] overflow-hidden cursor-crosshair touch-none select-none">
+        <div 
+          ref={containerRef}
+          className={`relative w-full ${isMaximized ? 'flex-1 h-full min-h-0' : 'h-[600px]'} overflow-hidden cursor-crosshair touch-none select-none`}
+        >
           <canvas
             ref={canvasRef}
             onPointerDown={handlePointerDown}
@@ -501,14 +616,21 @@ export default function WhiteboardPage() {
         </div>
 
         {/* Bottom Status Bar */}
-        <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs text-slate-500">
+        <div className="p-3 border-t border-slate-100 bg-slate-50/60 flex items-center justify-between text-xs text-slate-500 shrink-0">
           <span className="flex items-center gap-1.5 text-emerald-700 font-medium">
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             100% In-Browser Vector Graphics • Zero Server Storage
           </span>
-          <span className="text-[11px] text-slate-400">
-            Tip: Touch & stylus enabled for iPad and touchscreen displays
-          </span>
+          <div className="flex items-center gap-3">
+            {isMaximized && (
+              <span className="text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2.5 py-0.5 rounded-full border border-indigo-100">
+                Press <kbd className="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200 text-indigo-800 shadow-2xs">Esc</kbd> or click Minimize to return
+              </span>
+            )}
+            <span className="text-[11px] text-slate-400 hidden sm:inline">
+              Tip: Touch & stylus enabled for iPad and touchscreen displays
+            </span>
+          </div>
         </div>
       </div>
 
