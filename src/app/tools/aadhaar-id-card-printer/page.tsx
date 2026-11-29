@@ -61,9 +61,9 @@ export default function AadhaarIdCardPrinterPage() {
   const [isPasswordRequired, setIsPasswordRequired] = useState<boolean>(false);
   const [pdfError, setPdfError] = useState<string | null>(null);
 
-  // Calibrated UIDAI e-Aadhaar crop boxes (percentage of rendered document)
-  const [frontCrop, setFrontCrop] = useState<CropBox>({ x: 4.5, y: 70.5, width: 44.5, height: 27.5 });
-  const [backCrop, setBackCrop] = useState<CropBox>({ x: 50.5, y: 70.5, width: 44.5, height: 27.5 });
+  // Calibrated UIDAI e-Aadhaar crop boxes (percentage of rendered document, strictly inside boundaries)
+  const [frontCrop, setFrontCrop] = useState<CropBox>({ x: 4.8, y: 70.8, width: 44.0, height: 27.2 });
+  const [backCrop, setBackCrop] = useState<CropBox>({ x: 50.8, y: 70.8, width: 44.0, height: 27.2 });
   const [activeCropSelect, setActiveCropSelect] = useState<'front' | 'back'>('front');
 
   // Two photos mode
@@ -79,7 +79,7 @@ export default function AadhaarIdCardPrinterPage() {
   const [cardScalePct, setCardScalePct] = useState<number>(100); // 85% - 130%
 
   // Clean Print Options (Zero watermarks, zero useless lines)
-  const [showCutMarks, setShowCutMarks] = useState<boolean>(true); // Faint hairline outline for scissors
+  const [showCutMarks, setShowCutMarks] = useState<boolean>(false); // 100% borderless clean print by default
   const [roundedCorners, setRoundedCorners] = useState<boolean>(false);
 
   // Generated printable preview
@@ -186,9 +186,9 @@ export default function AadhaarIdCardPrinterPage() {
 
   // Preset crop alignments for standard e-Aadhaar
   const applyAadhaarPreset = () => {
-    // Calibrated exactly to official UIDAI e-Aadhaar
-    setFrontCrop({ x: 4.5, y: 70.5, width: 44.5, height: 27.5 });
-    setBackCrop({ x: 50.5, y: 70.5, width: 44.5, height: 27.5 });
+    // Calibrated strictly within official UIDAI e-Aadhaar card boundaries (excluding UIDAI's central dotted cut line)
+    setFrontCrop({ x: 4.8, y: 70.8, width: 44.0, height: 27.2 });
+    setBackCrop({ x: 50.8, y: 70.8, width: 44.0, height: 27.2 });
   };
 
   const applyTopBottomPreset = () => {
@@ -202,7 +202,7 @@ export default function AadhaarIdCardPrinterPage() {
     setTopMarginMm(15);
     setCardGapMm(0);
     setCardScalePct(100);
-    setShowCutMarks(true);
+    setShowCutMarks(false);
     setRoundedCorners(false);
     applyAadhaarPreset();
   };
@@ -453,19 +453,6 @@ export default function AadhaarIdCardPrinterPage() {
 
         drawCard(frontCanvas, startX, startY, 'FRONT');
         drawCard(backCanvas, startX + cardWidth + gapPx, startY, 'BACK');
-
-        // Central vertical fold line (dashed) strictly within card height (no protrusion into paper)
-        if (gapPx <= 15) {
-          ctx.save();
-          ctx.strokeStyle = '#cbd5e1';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([8, 6]);
-          ctx.beginPath();
-          ctx.moveTo(startX + cardWidth + (gapPx / 2), startY);
-          ctx.lineTo(startX + cardWidth + (gapPx / 2), startY + cardHeight);
-          ctx.stroke();
-          ctx.restore();
-        }
       } else if (printLayout === 'stacked') {
         // Standard Xerox / Document submission format (Front on top, Back on bottom centered)
         const startX = Math.round((sheetWidth - cardWidth) / 2);
@@ -489,17 +476,6 @@ export default function AadhaarIdCardPrinterPage() {
         // Set 2
         drawCard(frontCanvas, startX, set2Y, 'FRONT 2');
         drawCard(backCanvas, startX + cardWidth + gapPx, set2Y, 'BACK 2');
-
-        // Subtle divider line strictly between sets
-        ctx.save();
-        ctx.strokeStyle = '#e2e8f0';
-        ctx.lineWidth = 1;
-        ctx.setLineDash([12, 10]);
-        ctx.beginPath();
-        ctx.moveTo(startX, Math.round(sheetHeight * 0.45));
-        ctx.lineTo(startX + totalWidth, Math.round(sheetHeight * 0.45));
-        ctx.stroke();
-        ctx.restore();
       }
 
       const previewDataUrl = sheetCanvas.toDataURL('image/png', 0.95);
