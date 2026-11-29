@@ -691,9 +691,9 @@ export default function AadhaarIdCardPrinterPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-20 lg:pb-0">
+      <div className="flex flex-col lg:flex-row gap-8 items-start pb-20 lg:pb-0 w-full">
         {/* Left Column: Upload & Card Adjustments */}
-        <div className={`lg:col-span-6 space-y-6 ${mobileTab === 'adjust' ? 'block' : 'hidden lg:block'}`}>
+        <div className={`w-full lg:w-1/2 space-y-6 ${mobileTab === 'adjust' ? 'block' : 'hidden lg:block'}`}>
           {inputMode === 'single-doc' ? (
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -1366,7 +1366,7 @@ export default function AadhaarIdCardPrinterPage() {
         </div>
 
         {/* Right Column: Live Printable Sheet Preview & Action Bar */}
-        <div className={`lg:col-span-6 space-y-4 ${mobileTab === 'preview' ? 'block' : 'hidden lg:block'}`}>
+        <div className={`w-full lg:w-1/2 space-y-4 ${mobileTab === 'preview' ? 'block' : 'hidden lg:block'}`}>
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
               <div>

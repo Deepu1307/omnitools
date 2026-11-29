@@ -10,7 +10,8 @@ import {
   Scale, 
   Info,
   CheckCircle2,
-  AlertTriangle
+  AlertTriangle,
+  ChevronDown
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
@@ -117,32 +118,25 @@ export default function BmiCalculatorPage() {
         <p className="text-sm text-slate-500 mt-1">Check your Body Mass Index (BMI), healthy weight target range, and wellness category.</p>
       </div>
 
-      {/* Unit System Switcher */}
-      <div className="flex gap-2 mb-6">
-        <button
-          type="button"
-          onClick={() => handleUnitSystemChange('metric')}
-          className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-            unitSystem === 'metric' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          Metric (cm, kg)
-        </button>
-        <button
-          type="button"
-          onClick={() => handleUnitSystemChange('imperial')}
-          className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
-            unitSystem === 'imperial' ? 'bg-emerald-600 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          Imperial (feet, inches, lbs)
-        </button>
-      </div>
-
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Input Form */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-          <h3 className="font-bold text-base text-slate-800 border-b border-slate-100 pb-3">Your Measurements</h3>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-3">
+            <h3 className="font-bold text-base text-slate-800">Your Measurements</h3>
+            {/* Unit System Dropdown */}
+            <div className="relative">
+              <select
+                value={unitSystem}
+                onChange={(e) => handleUnitSystemChange(e.target.value as 'metric' | 'imperial')}
+                className="pl-3 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+                title="Select Units of Measurement"
+              >
+                <option value="metric">Metric (cm, kg)</option>
+                <option value="imperial">Imperial (ft, in, lbs)</option>
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
 
           {unitSystem === 'metric' ? (
             <>
