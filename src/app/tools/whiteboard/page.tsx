@@ -414,8 +414,8 @@ export default function WhiteboardPage() {
             : "bg-white rounded-3xl border border-slate-200/90 shadow-md overflow-hidden"
         }
       >
-        {/* Floating Top Toolbar */}
-        <div className="p-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        {/* Floating Top Toolbar - Mobile-optimized single-row horizontal scroll */}
+        <div className="p-2 sm:p-3 border-b border-slate-100 bg-slate-50/70 flex items-center gap-2 sm:gap-3 shrink-0 overflow-x-auto no-scrollbar">
           {/* Drawing Tools */}
           <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-slate-200/80 shadow-2xs">
             <button

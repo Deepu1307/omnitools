@@ -120,6 +120,7 @@ export default function SignPdfPage() {
   // Zoom Level for Document Viewer (75% to 200%)
   const [zoomLevel, setZoomLevel] = useState<number>(100);
   const [isFullscreenModalOpen, setIsFullscreenModalOpen] = useState<boolean>(false);
+  const [mobileView, setMobileView] = useState<'controls' | 'preview'>('controls');
 
   // Generated Signature Image data URL (for live WYSIWYG overlay)
   const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
@@ -782,10 +783,36 @@ export default function SignPdfPage() {
         </p>
       </div>
 
+      {/* Mobile-Only Segmented Switcher (Controls vs Document View) */}
+      <div className="lg:hidden flex items-center p-1 bg-slate-100 rounded-2xl mb-6 border border-slate-200/80 text-xs font-bold shadow-2xs">
+        <button
+          onClick={() => setMobileView('controls')}
+          className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            mobileView === 'controls'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <PenTool className="w-3.5 h-3.5" />
+          <span>1. Signature & Files</span>
+        </button>
+        <button
+          onClick={() => setMobileView('preview')}
+          className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            mobileView === 'preview'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Move className="w-3.5 h-3.5" />
+          <span>2. Place on Document</span>
+        </button>
+      </div>
+
       {/* Main 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-20 lg:pb-0">
         {/* Left Column (5 Cols): Clean Tabbed Control Center */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className={`lg:col-span-5 space-y-6 ${mobileView === 'controls' ? 'block' : 'hidden lg:block'}`}>
           <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-sm space-y-5">
             {/* Navigation Tabs (Documents, Signature, Scope) */}
             <div className="flex items-center gap-1 p-1.5 bg-slate-100 rounded-2xl border border-slate-200/80 text-xs font-bold">
@@ -1330,7 +1357,7 @@ export default function SignPdfPage() {
         </div>
 
         {/* Right Column (7 Cols): Interactive Visual PDF Workspace */}
-        <div className="lg:col-span-7 space-y-4">
+        <div className={`lg:col-span-7 space-y-4 ${mobileView === 'preview' ? 'block' : 'hidden lg:block'}`}>
           <div className="bg-white border border-slate-200/90 rounded-3xl p-6 shadow-md">
             {/* Top Workspace Toolbar (Page Navigator, Zoom Controls, Reset Position, Fullscreen) */}
             <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100">
@@ -1543,6 +1570,37 @@ export default function SignPdfPage() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Sticky Floating Action Bar */}
+      {pdfFiles.length > 0 && (
+        <div className="lg:hidden fixed bottom-4 inset-x-4 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-3 animate-slide-up">
+          <button
+            onClick={() => setMobileView(mobileView === 'controls' ? 'preview' : 'controls')}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+          >
+            {mobileView === 'controls' ? (
+              <>
+                <Move className="w-3.5 h-3.5 text-indigo-600" />
+                <span>View Document ({activePageNum}/{activePdfItem?.pageCount || 1})</span>
+              </>
+            ) : (
+              <>
+                <PenTool className="w-3.5 h-3.5 text-indigo-600" />
+                <span>Edit Signature</span>
+              </>
+            )}
+          </button>
+
+          <button
+            disabled={!signatureDataUrl || isSigning}
+            onClick={handleSignDocuments}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-md shadow-indigo-600/20 disabled:opacity-40 transition-colors flex items-center justify-center gap-1.5 truncate"
+          >
+            <PenTool className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">{isSigning ? 'Signing...' : 'Sign & Save'}</span>
+          </button>
+        </div>
+      )}
 
       {/* FULLSCREEN PREVIEW & SIGNING MODAL */}
       {isFullscreenModalOpen && activePdfItem && (

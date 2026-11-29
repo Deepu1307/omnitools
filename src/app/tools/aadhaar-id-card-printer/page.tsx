@@ -89,6 +89,7 @@ export default function AadhaarIdCardPrinterPage() {
   // High-Res Zoom / Preview Modal
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
   const [modalZoom, setModalZoom] = useState<number>(1);
+  const [mobileTab, setMobileTab] = useState<'adjust' | 'preview'>('adjust');
 
   // Direct Interactive Drag & Drop Box State
   const cropContainerRef = useRef<HTMLDivElement>(null);
@@ -664,9 +665,35 @@ export default function AadhaarIdCardPrinterPage() {
         </button>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+      {/* Mobile-Only Segmented Switcher (Adjust Cards vs A4 Sheet) */}
+      <div className="lg:hidden flex items-center p-1 bg-slate-100 rounded-2xl mb-6 border border-slate-200/80 text-xs font-bold shadow-2xs">
+        <button
+          onClick={() => setMobileTab('adjust')}
+          className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            mobileTab === 'adjust'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <CreditCard className="w-3.5 h-3.5" />
+          <span>1. Card Cutout & Sizing</span>
+        </button>
+        <button
+          onClick={() => setMobileTab('preview')}
+          className={`flex-1 py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition-all ${
+            mobileTab === 'preview'
+              ? 'bg-white text-indigo-700 shadow-xs'
+              : 'text-slate-600 hover:text-slate-900'
+          }`}
+        >
+          <Printer className="w-3.5 h-3.5" />
+          <span>2. Live A4 Sheet Preview</span>
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start pb-20 lg:pb-0">
         {/* Left Column: Upload & Card Adjustments */}
-        <div className="lg:col-span-6 space-y-6">
+        <div className={`lg:col-span-6 space-y-6 ${mobileTab === 'adjust' ? 'block' : 'hidden lg:block'}`}>
           {inputMode === 'single-doc' ? (
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5">
               <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
@@ -800,10 +827,10 @@ export default function AadhaarIdCardPrinterPage() {
                       {/* Corner Resize Handle */}
                       <div
                         onPointerDown={(e) => handleBoxPointerDown(e, 'front', 'resize')}
-                        className="absolute bottom-0 right-0 w-5 h-5 bg-emerald-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-xs"
+                        className="absolute bottom-0 right-0 w-7 h-7 sm:w-5 sm:h-5 bg-emerald-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-md touch-none"
                         title="Drag to resize front card"
                       >
-                        <div className="w-1.5 h-1.5 border-r-2 border-b-2 border-white" />
+                        <div className="w-2 h-2 sm:w-1.5 sm:h-1.5 border-r-2 border-b-2 border-white" />
                       </div>
                     </div>
 
@@ -830,10 +857,10 @@ export default function AadhaarIdCardPrinterPage() {
                       {/* Corner Resize Handle */}
                       <div
                         onPointerDown={(e) => handleBoxPointerDown(e, 'back', 'resize')}
-                        className="absolute bottom-0 right-0 w-5 h-5 bg-sky-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-xs"
+                        className="absolute bottom-0 right-0 w-7 h-7 sm:w-5 sm:h-5 bg-sky-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-md touch-none"
                         title="Drag to resize back card"
                       >
-                        <div className="w-1.5 h-1.5 border-r-2 border-b-2 border-white" />
+                        <div className="w-2 h-2 sm:w-1.5 sm:h-1.5 border-r-2 border-b-2 border-white" />
                       </div>
                     </div>
                   </div>
@@ -1339,7 +1366,7 @@ export default function AadhaarIdCardPrinterPage() {
         </div>
 
         {/* Right Column: Live Printable Sheet Preview & Action Bar */}
-        <div className="lg:col-span-6 space-y-4">
+        <div className={`lg:col-span-6 space-y-4 ${mobileTab === 'preview' ? 'block' : 'hidden lg:block'}`}>
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-md p-6">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-4 pb-4 border-b border-slate-100">
               <div>
@@ -1430,7 +1457,7 @@ export default function AadhaarIdCardPrinterPage() {
                 <p className="text-indigo-800/90 leading-relaxed text-[11px]">
                   1. Print directly on standard A4 paper at <strong>100% scale (Do not fit to printable area)</strong>.<br />
                   2. Cut along the outer solid border guide lines.<br />
-                  3. Fold in half along the center dotted line.<br />
+                  3. Fold in half to make front and back sides.<br />
                   4. Slide into a standard ID card lamination pouch and run through the lamination machine.
                 </p>
               </div>
@@ -1438,6 +1465,33 @@ export default function AadhaarIdCardPrinterPage() {
           </div>
         </div>
       </div>
+
+      {/* Mobile Floating Sticky Bottom Action Bar */}
+      {previewSheetUrl && (
+        <div className="lg:hidden fixed bottom-4 inset-x-4 z-40 bg-white/95 backdrop-blur-md border border-slate-200/90 rounded-2xl p-2.5 shadow-2xl flex items-center justify-between gap-2.5">
+          <button
+            onClick={() => setMobileTab(mobileTab === 'adjust' ? 'preview' : 'adjust')}
+            className="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors active:scale-98"
+          >
+            {mobileTab === 'adjust' ? <Printer className="w-4 h-4 text-indigo-600" /> : <CreditCard className="w-4 h-4 text-indigo-600" />}
+            <span>{mobileTab === 'adjust' ? 'View A4 Sheet' : 'Adjust Cutout'}</span>
+          </button>
+          <button
+            onClick={handleDirectPrint}
+            className="py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-colors active:scale-98"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print</span>
+          </button>
+          <button
+            onClick={handleExportPdf}
+            className="py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-md transition-colors active:scale-98"
+          >
+            <Download className="w-4 h-4" />
+            <span>PDF</span>
+          </button>
+        </div>
+      )}
 
       {/* High-Resolution Full-Screen Preview Modal */}
       {isPreviewModalOpen && previewSheetUrl && (
