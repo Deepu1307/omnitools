@@ -90,6 +90,17 @@ export default function AadhaarIdCardPrinterPage() {
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
   const [modalZoom, setModalZoom] = useState<number>(1);
 
+  // Direct Interactive Drag & Drop Box State
+  const cropContainerRef = useRef<HTMLDivElement>(null);
+  const [dragInfo, setDragInfo] = useState<{
+    target: 'front' | 'back';
+    mode: 'move' | 'resize';
+    startX: number;
+    startY: number;
+    initialBox: CropBox;
+  } | null>(null);
+  const [showAdvancedSliders, setShowAdvancedSliders] = useState<boolean>(false);
+
   const singleFileInputRef = useRef<HTMLInputElement>(null);
   const frontPhotoInputRef = useRef<HTMLInputElement>(null);
   const backPhotoInputRef = useRef<HTMLInputElement>(null);
@@ -234,6 +245,74 @@ export default function AadhaarIdCardPrinterPage() {
       img.onerror = reject;
       img.src = srcUrl;
     });
+  };
+
+  // Direct Interactive Pointer Dragging & Resizing for Boxes
+  const handleBoxPointerDown = (
+    e: React.PointerEvent,
+    target: 'front' | 'back',
+    mode: 'move' | 'resize' = 'move'
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const container = cropContainerRef.current;
+    if (!container) return;
+
+    setActiveCropSelect(target);
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch (_) {}
+
+    const initialBox = target === 'front' ? { ...frontCrop } : { ...backCrop };
+    setDragInfo({
+      target,
+      mode,
+      startX: e.clientX,
+      startY: e.clientY,
+      initialBox,
+    });
+  };
+
+  const handleCropPointerMove = (e: React.PointerEvent) => {
+    if (!dragInfo) return;
+    const container = cropContainerRef.current;
+    if (!container) return;
+
+    const rect = container.getBoundingClientRect();
+    if (rect.width === 0 || rect.height === 0) return;
+
+    const deltaXPercent = ((e.clientX - dragInfo.startX) / rect.width) * 100;
+    const deltaYPercent = ((e.clientY - dragInfo.startY) / rect.height) * 100;
+    const initial = dragInfo.initialBox;
+
+    if (dragInfo.mode === 'move') {
+      const newX = Math.max(0, Math.min(100 - initial.width, Math.round((initial.x + deltaXPercent) * 10) / 10));
+      const newY = Math.max(0, Math.min(100 - initial.height, Math.round((initial.y + deltaYPercent) * 10) / 10));
+
+      if (dragInfo.target === 'front') {
+        setFrontCrop((prev) => ({ ...prev, x: newX, y: newY }));
+      } else {
+        setBackCrop((prev) => ({ ...prev, x: newX, y: newY }));
+      }
+    } else if (dragInfo.mode === 'resize') {
+      const newW = Math.max(15, Math.min(100 - initial.x, Math.round((initial.width + deltaXPercent) * 10) / 10));
+      const newH = Math.max(10, Math.min(100 - initial.y, Math.round((initial.height + deltaYPercent) * 10) / 10));
+
+      if (dragInfo.target === 'front') {
+        setFrontCrop((prev) => ({ ...prev, width: newW, height: newH }));
+      } else {
+        setBackCrop((prev) => ({ ...prev, width: newW, height: newH }));
+      }
+    }
+  };
+
+  const handleCropPointerUp = (e: React.PointerEvent) => {
+    if (dragInfo) {
+      try {
+        (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+      } catch (_) {}
+      setDragInfo(null);
+    }
   };
 
   // Render the final A4 sheet
@@ -681,13 +760,16 @@ export default function AadhaarIdCardPrinterPage() {
               {docCanvasUrl && (
                 <div className="space-y-4 pt-2 border-t border-slate-100">
                   <div className="flex items-center justify-between">
-                    <label className="text-xs font-bold text-slate-800">Crop Alignment Presets</label>
+                    <div>
+                      <label className="text-xs font-bold text-slate-800">Card Cutout Selection</label>
+                      <p className="text-[11px] text-slate-400">Click & drag the boxes directly on the document</p>
+                    </div>
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={applyAadhaarPreset}
-                        className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors"
+                        className="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-bold border border-indigo-200 transition-colors shadow-2xs"
                       >
-                        ⚡ UIDAI Standard
+                        ⚡ Snap to e-Aadhaar
                       </button>
                       <button
                         onClick={applyTopBottomPreset}
@@ -698,14 +780,21 @@ export default function AadhaarIdCardPrinterPage() {
                     </div>
                   </div>
 
-                  {/* Visual Document Inspector with Crop Boxes */}
-                  <div className="relative border border-slate-200 rounded-2xl overflow-hidden bg-slate-100">
+                  {/* Direct Drag & Drop Document Inspector */}
+                  <div 
+                    ref={cropContainerRef}
+                    onPointerMove={handleCropPointerMove}
+                    onPointerUp={handleCropPointerUp}
+                    className="relative border-2 border-slate-200/90 rounded-2xl overflow-hidden bg-slate-100 select-none touch-none shadow-inner"
+                  >
                     <img 
                       src={docCanvasUrl} 
                       alt="Uploaded Document" 
-                      className="w-full h-auto block max-h-[320px] object-contain mx-auto" 
+                      draggable={false}
+                      className="w-full h-auto block max-h-[340px] object-contain mx-auto select-none pointer-events-none" 
                     />
-                    {/* Front Card Overlay Box (Green) */}
+
+                    {/* Front Card Overlay Box (Green) - Direct Drag to Move */}
                     <div
                       style={{
                         left: `${frontCrop.x}%`,
@@ -713,19 +802,29 @@ export default function AadhaarIdCardPrinterPage() {
                         width: `${frontCrop.width}%`,
                         height: `${frontCrop.height}%`,
                       }}
-                      onClick={() => setActiveCropSelect('front')}
-                      className={`absolute border-2 transition-all cursor-pointer ${
+                      onPointerDown={(e) => handleBoxPointerDown(e, 'front', 'move')}
+                      className={`absolute border-2 cursor-grab active:cursor-grabbing select-none touch-none transition-[box-shadow,border-color] ${
                         activeCropSelect === 'front' 
-                          ? 'border-emerald-500 bg-emerald-500/20 ring-2 ring-emerald-300 shadow-md' 
-                          : 'border-emerald-400/80 bg-emerald-500/10'
+                          ? 'border-emerald-500 bg-emerald-500/25 ring-2 ring-emerald-400 shadow-xl z-20' 
+                          : 'border-emerald-400/80 bg-emerald-500/15 hover:bg-emerald-500/20 z-10'
                       }`}
                     >
-                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">
-                        FRONT
-                      </span>
+                      <div className="absolute top-1 left-1 flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white shadow-2xs pointer-events-none">
+                        <span>🟢 FRONT</span>
+                        <span className="text-[9px] font-normal opacity-90 hidden sm:inline">• Drag to move</span>
+                      </div>
+
+                      {/* Corner Resize Handle */}
+                      <div
+                        onPointerDown={(e) => handleBoxPointerDown(e, 'front', 'resize')}
+                        className="absolute bottom-0 right-0 w-5 h-5 bg-emerald-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-xs"
+                        title="Drag to resize front card"
+                      >
+                        <div className="w-1.5 h-1.5 border-r-2 border-b-2 border-white" />
+                      </div>
                     </div>
 
-                    {/* Back Card Overlay Box (Blue) */}
+                    {/* Back Card Overlay Box (Blue) - Direct Drag to Move */}
                     <div
                       style={{
                         left: `${backCrop.x}%`,
@@ -733,142 +832,176 @@ export default function AadhaarIdCardPrinterPage() {
                         width: `${backCrop.width}%`,
                         height: `${backCrop.height}%`,
                       }}
-                      onClick={() => setActiveCropSelect('back')}
-                      className={`absolute border-2 transition-all cursor-pointer ${
+                      onPointerDown={(e) => handleBoxPointerDown(e, 'back', 'move')}
+                      className={`absolute border-2 cursor-grab active:cursor-grabbing select-none touch-none transition-[box-shadow,border-color] ${
                         activeCropSelect === 'back' 
-                          ? 'border-sky-500 bg-sky-500/20 ring-2 ring-sky-300 shadow-md' 
-                          : 'border-sky-400/80 bg-sky-500/10'
+                          ? 'border-sky-500 bg-sky-500/25 ring-2 ring-sky-400 shadow-xl z-20' 
+                          : 'border-sky-400/80 bg-sky-500/15 hover:bg-sky-500/20 z-10'
                       }`}
                     >
-                      <span className="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-600 text-white">
-                        BACK
-                      </span>
+                      <div className="absolute top-1 left-1 flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-600 text-white shadow-2xs pointer-events-none">
+                        <span>🔵 BACK</span>
+                        <span className="text-[9px] font-normal opacity-90 hidden sm:inline">• Drag to move</span>
+                      </div>
+
+                      {/* Corner Resize Handle */}
+                      <div
+                        onPointerDown={(e) => handleBoxPointerDown(e, 'back', 'resize')}
+                        className="absolute bottom-0 right-0 w-5 h-5 bg-sky-600 border border-white rounded-tl-md cursor-se-resize flex items-center justify-center text-white shadow-xs"
+                        title="Drag to resize back card"
+                      >
+                        <div className="w-1.5 h-1.5 border-r-2 border-b-2 border-white" />
+                      </div>
                     </div>
                   </div>
 
-                  {/* Detailed 4-Way Crop Adjustment Sliders */}
-                  <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-3">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-bold text-slate-800">
-                        Fine-Tuning: {activeCropSelect === 'front' ? '🟢 Front Side Card' : '🔵 Back Side Card'}
+                  {/* Super intuitive drag guidance note */}
+                  <div className="p-2.5 rounded-xl bg-indigo-50/90 border border-indigo-100 flex items-center gap-2 text-xs text-indigo-900">
+                    <Sparkles className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span><strong>Direct Move:</strong> Simply click & drag the green or blue box with your mouse or finger. Pull the corner square to resize!</span>
+                  </div>
+
+                  {/* Collapsible Fine Pixel Sliders (Tucked away so it stays super simple) */}
+                  <div className="border border-slate-200 rounded-2xl overflow-hidden bg-slate-50/70">
+                    <button
+                      type="button"
+                      onClick={() => setShowAdvancedSliders(!showAdvancedSliders)}
+                      className="w-full px-4 py-2 flex items-center justify-between text-xs font-bold text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Sliders className="w-3.5 h-3.5 text-slate-500" />
+                        <span>Optional: Pixel Sliders & Nudge</span>
                       </span>
-                      <div className="flex gap-1.5">
-                        <button
-                          onClick={() => setActiveCropSelect('front')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                            activeCropSelect === 'front' 
-                              ? 'bg-emerald-600 text-white shadow-2xs' 
-                              : 'bg-white border border-slate-200 text-slate-600'
-                          }`}
-                        >
-                          Select Front
-                        </button>
-                        <button
-                          onClick={() => setActiveCropSelect('back')}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
-                            activeCropSelect === 'back' 
-                              ? 'bg-sky-600 text-white shadow-2xs' 
-                              : 'bg-white border border-slate-200 text-slate-600'
-                          }`}
-                        >
-                          Select Back
-                        </button>
-                      </div>
-                    </div>
+                      <span className="text-[11px] text-indigo-600 font-semibold">
+                        {showAdvancedSliders ? 'Hide ▲' : 'Show ▼'}
+                      </span>
+                    </button>
 
-                    <div className="grid grid-cols-2 gap-3 text-[11px] text-slate-600">
-                      {/* Vertical Y */}
-                      <div>
-                        <div className="flex justify-between mb-1">
-                          <span>Top Position (Y):</span>
-                          <span className="font-mono text-slate-800">
-                            {activeCropSelect === 'front' ? frontCrop.y : backCrop.y}%
+                    {showAdvancedSliders && (
+                      <div className="p-3.5 border-t border-slate-200 bg-white space-y-3">
+                        <div className="flex items-center justify-between text-xs">
+                          <span className="font-bold text-slate-800">
+                            Adjusting: {activeCropSelect === 'front' ? '🟢 Front Side Card' : '🔵 Back Side Card'}
                           </span>
+                          <div className="flex gap-1.5">
+                            <button
+                              onClick={() => setActiveCropSelect('front')}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                activeCropSelect === 'front' 
+                                  ? 'bg-emerald-600 text-white shadow-2xs' 
+                                  : 'bg-white border border-slate-200 text-slate-600'
+                              }`}
+                            >
+                              Front
+                            </button>
+                            <button
+                              onClick={() => setActiveCropSelect('back')}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-colors ${
+                                activeCropSelect === 'back' 
+                                  ? 'bg-sky-600 text-white shadow-2xs' 
+                                  : 'bg-white border border-slate-200 text-slate-600'
+                              }`}
+                            >
+                              Back
+                            </button>
+                          </div>
                         </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="85"
-                          step="0.5"
-                          value={activeCropSelect === 'front' ? frontCrop.y : backCrop.y}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value);
-                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, y: val });
-                            else setBackCrop({ ...backCrop, y: val });
-                          }}
-                          className="w-full accent-indigo-600"
-                        />
-                      </div>
 
-                      {/* Horizontal X */}
-                      <div>
-                        <div className="flex justify-between mb-1">
-                          <span>Left Position (X):</span>
-                          <span className="font-mono text-slate-800">
-                            {activeCropSelect === 'front' ? frontCrop.x : backCrop.x}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min="0"
-                          max="70"
-                          step="0.5"
-                          value={activeCropSelect === 'front' ? frontCrop.x : backCrop.x}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value);
-                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, x: val });
-                            else setBackCrop({ ...backCrop, x: val });
-                          }}
-                          className="w-full accent-indigo-600"
-                        />
-                      </div>
+                        <div className="grid grid-cols-2 gap-3 text-[11px] text-slate-600">
+                          {/* Vertical Y */}
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <span>Vertical (Y):</span>
+                              <span className="font-mono text-slate-800">
+                                {activeCropSelect === 'front' ? frontCrop.y : backCrop.y}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min="0"
+                              max="85"
+                              step="0.5"
+                              value={activeCropSelect === 'front' ? frontCrop.y : backCrop.y}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, y: val });
+                                else setBackCrop({ ...backCrop, y: val });
+                              }}
+                              className="w-full accent-indigo-600"
+                            />
+                          </div>
 
-                      {/* Width */}
-                      <div>
-                        <div className="flex justify-between mb-1">
-                          <span>Card Width:</span>
-                          <span className="font-mono text-slate-800">
-                            {activeCropSelect === 'front' ? frontCrop.width : backCrop.width}%
-                          </span>
-                        </div>
-                        <input
-                          type="range"
-                          min="20"
-                          max="60"
-                          step="0.5"
-                          value={activeCropSelect === 'front' ? frontCrop.width : backCrop.width}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value);
-                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, width: val });
-                            else setBackCrop({ ...backCrop, width: val });
-                          }}
-                          className="w-full accent-indigo-600"
-                        />
-                      </div>
+                          {/* Horizontal X */}
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <span>Horizontal (X):</span>
+                              <span className="font-mono text-slate-800">
+                                {activeCropSelect === 'front' ? frontCrop.x : backCrop.x}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min="0"
+                              max="70"
+                              step="0.5"
+                              value={activeCropSelect === 'front' ? frontCrop.x : backCrop.x}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, x: val });
+                                else setBackCrop({ ...backCrop, x: val });
+                              }}
+                              className="w-full accent-indigo-600"
+                            />
+                          </div>
 
-                      {/* Height */}
-                      <div>
-                        <div className="flex justify-between mb-1">
-                          <span>Card Height:</span>
-                          <span className="font-mono text-slate-800">
-                            {activeCropSelect === 'front' ? frontCrop.height : backCrop.height}%
-                          </span>
+                          {/* Width */}
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <span>Width:</span>
+                              <span className="font-mono text-slate-800">
+                                {activeCropSelect === 'front' ? frontCrop.width : backCrop.width}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min="20"
+                              max="60"
+                              step="0.5"
+                              value={activeCropSelect === 'front' ? frontCrop.width : backCrop.width}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, width: val });
+                                else setBackCrop({ ...backCrop, width: val });
+                              }}
+                              className="w-full accent-indigo-600"
+                            />
+                          </div>
+
+                          {/* Height */}
+                          <div>
+                            <div className="flex justify-between mb-1">
+                              <span>Height:</span>
+                              <span className="font-mono text-slate-800">
+                                {activeCropSelect === 'front' ? frontCrop.height : backCrop.height}%
+                              </span>
+                            </div>
+                            <input
+                              type="range"
+                              min="15"
+                              max="45"
+                              step="0.5"
+                              value={activeCropSelect === 'front' ? frontCrop.height : backCrop.height}
+                              onChange={(e) => {
+                                const val = parseFloat(e.target.value);
+                                if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, height: val });
+                                else setBackCrop({ ...backCrop, height: val });
+                              }}
+                              className="w-full accent-indigo-600"
+                            />
+                          </div>
                         </div>
-                        <input
-                          type="range"
-                          min="15"
-                          max="45"
-                          step="0.5"
-                          value={activeCropSelect === 'front' ? frontCrop.height : backCrop.height}
-                          onChange={(e) => {
-                            const val = parseFloat(e.target.value);
-                            if (activeCropSelect === 'front') setFrontCrop({ ...frontCrop, height: val });
-                            else setBackCrop({ ...backCrop, height: val });
-                          }}
-                          className="w-full accent-indigo-600"
-                        />
                       </div>
-                    </div>
+                    )}
                   </div>
                 </div>
               )}
