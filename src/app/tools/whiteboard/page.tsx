@@ -66,7 +66,7 @@ export default function WhiteboardPage() {
     ctx.fillRect(0, 0, width, height);
 
     if (bg === 'dots') {
-      ctx.fillStyle = bg === 'dark' ? '#334155' : '#cbd5e1';
+      ctx.fillStyle = '#cbd5e1';
       for (let x = 20; x < width; x += 25) {
         for (let y = 20; y < height; y += 25) {
           ctx.beginPath();
@@ -75,7 +75,7 @@ export default function WhiteboardPage() {
         }
       }
     } else if (bg === 'grid') {
-      ctx.strokeStyle = bg === 'dark' ? '#1e293b' : '#f1f5f9';
+      ctx.strokeStyle = '#f1f5f9';
       ctx.lineWidth = 1;
       for (let x = 0; x < width; x += 30) {
         ctx.beginPath();

@@ -18,9 +18,10 @@ import AdBanner from '@/components/AdBanner';
 
 export default function WordCounterPage() {
   const [text, setText] = useState<string>(
-    'OmniTools provides fast, private, client-side tools for everyday users. You can count words, transform text formatting, and check social media limits in real-time.'
+    'LocalKit provides fast, private, client-side tools for everyday users. You can count words, transform text formatting, and check social media limits in real-time.'
   );
   const [copied, setCopied] = useState<boolean>(false);
+  const [socialFilter, setSocialFilter] = useState<'all' | 'posts' | 'bios'>('all');
 
   // Stats calculation
   const words = text.trim() ? text.trim().split(/\s+/).length : 0;
@@ -34,9 +35,25 @@ export default function WordCounterPage() {
   const speakingTimeMinutes = (words / 130).toFixed(1);
 
   // Social media character limits
-  const twitterLimit = 280;
-  const linkedinLimit = 3000;
-  const instagramLimit = 2200;
+  const SOCIAL_LIMITS = [
+    { id: 'twitter-post', name: 'Twitter / X Post', limit: 280, category: 'posts', color: 'bg-sky-500' },
+    { id: 'threads-post', name: 'Threads Post', limit: 500, category: 'posts', color: 'bg-slate-900' },
+    { id: 'instagram-caption', name: 'Instagram Caption', limit: 2200, category: 'posts', color: 'bg-pink-500' },
+    { id: 'linkedin-post', name: 'LinkedIn Post', limit: 3000, category: 'posts', color: 'bg-blue-600' },
+    { id: 'tiktok-desc', name: 'TikTok Caption', limit: 2200, category: 'posts', color: 'bg-slate-800' },
+    { id: 'youtube-title', name: 'YouTube Video Title', limit: 100, category: 'bios', color: 'bg-red-600' },
+    { id: 'twitter-bio', name: 'Twitter / X Bio', limit: 160, category: 'bios', color: 'bg-sky-600' },
+    { id: 'instagram-bio', name: 'Instagram Bio', limit: 150, category: 'bios', color: 'bg-purple-600' },
+    { id: 'reddit-title', name: 'Reddit Post Title', limit: 300, category: 'bios', color: 'bg-orange-500' },
+    { id: 'pinterest-pin', name: 'Pinterest Pin Desc', limit: 500, category: 'posts', color: 'bg-rose-600' },
+    { id: 'youtube-desc', name: 'YouTube Description', limit: 5000, category: 'posts', color: 'bg-red-700' },
+    { id: 'sms-text', name: 'SMS Single Message', limit: 160, category: 'bios', color: 'bg-emerald-600' },
+  ];
+
+  const filteredSocialLimits = SOCIAL_LIMITS.filter((item) => {
+    if (socialFilter === 'all') return true;
+    return item.category === socialFilter;
+  });
 
   // Transformations
   const toTitleCase = () => {
@@ -228,54 +245,68 @@ export default function WordCounterPage() {
 
           {/* Social Character Limits */}
           <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
-            <h4 className="font-bold text-xs uppercase tracking-wider text-slate-400">Social Media Limits</h4>
-
-            {/* Twitter */}
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>Twitter / X</span>
-                <span className={charsWithSpaces > twitterLimit ? 'text-rose-600 font-bold' : 'text-slate-500'}>
-                  {charsWithSpaces} / {twitterLimit}
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  style={{ width: `${Math.min(100, (charsWithSpaces / twitterLimit) * 100)}%` }}
-                  className={`h-full transition-all ${charsWithSpaces > twitterLimit ? 'bg-rose-500' : 'bg-sky-500'}`}
-                />
-              </div>
-            </div>
-
-            {/* LinkedIn */}
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>LinkedIn Post</span>
-                <span className={charsWithSpaces > linkedinLimit ? 'text-rose-600 font-bold' : 'text-slate-500'}>
-                  {charsWithSpaces} / {linkedinLimit}
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  style={{ width: `${Math.min(100, (charsWithSpaces / linkedinLimit) * 100)}%` }}
-                  className={`h-full transition-all ${charsWithSpaces > linkedinLimit ? 'bg-rose-500' : 'bg-blue-600'}`}
-                />
+            <div className="flex items-center justify-between pb-1 border-b border-slate-100">
+              <h4 className="font-bold text-xs uppercase tracking-wider text-slate-500">
+                Social Limits ({SOCIAL_LIMITS.length})
+              </h4>
+              <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg text-[10px] font-bold">
+                <button
+                  onClick={() => setSocialFilter('all')}
+                  className={`px-2 py-0.5 rounded-md transition-all ${socialFilter === 'all' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500'}`}
+                >
+                  All
+                </button>
+                <button
+                  onClick={() => setSocialFilter('posts')}
+                  className={`px-2 py-0.5 rounded-md transition-all ${socialFilter === 'posts' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500'}`}
+                >
+                  Posts
+                </button>
+                <button
+                  onClick={() => setSocialFilter('bios')}
+                  className={`px-2 py-0.5 rounded-md transition-all ${socialFilter === 'bios' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-500'}`}
+                >
+                  Bio & Titles
+                </button>
               </div>
             </div>
 
-            {/* Instagram */}
-            <div>
-              <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-                <span>Instagram Caption</span>
-                <span className={charsWithSpaces > instagramLimit ? 'text-rose-600 font-bold' : 'text-slate-500'}>
-                  {charsWithSpaces} / {instagramLimit}
-                </span>
-              </div>
-              <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div
-                  style={{ width: `${Math.min(100, (charsWithSpaces / instagramLimit) * 100)}%` }}
-                  className={`h-full transition-all ${charsWithSpaces > instagramLimit ? 'bg-rose-500' : 'bg-rose-500'}`}
-                />
-              </div>
+            <div className="space-y-3 max-h-[380px] overflow-y-auto pr-1">
+              {filteredSocialLimits.map((item) => {
+                const isOver = charsWithSpaces > item.limit;
+                const pct = Math.min(100, Math.round((charsWithSpaces / item.limit) * 100));
+                const remaining = item.limit - charsWithSpaces;
+
+                return (
+                  <div key={item.id} className="space-y-1">
+                    <div className="flex justify-between items-center text-xs">
+                      <span className="font-semibold text-slate-700 truncate">{item.name}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className={`font-mono text-[11px] ${isOver ? 'text-rose-600 font-bold' : 'text-slate-500'}`}>
+                          {charsWithSpaces} / {item.limit}
+                        </span>
+                        {isOver ? (
+                          <span className="px-1.5 py-0.2 rounded bg-rose-50 text-rose-600 border border-rose-200 text-[10px] font-bold">
+                            +{charsWithSpaces - item.limit}
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">
+                            ({remaining} left)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        style={{ width: `${pct}%` }}
+                        className={`h-full transition-all duration-300 ${
+                          isOver ? 'bg-rose-500' : pct > 85 ? 'bg-amber-500' : item.color
+                        }`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

@@ -2,10 +2,26 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Fuel, DollarSign, Users, MapPin, Navigation, Car, Sparkles, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Fuel, DollarSign, Users, MapPin, Navigation, Car, Sparkles, ShieldCheck, ChevronDown } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
+const CURRENCIES = [
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
+  { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '€', code: 'EUR', label: 'EUR (€)' },
+  { symbol: '£', code: 'GBP', label: 'GBP (£)' },
+  { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
+  { symbol: 'A$', code: 'AUD', label: 'AUD (A$)' },
+  { symbol: '¥', code: 'JPY', label: 'JPY (¥)' },
+  { symbol: 'AED', code: 'AED', label: 'AED (د.إ)' },
+  { symbol: 'SAR', code: 'SAR', label: 'SAR (﷼)' },
+  { symbol: 'CHF', code: 'CHF', label: 'CHF' },
+  { symbol: 'S$', code: 'SGD', label: 'SGD (S$)' },
+  { symbol: 'NZ$', code: 'NZD', label: 'NZD (NZ$)' },
+];
+
 export default function FuelTripCalculatorPage() {
+  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
   const [distance, setDistance] = useState<number>(180);
   const [distanceUnit, setDistanceUnit] = useState<'km' | 'miles'>('km');
   const [fuelEfficiency, setFuelEfficiency] = useState<number>(14); // km/l or mpg
@@ -47,9 +63,27 @@ export default function FuelTripCalculatorPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Left Inputs */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-          <h3 className="font-bold text-base text-slate-800 border-b border-slate-100 pb-3">
-            Trip & Vehicle Parameters
-          </h3>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-3">
+            <h3 className="font-bold text-base text-slate-800">
+              Trip & Vehicle Parameters
+            </h3>
+            {/* Currency Selector */}
+            <div className="relative">
+              <select
+                value={currencySymbol}
+                onChange={(e) => setCurrencySymbol(e.target.value)}
+                className="pl-3 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+                title="Select Currency"
+              >
+                {CURRENCIES.map((curr) => (
+                  <option key={curr.code} value={curr.symbol}>
+                    {curr.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+            </div>
+          </div>
 
           {/* Distance & Unit */}
           <div>
@@ -81,7 +115,7 @@ export default function FuelTripCalculatorPage() {
               min="0"
               value={distance || ''}
               onChange={(e) => setDistance(parseFloat(e.target.value) || 0)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold text-slate-800"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-base font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500 focus:outline-none"
             />
           </div>
 
@@ -111,12 +145,12 @@ export default function FuelTripCalculatorPage() {
                 step="0.1"
                 value={fuelEfficiency || ''}
                 onChange={(e) => setFuelEfficiency(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500 focus:outline-none"
               />
             </div>
             <div>
               <label className="text-xs font-semibold text-slate-600 block mb-1">
-                Fuel Price ($ / {distanceUnit === 'km' ? 'Liter' : 'Gallon'})
+                Fuel Price ({currencySymbol} / {distanceUnit === 'km' ? 'Liter' : 'Gallon'})
               </label>
               <input
                 type="number"
@@ -124,7 +158,7 @@ export default function FuelTripCalculatorPage() {
                 step="0.01"
                 value={fuelPrice || ''}
                 onChange={(e) => setFuelPrice(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500 focus:outline-none"
               />
             </div>
           </div>
@@ -133,7 +167,7 @@ export default function FuelTripCalculatorPage() {
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-semibold text-slate-600 block mb-1">
-                Tolls & Parking ($)
+                Tolls & Parking ({currencySymbol})
               </label>
               <input
                 type="number"
@@ -141,7 +175,7 @@ export default function FuelTripCalculatorPage() {
                 step="any"
                 value={tollsAndParking || ''}
                 onChange={(e) => setTollsAndParking(parseFloat(e.target.value) || 0)}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500 focus:outline-none"
               />
             </div>
             <div>
@@ -154,7 +188,7 @@ export default function FuelTripCalculatorPage() {
                 max="50"
                 value={passengers || ''}
                 onChange={(e) => setPassengers(Math.max(1, parseInt(e.target.value) || 1))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-cyan-500 focus:outline-none"
               />
             </div>
           </div>
@@ -175,46 +209,46 @@ export default function FuelTripCalculatorPage() {
             <div>
               <span className="text-xs text-cyan-200 block">Total Out-of-Pocket Expense</span>
               <div className="text-4xl font-extrabold text-white mt-1">
-                ${totalTripCost.toFixed(2)}
+                {currencySymbol}{totalTripCost.toFixed(2)}
               </div>
             </div>
 
-            <div className="p-4 rounded-xl bg-cyan-900/40 border border-cyan-700/60 space-y-1">
-              <span className="text-xs font-semibold text-cyan-300">Cost Per Person ({passengers} passengers):</span>
-              <div className="text-2xl font-bold text-cyan-100">
-                ${costPerPassenger.toFixed(2)} <span className="text-xs font-normal text-cyan-300">each</span>
+            <div className="bg-cyan-900/30 border border-cyan-700/50 rounded-xl p-4">
+              <span className="text-xs text-cyan-200 block">Cost Per Person ({passengers} {passengers === 1 ? 'passenger' : 'passengers'}):</span>
+              <div className="text-2xl font-bold text-cyan-400 mt-0.5">
+                {currencySymbol}{costPerPassenger.toFixed(2)} <span className="text-xs text-cyan-300 font-normal">each</span>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4 pt-2 border-t border-cyan-800/60 text-xs">
               <div>
                 <span className="text-cyan-300 block">Fuel Needed:</span>
-                <span className="text-lg font-bold text-white">
+                <span className="text-sm font-bold text-white">
                   {fuelNeeded.toFixed(1)} {distanceUnit === 'km' ? 'Liters' : 'Gallons'}
                 </span>
               </div>
               <div>
                 <span className="text-cyan-300 block">Pure Fuel Cost:</span>
-                <span className="text-lg font-bold text-white">${totalFuelCost.toFixed(2)}</span>
+                <span className="text-sm font-bold text-white">
+                  {currencySymbol}{totalFuelCost.toFixed(2)}
+                </span>
               </div>
             </div>
           </div>
 
-          <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-2 text-xs text-slate-600">
-            <h4 className="font-bold text-slate-800 flex items-center gap-1.5">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div className="flex items-center gap-2 text-emerald-600 font-bold text-xs">
+              <ShieldCheck className="w-4 h-4" />
               <span>Zero Tracking & Offline Ready</span>
-            </h4>
-            <p className="leading-relaxed">
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
               Plan your delivery routes, rideshare splits, and long-haul transport budgets without any app signups, GPS tracking, or location telemetry.
             </p>
           </div>
         </div>
       </div>
 
-      <div className="mt-12">
-        <AdBanner slot="bottom-content" />
-      </div>
+      <AdBanner slot="in-tool" className="mt-8" />
     </div>
   );
 }

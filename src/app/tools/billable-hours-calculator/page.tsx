@@ -2,8 +2,23 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Clock, DollarSign, Plus, Trash2, Receipt, ShieldCheck, Printer, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Clock, DollarSign, Plus, Trash2, Receipt, ShieldCheck, Printer, CheckCircle2, ChevronDown } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
+
+const CURRENCIES = [
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
+  { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '€', code: 'EUR', label: 'EUR (€)' },
+  { symbol: '£', code: 'GBP', label: 'GBP (£)' },
+  { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
+  { symbol: 'A$', code: 'AUD', label: 'AUD (A$)' },
+  { symbol: '¥', code: 'JPY', label: 'JPY (¥)' },
+  { symbol: 'AED', code: 'AED', label: 'AED (د.إ)' },
+  { symbol: 'SAR', code: 'SAR', label: 'SAR (﷼)' },
+  { symbol: 'CHF', code: 'CHF', label: 'CHF' },
+  { symbol: 'S$', code: 'SGD', label: 'SGD (S$)' },
+  { symbol: 'NZ$', code: 'NZD', label: 'NZD (NZ$)' },
+];
 
 interface BillingItem {
   id: string;
@@ -13,6 +28,7 @@ interface BillingItem {
 }
 
 export default function BillableHoursCalculatorPage() {
+  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
   const [hourlyRate, setHourlyRate] = useState<number>(350);
   const [retainerPaid, setRetainerPaid] = useState<number>(1000);
   const [clientName, setClientName] = useState<string>('Acme Corporation');
@@ -85,35 +101,57 @@ export default function BillableHoursCalculatorPage() {
         {/* Left Inputs Section */}
         <div className="md:col-span-2 space-y-6">
           <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4 print:border-none print:shadow-none print:p-0">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-3 print:hidden">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Rate & Client Settings
+              </span>
+              {/* Currency Selector */}
+              <div className="relative">
+                <select
+                  value={currencySymbol}
+                  onChange={(e) => setCurrencySymbol(e.target.value)}
+                  className="pl-2.5 pr-7 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-amber-500 focus:outline-none focus:ring-2 focus:ring-amber-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+                  title="Select Currency"
+                >
+                  {CURRENCIES.map((curr) => (
+                    <option key={curr.code} value={curr.symbol}>
+                      {curr.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pb-4 border-b border-slate-100">
               <div>
                 <label className="text-xs font-semibold text-slate-500 block mb-1">
-                  Hourly Rate ($/hr)
+                  Hourly Rate ({currencySymbol}/hr)
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-slate-400 font-bold">$</span>
+                  <span className="absolute left-3 top-2 text-slate-400 font-bold">{currencySymbol}</span>
                   <input
                     type="number"
                     min="0"
                     value={hourlyRate || ''}
                     onChange={(e) => setHourlyRate(parseFloat(e.target.value) || 0)}
-                    className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                   />
                 </div>
               </div>
 
               <div>
                 <label className="text-xs font-semibold text-slate-500 block mb-1">
-                  Retainer Paid ($)
+                  Retainer Paid ({currencySymbol})
                 </label>
                 <div className="relative">
-                  <span className="absolute left-3 top-2 text-slate-400 font-bold">$</span>
+                  <span className="absolute left-3 top-2 text-slate-400 font-bold">{currencySymbol}</span>
                   <input
                     type="number"
                     min="0"
                     value={retainerPaid || ''}
                     onChange={(e) => setRetainerPaid(parseFloat(e.target.value) || 0)}
-                    className="w-full pl-7 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                    className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                   />
                 </div>
               </div>
@@ -126,7 +164,7 @@ export default function BillableHoursCalculatorPage() {
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -190,8 +228,8 @@ export default function BillableHoursCalculatorPage() {
                           {decimal.toFixed(1)} hrs
                         </span>
 
-                        <span className="text-xs font-bold text-indigo-700 w-20 text-right font-mono">
-                          ${lineTotal.toFixed(2)}
+                        <span className="text-xs font-bold text-indigo-700 w-24 text-right font-mono">
+                          {currencySymbol}{lineTotal.toFixed(2)}
                         </span>
 
                         {items.length > 1 && (
@@ -232,26 +270,26 @@ export default function BillableHoursCalculatorPage() {
               </div>
               <div className="flex justify-between items-center text-slate-300">
                 <span>Hourly Rate:</span>
-                <span className="font-bold text-white font-mono">${hourlyRate.toFixed(2)}/hr</span>
+                <span className="font-bold text-white font-mono">{currencySymbol}{hourlyRate.toFixed(2)}/hr</span>
               </div>
               <div className="flex justify-between items-center text-slate-300">
                 <span>Gross Legal Fees:</span>
-                <span className="font-bold text-white font-mono">${totalBillableFee.toFixed(2)}</span>
+                <span className="font-bold text-white font-mono">{currencySymbol}{totalBillableFee.toFixed(2)}</span>
               </div>
               <div className="flex justify-between items-center text-emerald-400">
                 <span>Less Retainer Applied:</span>
-                <span className="font-bold font-mono">-${retainerPaid.toFixed(2)}</span>
+                <span className="font-bold font-mono">-{currencySymbol}{retainerPaid.toFixed(2)}</span>
               </div>
             </div>
 
             <div className="pt-4 border-t border-slate-800">
               <span className="text-xs text-slate-400 block">Total Balance Due</span>
               <div className="text-3xl font-extrabold text-amber-400 mt-1 font-mono">
-                ${Math.max(0, balanceDue).toFixed(2)}
+                {currencySymbol}{Math.max(0, balanceDue).toFixed(2)}
               </div>
               {balanceDue < 0 && (
                 <p className="text-xs text-emerald-400 mt-1">
-                  Retainer Credit Remaining: ${Math.abs(balanceDue).toFixed(2)}
+                  Retainer Credit Remaining: {currencySymbol}{Math.abs(balanceDue).toFixed(2)}
                 </p>
               )}
             </div>

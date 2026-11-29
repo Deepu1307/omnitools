@@ -2,8 +2,23 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, TrendingUp, DollarSign, Plus, Trash2, Sparkles, ShieldCheck, RefreshCw } from 'lucide-react';
+import { ArrowLeft, TrendingUp, DollarSign, Plus, Trash2, Sparkles, ShieldCheck, RefreshCw, ChevronDown } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
+
+const CURRENCIES = [
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
+  { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '€', code: 'EUR', label: 'EUR (€)' },
+  { symbol: '£', code: 'GBP', label: 'GBP (£)' },
+  { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
+  { symbol: 'A$', code: 'AUD', label: 'AUD (A$)' },
+  { symbol: '¥', code: 'JPY', label: 'JPY (¥)' },
+  { symbol: 'AED', code: 'AED', label: 'AED (د.إ)' },
+  { symbol: 'SAR', code: 'SAR', label: 'SAR (﷼)' },
+  { symbol: 'CHF', code: 'CHF', label: 'CHF' },
+  { symbol: 'S$', code: 'SGD', label: 'SGD (S$)' },
+  { symbol: 'NZ$', code: 'NZD', label: 'NZD (NZ$)' },
+];
 
 interface PurchaseTranche {
   id: string;
@@ -12,6 +27,7 @@ interface PurchaseTranche {
 }
 
 export default function StockAverageDownCalculatorPage() {
+  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
   const [tranches, setTranches] = useState<PurchaseTranche[]>([
     { id: '1', shares: 50, price: 150 },
     { id: '2', shares: 50, price: 110 },
@@ -75,15 +91,34 @@ export default function StockAverageDownCalculatorPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Purchase Tranches Card */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 gap-3">
             <h3 className="font-bold text-base text-slate-800">Purchases & Dips</h3>
-            <button
-              onClick={addTranche}
-              className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-all"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Add Dip / Tranche</span>
-            </button>
+            <div className="flex items-center gap-2">
+              {/* Currency Selector */}
+              <div className="relative">
+                <select
+                  value={currencySymbol}
+                  onChange={(e) => setCurrencySymbol(e.target.value)}
+                  className="pl-2.5 pr-7 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+                  title="Select Currency"
+                >
+                  {CURRENCIES.map((curr) => (
+                    <option key={curr.code} value={curr.symbol}>
+                      {curr.label}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown className="w-3.5 h-3.5 absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+              </div>
+
+              <button
+                onClick={addTranche}
+                className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition-all"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Dip</span>
+              </button>
+            </div>
           </div>
 
           <div className="space-y-3.5">
@@ -123,7 +158,7 @@ export default function StockAverageDownCalculatorPage() {
                   </div>
                   <div>
                     <label className="text-[11px] font-semibold text-slate-500 block mb-1">
-                      Price per Share ($)
+                      Price per Share ({currencySymbol})
                     </label>
                     <input
                       type="number"
@@ -142,7 +177,7 @@ export default function StockAverageDownCalculatorPage() {
           {/* Current Market Price Benchmark */}
           <div className="pt-2 border-t border-slate-100">
             <label className="text-xs font-semibold text-slate-600 block mb-1">
-              Current Market Price ($) <span className="text-slate-400 font-normal">(Optional P&L view)</span>
+              Current Market Price ({currencySymbol}) <span className="text-slate-400 font-normal">(Optional P&L view)</span>
             </label>
             <input
               type="number"
@@ -170,16 +205,16 @@ export default function StockAverageDownCalculatorPage() {
             <div>
               <span className="text-xs text-indigo-200 block">New Average Cost per Share</span>
               <div className="text-4xl font-extrabold text-white mt-1">
-                ${averagePrice.toFixed(2)}
+                {currencySymbol}{averagePrice.toFixed(2)}
               </div>
               {tranches.length > 1 && (
                 <p className="text-xs text-indigo-300 mt-1">
                   {initialAverageDropPercent < 0 ? (
                     <span className="text-emerald-400 font-semibold">
-                      Decreased average by {Math.abs(initialAverageDropPercent).toFixed(2)}% from original ${initialPrice}
+                      Decreased average by {Math.abs(initialAverageDropPercent).toFixed(2)}% from original {currencySymbol}{initialPrice}
                     </span>
                   ) : (
-                    <span>Original buy: ${initialPrice.toFixed(2)}</span>
+                    <span>Original buy: {currencySymbol}{initialPrice.toFixed(2)}</span>
                   )}
                 </p>
               )}
@@ -192,7 +227,7 @@ export default function StockAverageDownCalculatorPage() {
               </div>
               <div>
                 <span className="text-indigo-300 block">Total Capital Invested</span>
-                <span className="text-lg font-bold text-white">${totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                <span className="text-lg font-bold text-white">{currencySymbol}{totalCost.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
               </div>
             </div>
 
@@ -201,7 +236,7 @@ export default function StockAverageDownCalculatorPage() {
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-indigo-300">Current Valuation:</span>
                   <span className="font-bold text-white">
-                    ${currentPortfolioValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    {currencySymbol}{currentPortfolioValue.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-xs">
@@ -211,7 +246,7 @@ export default function StockAverageDownCalculatorPage() {
                       totalProfitLoss >= 0 ? 'text-emerald-400' : 'text-rose-400'
                     }`}
                   >
-                    {totalProfitLoss >= 0 ? '+' : ''}${totalProfitLoss.toFixed(2)} ({totalProfitLossPercent.toFixed(2)}%)
+                    {totalProfitLoss >= 0 ? '+' : ''}{currencySymbol}{totalProfitLoss.toFixed(2)} ({totalProfitLossPercent.toFixed(2)}%)
                   </span>
                 </div>
               </div>
@@ -224,7 +259,7 @@ export default function StockAverageDownCalculatorPage() {
               <span>Strategic Averaging Insight</span>
             </h4>
             <p className="leading-relaxed">
-              When averaging down, your new breakeven target is reduced to <strong>${averagePrice.toFixed(2)}</strong>. You no longer need the stock to return to your initial purchase price of <strong>${initialPrice.toFixed(2)}</strong> to be profitable.
+              When averaging down, your new breakeven target is reduced to <strong>{currencySymbol}{averagePrice.toFixed(2)}</strong>. You no longer need the stock to return to your initial purchase price of <strong>{currencySymbol}{initialPrice.toFixed(2)}</strong> to be profitable.
             </p>
           </div>
         </div>

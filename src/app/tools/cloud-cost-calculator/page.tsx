@@ -6,50 +6,59 @@ import {
   Cloud, 
   ArrowLeft, 
   Sparkles, 
-  DollarSign, 
   ExternalLink,
-  TrendingDown,
-  Info
+  TrendingDown, 
+  Info,
+  ChevronDown
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
+const CURRENCY_RATES: Record<string, { symbol: string; rate: number; label: string }> = {
+  USD: { symbol: '$', rate: 1, label: 'USD ($)' },
+  INR: { symbol: '₹', rate: 86.5, label: 'INR (₹)' },
+  EUR: { symbol: '€', rate: 0.92, label: 'EUR (€)' },
+  GBP: { symbol: '£', rate: 0.79, label: 'GBP (£)' },
+  CAD: { symbol: 'C$', rate: 1.39, label: 'CAD (C$)' },
+  AUD: { symbol: 'A$', rate: 1.55, label: 'AUD (A$)' },
+};
+
 export default function CloudCostCalculatorPage() {
+  const [currencyCode, setCurrencyCode] = useState<string>('USD');
   const [storageTB, setStorageTB] = useState<number>(5);
   const [egressTB, setEgressTB] = useState<number>(2);
   const [readOpsMillions, setReadOpsMillions] = useState<number>(10);
   const [writeOpsMillions, setWriteOpsMillions] = useState<number>(1);
 
-  // Pricing constants (Standard Tiers)
-  // AWS S3: ~$0.023/GB storage, ~$0.09/GB egress, $0.0004/1k read, $0.005/1k write
-  const awsStorage = storageTB * 1024 * 0.023;
-  const awsEgress = egressTB * 1024 * 0.09;
-  const awsOps = (readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005);
+  const curr = CURRENCY_RATES[currencyCode] || CURRENCY_RATES.USD;
+  const currSym = curr.symbol;
+  const rate = curr.rate;
+
+  // Pricing constants (Standard Tiers) in USD
+  const awsStorage = storageTB * 1024 * 0.023 * rate;
+  const awsEgress = egressTB * 1024 * 0.09 * rate;
+  const awsOps = ((readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005)) * rate;
   const awsTotal = awsStorage + awsEgress + awsOps;
 
-  // Google Cloud Storage: ~$0.020/GB storage, ~$0.12/GB egress, $0.0004/1k read, $0.005/1k write
-  const gcpStorage = storageTB * 1024 * 0.020;
-  const gcpEgress = egressTB * 1024 * 0.12;
-  const gcpOps = (readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005);
+  const gcpStorage = storageTB * 1024 * 0.020 * rate;
+  const gcpEgress = egressTB * 1024 * 0.12 * rate;
+  const gcpOps = ((readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005)) * rate;
   const gcpTotal = gcpStorage + gcpEgress + gcpOps;
 
-  // Azure Blob Hot: ~$0.018/GB storage, ~$0.087/GB egress, $0.0004/1k read, $0.005/1k write
-  const azureStorage = storageTB * 1024 * 0.018;
-  const azureEgress = egressTB * 1024 * 0.087;
-  const azureOps = (readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005);
+  const azureStorage = storageTB * 1024 * 0.018 * rate;
+  const azureEgress = egressTB * 1024 * 0.087 * rate;
+  const azureOps = ((readOpsMillions * 1000 * 0.0004) + (writeOpsMillions * 1000 * 0.005)) * rate;
   const azureTotal = azureStorage + azureEgress + azureOps;
 
-  // Cloudflare R2: ~$0.015/GB storage, $0.00 egress (Zero Egress Fees!), $0.36/million Class B, $4.50/million Class A
-  const r2Storage = storageTB * 1024 * 0.015;
+  const r2Storage = storageTB * 1024 * 0.015 * rate;
   const r2Egress = 0; // Zero egress fees
-  const r2Ops = (readOpsMillions * 0.36) + (writeOpsMillions * 4.50);
+  const r2Ops = ((readOpsMillions * 0.36) + (writeOpsMillions * 4.50)) * rate;
   const r2Total = r2Storage + r2Egress + r2Ops;
 
-  // Backblaze B2: ~$0.006/GB storage, ~$0.01/GB egress (free egress up to 3x storage)
-  const b2Storage = storageTB * 1024 * 0.006;
+  const b2Storage = storageTB * 1024 * 0.006 * rate;
   const b2FreeEgress = storageTB * 3;
   const b2PaidEgressTB = Math.max(0, egressTB - b2FreeEgress);
-  const b2Egress = b2PaidEgressTB * 1024 * 0.01;
-  const b2Ops = (readOpsMillions * 0.004) + (writeOpsMillions * 0.005);
+  const b2Egress = b2PaidEgressTB * 1024 * 0.01 * rate;
+  const b2Ops = 0;
   const b2Total = b2Storage + b2Egress + b2Ops;
 
   const providers = [
@@ -71,13 +80,32 @@ export default function CloudCostCalculatorPage() {
         <span>Back to All Tools</span>
       </Link>
 
-      <div className="mb-8">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200/80 mb-3">
-          <Cloud className="w-3.5 h-3.5" />
-          <span>High CPM Cloud Estimator • 2026 Updated Rates</span>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+        <div>
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-cyan-50 text-cyan-700 border border-cyan-200/80 mb-3">
+            <Cloud className="w-3.5 h-3.5" />
+            <span>High CPM Cloud Estimator • 2026 Updated Rates</span>
+          </div>
+          <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Cloud Storage & Egress Cost Estimator</h1>
+          <p className="text-sm text-slate-500 mt-1">Compare real-world monthly cloud costs across AWS S3, Google Cloud, Azure, and Cloudflare R2.</p>
         </div>
-        <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">Cloud Storage & Egress Cost Estimator</h1>
-        <p className="text-sm text-slate-500 mt-1">Compare real-world monthly cloud costs across AWS S3, Google Cloud, Azure, and Cloudflare R2.</p>
+
+        {/* Currency Selector */}
+        <div className="relative shrink-0">
+          <select
+            value={currencyCode}
+            onChange={(e) => setCurrencyCode(e.target.value)}
+            className="pl-3 pr-8 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800 hover:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+            title="Display Currency"
+          >
+            {Object.entries(CURRENCY_RATES).map(([code, info]) => (
+              <option key={code} value={code}>
+                {info.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+        </div>
       </div>
 
       {/* Savings Highlight */}
@@ -88,7 +116,7 @@ export default function CloudCostCalculatorPage() {
               <TrendingDown className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="font-bold text-base">Potential Monthly Savings: ${potentialSavings}/mo</h4>
+              <h4 className="font-bold text-base">Potential Monthly Savings: {currSym}{potentialSavings.toLocaleString()}/mo</h4>
               <p className="text-xs text-emerald-100">
                 Switching egress-heavy workloads to <strong>{cheapest.name}</strong> eliminates up to {mostExpensive.total > 0 ? Math.round((potentialSavings / mostExpensive.total) * 100) : 0}% of your cloud bill.
               </p>
@@ -113,18 +141,18 @@ export default function CloudCostCalculatorPage() {
             onChange={(e) => setStorageTB(parseFloat(e.target.value))}
             className="w-full accent-cyan-600 cursor-pointer"
           />
-          <span className="text-[11px] text-slate-400">Total data stored in bucket</span>
+          <span className="text-[11px] text-slate-400">Object data at rest in standard tier</span>
         </div>
 
         <div>
           <div className="flex justify-between text-xs font-semibold text-slate-700 mb-1">
-            <span>Monthly Egress / Downloads</span>
+            <span>Monthly Egress / Download</span>
             <span>{egressTB} TB ({egressTB * 1024} GB)</span>
           </div>
           <input
             type="range"
             min="0"
-            max="100"
+            max="50"
             step="0.5"
             value={egressTB}
             onChange={(e) => setEgressTB(parseFloat(e.target.value))}
@@ -194,15 +222,17 @@ export default function CloudCostCalculatorPage() {
                   )}
                 </div>
                 <div className="flex gap-4 mt-2 text-xs text-slate-500">
-                  <span>Storage: <strong>${p.storage.toFixed(2)}</strong></span>
-                  <span>Egress: <strong>${p.egress.toFixed(2)}</strong></span>
-                  <span>Ops: <strong>${p.ops.toFixed(2)}</strong></span>
+                  <span>Storage: <strong>{currSym}{p.storage.toFixed(2)}</strong></span>
+                  <span>Egress: <strong>{currSym}{p.egress.toFixed(2)}</strong></span>
+                  <span>Ops: <strong>{currSym}{p.ops.toFixed(2)}</strong></span>
                 </div>
               </div>
 
               <div className="text-right">
-                <span className="text-2xl font-black text-slate-900">${p.total.toFixed(2)}</span>
-                <span className="text-xs text-slate-400 block font-medium">/ month</span>
+                <span className="text-2xl font-black text-slate-900">
+                  {currSym}{p.total.toFixed(2)}
+                </span>
+                <span className="text-xs text-slate-400 block">/ month</span>
               </div>
             </div>
           ))}
