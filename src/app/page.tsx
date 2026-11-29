@@ -41,7 +41,9 @@ import {
   Star,
   Briefcase,
   Calculator,
-  UserCheck
+  UserCheck,
+  Minimize2,
+  ScanText
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
 import AdBanner from '@/components/AdBanner';
@@ -162,6 +164,8 @@ function HomeContent() {
       case 'PenToolIcon': return <PenTool className="w-6 h-6 text-indigo-600" />;
       case 'StampIcon': return <Stamp className="w-6 h-6 text-amber-600" />;
       case 'RotateCwIcon': return <RotateCw className="w-6 h-6 text-sky-600" />;
+      case 'Minimize2Icon': return <Minimize2 className="w-6 h-6 text-emerald-600" />;
+      case 'ScanTextIcon': return <ScanText className="w-6 h-6 text-indigo-600" />;
       default: return <Sparkles className="w-6 h-6 text-indigo-500" />;
     }
   };
