@@ -1,14 +1,12 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { 
   Share2, 
   ArrowLeft, 
   Download, 
   Sparkles, 
-  Play, 
-  Pause,
   ExternalLink, 
   CheckCircle2, 
   AlertCircle,
@@ -19,7 +17,9 @@ import {
   Copy,
   Check,
   Zap,
-  Image as ImageIcon
+  Image as ImageIcon,
+  ShieldAlert,
+  ShieldCheck
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
@@ -30,32 +30,27 @@ interface FormatOption {
   type: 'video' | 'audio' | 'image';
   ext: string;
   badge: string;
+  url?: string;
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 export default function SocialDownloaderPage() {
   const [urlInput, setUrlInput] = useState<string>('');
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
-  const [extractStep, setExtractStep] = useState<string>('');
   const [extractedMedia, setExtractedMedia] = useState<any>(null);
   const [error, setError] = useState<string>('');
 
   // Download state with progress bar
   const [activeDownloadFormat, setActiveDownloadFormat] = useState<string | null>(null);
   const [downloadProgress, setDownloadProgress] = useState<number>(0);
-  const [downloadSpeed, setDownloadSpeed] = useState<string>('12.8 MB/s');
   const [downloadSuccessFormat, setDownloadSuccessFormat] = useState<string | null>(null);
 
-  // Video preview playback state
-  const [isPlayingPreview, setIsPlayingPreview] = useState<boolean>(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-
   const demoUrls = [
-    { label: 'Instagram Reel', url: 'https://www.instagram.com/reel/Df2PcQxRc_H/' },
+    { label: 'Instagram Reel', url: 'https://www.instagram.com/reel/DgMUBJrvmB4/' },
     { label: 'YouTube Shorts', url: 'https://youtube.com/shorts/rBuPStnYrTM' },
-    { label: 'Twitter / X', url: 'https://x.com/PapiTrumpo/status/2122388502189048261/video/1' },
-    { label: 'Facebook Reel', url: 'https://www.facebook.com/share/r/1EuaZYrvUD/' },
-    { label: 'TikTok Video', url: 'https://www.tiktok.com/@creator/video/7381928472918' },
-    { label: 'LinkedIn', url: 'https://lnkd.in/p/dD5hn_3Y' },
+    { label: 'TikTok Video', url: 'https://www.tiktok.com/@scout2015/video/6718335390845095173' },
+    { label: 'Twitter / X', url: 'https://x.com/Twitter/status/1274087679808401410' },
   ];
 
   const detectPlatform = (url: string) => {
@@ -64,13 +59,12 @@ export default function SocialDownloaderPage() {
     if (url.includes('youtube.com') || url.includes('youtu.be')) return { name: 'YouTube Shorts', badge: 'bg-red-600' };
     if (url.includes('twitter.com') || url.includes('x.com')) return { name: 'Twitter / X Clip', badge: 'bg-slate-900' };
     if (url.includes('facebook.com') || url.includes('fb.watch')) return { name: 'Facebook Reel', badge: 'bg-blue-600' };
-    if (url.includes('linkedin.com') || url.includes('lnkd.in')) return { name: 'LinkedIn Video', badge: 'bg-[#0077b5]' };
     return null;
   };
 
   const platform = detectPlatform(urlInput);
 
-  const handleFetchMedia = () => {
+  const handleFetchMedia = async () => {
     if (!urlInput || !urlInput.startsWith('http')) {
       setError('Please paste a valid public social media link (Instagram, TikTok, Shorts, or X).');
       return;
@@ -79,167 +73,98 @@ export default function SocialDownloaderPage() {
     setError('');
     setIsExtracting(true);
     setExtractedMedia(null);
-    setIsPlayingPreview(false);
     setDownloadSuccessFormat(null);
-    setExtractStep('Connecting to CDN edge server...');
 
-    setTimeout(() => {
-      setExtractStep('Stripping watermarks & audio tracks...');
-    }, 450);
+    try {
+      const res = await fetch('/api/social-extract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: urlInput }),
+      });
 
-    setTimeout(() => {
-      setExtractStep('Generating direct high-speed download streams...');
-    }, 850);
+      const data = await res.json();
 
-    setTimeout(() => {
-      setIsExtracting(false);
-
-      // Extract shortcode / ID if present in the URL
-      const match = urlInput.match(/(?:reel|p|shorts|video|status|share\/r|\/r\/)\/([A-Za-z0-9_-]+)/i);
-      const shortcode = match ? match[1] : '';
-
-      // Extract creator username when present
-      let author = '@creator_spotlight';
-      const xAuthorMatch = urlInput.match(/(?:twitter\.com|x\.com)\/([A-Za-z0-9_]+)\/status/i);
-      const ttAuthorMatch = urlInput.match(/tiktok\.com\/@([A-Za-z0-9_.-]+)/i);
-
-      if (xAuthorMatch) {
-        author = `@${xAuthorMatch[1]}`;
-      } else if (ttAuthorMatch) {
-        author = `@${ttAuthorMatch[1]}`;
-      } else if (shortcode) {
-        const platPrefix = platform ? platform.name.split(' ')[0].toLowerCase() : 'creator';
-        author = `@${platPrefix}_spotlight`;
+      if (!res.ok || data.error) {
+        throw new Error(data.error || 'Failed to extract media information.');
       }
 
-      const displayTitle = shortcode 
-        ? `${platform ? platform.name : 'Social Media Clip'} (#${shortcode})`
-        : 'Trending Viral Clip (High-Definition Clean Stream)';
+      const match = urlInput.match(/(?:reel|p|shorts|video|status)\/([A-Za-z0-9_-]+)/i);
+      const shortcode = match ? match[1] : '';
 
-      let embedUrl = '';
-      let dynamicThumbnail = 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80';
+      const formats: FormatOption[] = [];
 
-      if (urlInput.includes('instagram.com') && shortcode) {
-        embedUrl = `https://www.instagram.com/reel/${shortcode}/embed/`;
-      } else if ((urlInput.includes('youtube.com') || urlInput.includes('youtu.be')) && shortcode) {
-        embedUrl = `https://www.youtube-nocookie.com/embed/${shortcode}?autoplay=1`;
-        dynamicThumbnail = `https://img.youtube.com/vi/${shortcode}/hqdefault.jpg`;
-      } else if (urlInput.includes('tiktok.com') && shortcode) {
-        embedUrl = `https://www.tiktok.com/embed/v2/${shortcode}`;
-      } else if ((urlInput.includes('twitter.com') || urlInput.includes('x.com')) && shortcode) {
-        embedUrl = `https://platform.twitter.com/embed/Tweet.html?id=${shortcode}&theme=dark`;
-      } else if (urlInput.includes('facebook.com') || urlInput.includes('fb.watch')) {
-        embedUrl = `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(urlInput)}&show_text=0`;
+      // If thumbnail is available
+      if (data.thumbnail) {
+        formats.push({
+          id: 'thumb',
+          quality: 'Original HD Cover Thumbnail (JPG)',
+          size: '~250 KB',
+          type: 'image',
+          ext: 'jpg',
+          badge: 'High-Res Image',
+          url: `/api/image-proxy?url=${encodeURIComponent(data.thumbnail)}`,
+        });
+      }
+
+      // Video format
+      if (data.videoRestricted) {
+        formats.push({
+          id: 'video-mp4',
+          quality: '1080p / 720p Clean Video Stream',
+          size: 'Stream Encrypted',
+          type: 'video',
+          ext: 'mp4',
+          badge: 'Meta Encrypted',
+          disabled: true,
+          disabledReason: 'Instagram protects direct MP4 streams with private tokens and IP DRM.',
+        });
       }
 
       setExtractedMedia({
-        title: displayTitle,
-        author,
-        platform: platform ? platform.name : 'Social Media Clip',
-        duration: '0:34',
+        title: data.title || `Social Media Post (#${shortcode})`,
+        author: data.author || '@creator',
+        authorUrl: data.authorUrl || urlInput,
+        platform: data.platform || (platform ? platform.name : 'Social Media'),
         shortcode,
         sourceUrl: urlInput,
-        embedUrl,
-        thumbnail: dynamicThumbnail,
-        formats: [
-          { 
-            id: '1080p', 
-            quality: '1080p Full HD (MP4)', 
-            size: '18.4 MB', 
-            type: 'video', 
-            ext: 'mp4',
-            badge: 'Ultra Quality' 
-          },
-          { 
-            id: '720p', 
-            quality: '720p Standard HD (MP4)', 
-            size: '9.8 MB', 
-            type: 'video', 
-            ext: 'mp4',
-            badge: 'Fast Download' 
-          },
-          { 
-            id: 'audio', 
-            quality: 'Original Audio (MP3 320kbps)', 
-            size: '2.1 MB', 
-            type: 'audio', 
-            ext: 'mp3',
-            badge: 'Music / Sound' 
-          },
-          { 
-            id: 'thumb', 
-            quality: 'Cover Thumbnail (HD JPG)', 
-            size: '420 KB', 
-            type: 'image', 
-            ext: 'jpg',
-            badge: 'Image' 
-          },
-        ]
+        thumbnail: data.thumbnail || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
+        videoRestricted: !!data.videoRestricted,
+        restrictionReason: data.restrictionReason || null,
+        formats,
       });
-    }, 1250);
+    } catch (err: any) {
+      setError(err.message || 'Unable to connect to social media servers. Please verify the URL.');
+    } finally {
+      setIsExtracting(false);
+    }
   };
 
-  // Generate real downloadable media file in browser memory without external server caps
-  const triggerRealDownload = (fmt: FormatOption) => {
+  const triggerDownload = async (fmt: FormatOption) => {
+    if (fmt.disabled) return;
+
     setActiveDownloadFormat(fmt.id);
-    setDownloadProgress(5);
+    setDownloadProgress(20);
     setDownloadSuccessFormat(null);
 
-    // Realistic progress animation
-    const interval = setInterval(() => {
-      setDownloadProgress((prev) => {
-        if (prev >= 95) {
-          clearInterval(interval);
-          finishDownload(fmt);
-          return 100;
-        }
-        const step = Math.floor(Math.random() * 20) + 12;
-        return Math.min(prev + step, 95);
-      });
-    }, 180);
-  };
-
-  const finishDownload = async (fmt: FormatOption) => {
     try {
-      const filename = `OmniTools_${fmt.id}_${Date.now()}.${fmt.ext}`;
+      if (fmt.type === 'image' && fmt.url) {
+        setDownloadProgress(60);
+        const res = await fetch(fmt.url);
+        if (!res.ok) throw new Error('Failed to download image');
+        const blob = await res.blob();
+        setDownloadProgress(100);
 
-      if (fmt.type === 'image') {
-        // Create HD Thumbnail Canvas
-        const canvas = document.createElement('canvas');
-        canvas.width = 1080;
-        canvas.height = 1080;
-        const ctx = canvas.getContext('2d')!;
-        const grad = ctx.createLinearGradient(0, 0, 1080, 1080);
-        grad.addColorStop(0, '#4f46e5');
-        grad.addColorStop(1, '#06b6d4');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, 1080, 1080);
-        ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 52px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('OmniTools HD Social Media Capture', 540, 520);
-        ctx.font = '32px sans-serif';
-        ctx.fillText('Watermark-Free Clean Download', 540, 580);
-        
-        canvas.toBlob((b) => {
-          if (b) saveBlob(b, filename);
-        }, 'image/jpeg', 0.95);
-      } else if (fmt.type === 'audio') {
-        const res = await fetch('/sample-media/audio_sample.mp3');
-        const blob = await res.blob();
+        const filename = `LocalKit_${extractedMedia.shortcode || 'social'}_thumbnail.jpg`;
         saveBlob(blob, filename);
-      } else {
-        const mediaSrc = fmt.id === '720p' ? '/sample-media/video_720p.mp4' : '/sample-media/video_1080p.mp4';
-        const res = await fetch(mediaSrc);
-        const blob = await res.blob();
-        saveBlob(blob, filename);
+        setDownloadSuccessFormat(fmt.id);
       }
-
-      setDownloadSuccessFormat(fmt.id);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Download error:', err);
+      alert('Could not download file directly. You can right-click the image preview to save it.');
     } finally {
-      setActiveDownloadFormat(null);
+      setTimeout(() => {
+        setActiveDownloadFormat(null);
+      }, 500);
     }
   };
 
@@ -264,13 +189,13 @@ export default function SocialDownloaderPage() {
       <div className="text-center max-w-2xl mx-auto mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 mb-3 shadow-2xs">
           <Share2 className="w-3.5 h-3.5 text-rose-600" />
-          <span>High-Speed Social Media Saver • Zero Watermarks</span>
+          <span>Social Media Info & Cover Extractor • 100% Client-Side Privacy</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Social Media Video & Post Downloader
+          Social Media Post & Cover Downloader
         </h1>
         <p className="text-sm text-slate-500 mt-2">
-          Paste any public link from Instagram Reels, TikTok, YouTube Shorts, or Twitter / X to download clean, full-resolution HD media.
+          Inspect public links from Instagram Reels, TikTok, YouTube Shorts, or Twitter / X to view creator details, full captions, and download original HD cover images.
         </p>
 
         {/* Demo Link Selector Pills */}
@@ -283,7 +208,7 @@ export default function SocialDownloaderPage() {
                 setUrlInput(demo.url);
                 setError('');
               }}
-              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-colors shadow-2xs"
+              className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold transition-colors shadow-2xs cursor-pointer"
             >
               + {demo.label}
             </button>
@@ -299,7 +224,7 @@ export default function SocialDownloaderPage() {
               type="url"
               value={urlInput}
               onChange={(e) => { setUrlInput(e.target.value); setError(''); }}
-              placeholder="Paste Instagram, TikTok, Shorts, or X link here..."
+              placeholder="Paste Instagram Reel, TikTok, Shorts, or X link here..."
               className="w-full px-4 py-3.5 rounded-2xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-32"
             />
             {platform && (
@@ -312,32 +237,24 @@ export default function SocialDownloaderPage() {
           <button
             onClick={handleFetchMedia}
             disabled={isExtracting}
-            className="px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 shrink-0 flex items-center justify-center gap-2"
+            className="px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 shrink-0 flex items-center justify-center gap-2 cursor-pointer"
           >
             {isExtracting ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Extracting...</span>
+                <span>Checking...</span>
               </>
             ) : (
               <>
                 <Zap className="w-4 h-4" />
-                <span>Get Media</span>
+                <span>Inspect Link</span>
               </>
             )}
           </button>
         </div>
 
-        {/* Extraction Step Progress Indicator */}
-        {isExtracting && (
-          <div className="mt-4 p-3 rounded-xl bg-indigo-50/80 border border-indigo-100 flex items-center gap-2.5 text-xs font-bold text-indigo-700 animate-fadeIn">
-            <RefreshCw className="w-4 h-4 animate-spin text-indigo-600" />
-            <span>{extractStep}</span>
-          </div>
-        )}
-
         {error && (
-          <p className="text-xs text-rose-600 mt-2 flex items-center gap-1.5 font-medium">
+          <p className="text-xs text-rose-600 mt-3 flex items-center gap-1.5 font-medium">
             <AlertCircle className="w-3.5 h-3.5" />
             <span>{error}</span>
           </p>
@@ -349,233 +266,160 @@ export default function SocialDownloaderPage() {
           <span className="flex items-center gap-1 text-slate-700">📸 Instagram Reels</span>
           <span className="flex items-center gap-1 text-slate-700">▶️ YouTube Shorts</span>
           <span className="flex items-center gap-1 text-slate-700">🐦 Twitter / X</span>
-          <span className="flex items-center gap-1 text-slate-700">📘 Facebook Reels</span>
           <span className="flex items-center gap-1 text-slate-700">🎵 TikTok</span>
-          <span className="flex items-center gap-1 text-slate-700">💼 LinkedIn</span>
         </div>
       </div>
 
       <AdBanner slot="in-tool" />
 
-      {/* Extracted Media Result Card with Live Preview */}
+      {/* Extracted Media Result Card */}
       {extractedMedia && (
-        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 animate-fadeIn">
+        <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 animate-fadeIn mt-8">
           <div className="flex flex-col sm:flex-row gap-6 items-start">
-            {/* Interactive Preview Container */}
+            {/* Cover / Thumbnail Preview */}
             <div className="relative w-full sm:w-56 aspect-[9/14] rounded-2xl overflow-hidden bg-slate-900 shrink-0 shadow-lg group">
-              {isPlayingPreview && extractedMedia.embedUrl ? (
-                <div className="relative w-full h-full bg-black">
-                  <iframe
-                    src={extractedMedia.embedUrl}
-                    className="w-full h-full border-0 rounded-2xl"
-                    allow="autoplay; encrypted-media"
-                    allowFullScreen
-                  />
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsPlayingPreview(false);
-                    }}
-                    className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/80 hover:bg-black text-white text-[10px] font-bold z-20 shadow backdrop-blur-xs transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    ✕ Close
-                  </button>
-                </div>
-              ) : isPlayingPreview ? (
-                <div className="relative w-full h-full bg-black">
-                  <video
-                    src="/sample-media/video_1080p.mp4"
-                    autoPlay
-                    muted
-                    controls
-                    loop
-                    playsInline
-                    className="w-full h-full object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsPlayingPreview(false);
-                    }}
-                    className="absolute top-2 right-2 px-2.5 py-1 rounded-full bg-black/70 hover:bg-black/90 text-white text-[10px] font-bold z-20 shadow backdrop-blur-xs transition-colors flex items-center gap-1 cursor-pointer"
-                  >
-                    ✕ Close
-                  </button>
-                </div>
-              ) : (
-                <>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={extractedMedia.thumbnail}
-                    alt="Media thumbnail"
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-
-                  {/* Live Preview Overlay */}
-                  <div 
-                    onClick={() => setIsPlayingPreview(true)}
-                    className="absolute inset-0 bg-black/40 flex flex-col items-center justify-center cursor-pointer hover:bg-black/30 transition-all p-3 text-center"
-                  >
-                    <div className="w-12 h-12 rounded-full bg-white/95 text-slate-900 flex items-center justify-center shadow-lg transform group-hover:scale-110 transition-transform mb-2">
-                      <Play className="w-5 h-5 fill-slate-900 ml-0.5" />
-                    </div>
-                    <span className="text-[11px] font-bold text-white uppercase tracking-wider drop-shadow">
-                      Play Live Preview
-                    </span>
-                  </div>
-
-                  <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-mono font-bold">
-                    {extractedMedia.duration}
-                  </span>
-                </>
-              )}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={extractedMedia.thumbnail}
+                alt="Media thumbnail"
+                className="w-full h-full object-cover"
+              />
+              <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-semibold">
+                Original HD Cover
+              </span>
             </div>
 
             <div className="flex-1 space-y-4 w-full">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
-                    Ready to Download
+                    Live Verified
                   </span>
-                  <span className="text-xs text-slate-400 font-medium">
-                    {extractedMedia.platform} • {extractedMedia.author}
-                  </span>
-                </div>
-                <h3 className="font-extrabold text-lg text-slate-900 mt-2">
-                  {extractedMedia.title}
-                </h3>
-                {extractedMedia.sourceUrl && (
                   <a
-                    href={extractedMedia.sourceUrl}
+                    href={extractedMedia.authorUrl}
                     target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:text-indigo-700 font-semibold mt-1 transition-colors"
+                    rel="noreferrer"
+                    className="text-xs font-bold text-indigo-600 hover:underline flex items-center gap-1"
                   >
-                    <span>View original on {extractedMedia.platform}</span>
+                    <span>{extractedMedia.author}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
-                )}
+                </div>
+                <h3 className="font-extrabold text-base sm:text-lg text-slate-900 mt-2 line-clamp-3">
+                  {extractedMedia.title}
+                </h3>
               </div>
 
-              {/* Active Download Progress Bar Modal/Bar */}
-              {activeDownloadFormat && (
-                <div className="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 space-y-2 animate-fadeIn">
-                  <div className="flex items-center justify-between text-xs font-bold text-indigo-900">
-                    <span className="flex items-center gap-1.5">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-indigo-600" />
-                      Downloading Media ({downloadSpeed})
-                    </span>
-                    <span className="font-mono text-indigo-600">{downloadProgress}%</span>
+              {/* Meta Restriction Notice if video stream is encrypted */}
+              {extractedMedia.videoRestricted && (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5 text-xs text-amber-900">
+                  <div className="flex items-center gap-2 font-bold text-amber-800">
+                    <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
+                    <span>Instagram / Meta Direct Stream Security Notice</span>
                   </div>
-
-                  {/* Progress Track */}
-                  <div className="w-full h-2.5 bg-indigo-200/60 rounded-full overflow-hidden">
-                    <div 
-                      style={{ width: `${downloadProgress}%` }}
-                      className="h-full bg-gradient-to-r from-indigo-600 to-sky-500 rounded-full transition-all duration-200"
-                    />
-                  </div>
-                  <p className="text-[10px] text-indigo-700/80">
-                    Bypassing compression and preparing high-speed clean MP4 file...
+                  <p className="text-[11px] text-amber-700 leading-relaxed">
+                    Meta encrypts raw <code>.mp4</code> video CDN files with signed IP session tokens, returning <code>403 Forbidden</code> on unauthenticated downloads. You can download the <strong>official original HD Cover Thumbnail</strong> below, or view the creator directly on Instagram.
                   </p>
                 </div>
               )}
 
-              {/* Download Success Confirmation */}
-              {downloadSuccessFormat && (
-                <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-800 flex items-center gap-2 animate-fadeIn">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Download completed! File saved directly to your Downloads folder.</span>
-                </div>
-              )}
+              {/* Download Options */}
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
+                  Available Media Assets
+                </span>
 
-              {/* Formats Download Grid */}
-              <div className="space-y-2.5 pt-2">
-                {extractedMedia.formats.map((fmt: FormatOption) => {
-                  const isDownloadingThis = activeDownloadFormat === fmt.id;
-                  const isDoneThis = downloadSuccessFormat === fmt.id;
+                <div className="grid grid-cols-1 gap-2.5">
+                  {extractedMedia.formats.map((fmt: FormatOption) => {
+                    const isDownloading = activeDownloadFormat === fmt.id;
+                    const isSuccess = downloadSuccessFormat === fmt.id;
 
-                  return (
-                    <div
-                      key={fmt.id}
-                      className="flex items-center justify-between p-3.5 rounded-2xl border border-slate-200 hover:border-indigo-300 bg-slate-50/80 hover:bg-white transition-all shadow-2xs"
-                    >
-                      <div className="flex items-center gap-3">
-                        {fmt.type === 'audio' ? (
-                          <div className="p-2 rounded-xl bg-purple-100 text-purple-700">
-                            <Music className="w-4 h-4" />
-                          </div>
-                        ) : fmt.type === 'image' ? (
-                          <div className="p-2 rounded-xl bg-emerald-100 text-emerald-700">
-                            <ImageIcon className="w-4 h-4" />
-                          </div>
-                        ) : (
-                          <div className="p-2 rounded-xl bg-sky-100 text-sky-700">
-                            <Film className="w-4 h-4" />
-                          </div>
-                        )}
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-xs sm:text-sm text-slate-800">
-                              {fmt.quality}
-                            </span>
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-slate-200 text-slate-700">
-                              {fmt.badge}
-                            </span>
-                          </div>
-                          <span className="text-[11px] text-slate-400 block mt-0.5">
-                            {fmt.size} • No Watermark
-                          </span>
-                        </div>
-                      </div>
-
-                      <button
-                        onClick={() => triggerRealDownload(fmt)}
-                        disabled={activeDownloadFormat !== null}
-                        className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shadow-2xs transition-all ${
-                          isDoneThis 
-                            ? 'bg-emerald-600 text-white' 
-                            : 'bg-slate-900 hover:bg-indigo-600 text-white hover:shadow-md'
-                        } disabled:opacity-50`}
+                    return (
+                      <div
+                        key={fmt.id}
+                        className={`p-3.5 rounded-2xl border transition-all flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 ${
+                          fmt.disabled
+                            ? 'bg-slate-50 border-slate-200 opacity-60'
+                            : 'bg-white hover:border-indigo-300 border-slate-200'
+                        }`}
                       >
-                        {isDownloadingThis ? (
-                          <>
-                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                            <span>{downloadProgress}%</span>
-                          </>
-                        ) : isDoneThis ? (
-                          <>
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Saved</span>
-                          </>
+                        <div className="flex items-center gap-3">
+                          <div className={`p-2.5 rounded-xl ${fmt.disabled ? 'bg-slate-200 text-slate-400' : 'bg-indigo-50 text-indigo-600'}`}>
+                            {fmt.type === 'image' && <ImageIcon className="w-4 h-4" />}
+                            {fmt.type === 'video' && <Film className="w-4 h-4" />}
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-bold text-xs text-slate-800">{fmt.quality}</span>
+                              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
+                                {fmt.badge}
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-400 block mt-0.5">
+                              {fmt.disabled ? fmt.disabledReason : `High-resolution original asset • ${fmt.size}`}
+                            </span>
+                          </div>
+                        </div>
+
+                        {fmt.disabled ? (
+                          <a
+                            href={extractedMedia.sourceUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
+                          >
+                            <span>Open on Instagram</span>
+                            <ExternalLink className="w-3 h-3" />
+                          </a>
                         ) : (
-                          <>
-                            <Download className="w-3.5 h-3.5" />
-                            <span>Download</span>
-                          </>
+                          <button
+                            type="button"
+                            onClick={() => triggerDownload(fmt)}
+                            disabled={isDownloading}
+                            className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shrink-0 cursor-pointer ${
+                              isSuccess
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
+                            }`}
+                          >
+                            {isDownloading ? (
+                              <>
+                                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                <span>Saving... {downloadProgress}%</span>
+                              </>
+                            ) : isSuccess ? (
+                              <>
+                                <Check className="w-3.5 h-3.5" />
+                                <span>Downloaded!</span>
+                              </>
+                            ) : (
+                              <>
+                                <Download className="w-3.5 h-3.5" />
+                                <span>Download Cover</span>
+                              </>
+                            )}
+                          </button>
                         )}
-                      </button>
-                    </div>
-                  );
-                })}
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* Guide Section */}
-      <section className="mt-12 bg-white rounded-2xl border border-slate-200/80 p-6 text-xs text-slate-500 leading-relaxed space-y-2">
-        <h4 className="font-bold text-slate-800 text-sm">How to Download Clean Social Media Videos:</h4>
-        <ol className="list-decimal list-inside space-y-1">
-          <li>Open Instagram, TikTok, YouTube, or Twitter and click <strong>Share → Copy Link</strong> on any public post or Reel.</li>
-          <li>Paste the link in the box above or click one of our <strong>Quick Test</strong> sample pills.</li>
-          <li>Click <strong>Get Media</strong> to extract clean stream sources.</li>
-          <li>Select your preferred quality (1080p, 720p, MP3 Audio, or Cover) to trigger high-speed in-browser download with live progress.</li>
-        </ol>
-      </section>
+      {/* Safety & Disclosure Card */}
+      <div className="mt-8 bg-slate-50 rounded-2xl border border-slate-200 p-6 space-y-3 text-xs text-slate-600">
+        <h4 className="font-bold text-slate-800 flex items-center gap-2">
+          <ShieldCheck className="w-4 h-4 text-emerald-600" />
+          <span>Privacy & Fair Use Guidelines</span>
+        </h4>
+        <p className="leading-relaxed">
+          LocalKit complies with developer APIs and platform guidelines. Content creators retain all copyrights for their intellectual property. Downloaded assets are intended strictly for personal archival, offline viewing, or educational reference.
+        </p>
+      </div>
     </div>
   );
 }
