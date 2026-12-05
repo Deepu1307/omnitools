@@ -217,7 +217,7 @@ function HomeContent() {
         </div>
 
         {/* View Mode Switcher: Categories vs. Profession Suites */}
-        <div id="tools" className="mt-8 mb-4 inline-flex p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 shadow-2xs scroll-mt-24">
+        <div id="tools" className="mt-8 mb-4 inline-flex flex-wrap justify-center max-w-full p-1 rounded-2xl bg-slate-100/90 border border-slate-200/90 shadow-2xs scroll-mt-24">
           <button
             onClick={() => {
               setViewMode('categories');
@@ -225,14 +225,15 @@ function HomeContent() {
               url.searchParams.delete('profession');
               window.history.pushState({}, '', url.toString());
             }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               viewMode === 'categories'
                 ? 'bg-white text-indigo-600 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Browse by Utility</span>
+            <Sparkles className="w-3.5 h-3.5 shrink-0" />
+            <span className="sm:hidden">By Utility</span>
+            <span className="hidden sm:inline">Browse by Utility</span>
           </button>
           <button
             onClick={() => {
@@ -241,14 +242,15 @@ function HomeContent() {
               url.searchParams.delete('category');
               window.history.pushState({}, '', url.toString());
             }}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all whitespace-nowrap ${
               viewMode === 'professions'
                 ? 'bg-white text-indigo-600 shadow-sm'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Briefcase className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Browse by Profession Suite</span>
+            <Briefcase className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+            <span className="sm:hidden">By Profession</span>
+            <span className="hidden sm:inline">Browse by Profession Suite</span>
             <span className="text-[10px] font-extrabold px-1.5 py-0.2 rounded-full bg-indigo-50 text-indigo-600 border border-indigo-200">
               NEW
             </span>
@@ -405,10 +407,10 @@ function HomeContent() {
       <div className="mt-8">
         {/* Pinned Favorites Row (If any bookmarked) */}
         {bookmarkedTools.length > 0 && searchQuery === '' && selectedCategory === 'all' && selectedProfession === 'all' && (
-          <div className="mb-10 p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 shadow-2xs">
-            <div className="flex items-center justify-between mb-4">
+          <div className="mb-10 p-4 sm:p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 shadow-2xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2">
-                <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                <Star className="w-4 h-4 text-amber-500 fill-amber-500 shrink-0" />
                 <h3 className="text-sm font-bold text-slate-800">My Pinned Quick-Access Tools</h3>
                 <span className="text-xs font-medium text-slate-500">({bookmarkedTools.length})</span>
               </div>
@@ -419,22 +421,22 @@ function HomeContent() {
                 <Link
                   key={`pinned-${tool.id}`}
                   href={`/tools/${tool.slug}`}
-                  className="flex items-center justify-between p-3.5 bg-white rounded-xl border border-amber-200/60 shadow-2xs hover:shadow-sm hover:border-amber-300 transition-all group"
+                  className="flex items-center justify-between gap-2 p-3.5 bg-white rounded-xl border border-amber-200/60 shadow-2xs hover:shadow-sm hover:border-amber-300 transition-all group min-w-0"
                 >
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-amber-50">
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <div className="p-2 rounded-lg bg-amber-50 shrink-0">
                       {getToolIcon(tool.icon)}
                     </div>
-                    <div>
-                      <h4 className="text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">
+                    <div className="min-w-0 flex-1">
+                      <h4 className="text-xs font-bold text-slate-800 group-hover:text-indigo-600 transition-colors truncate">
                         {tool.name}
                       </h4>
-                      <p className="text-[11px] text-slate-400 truncate max-w-[180px]">
+                      <p className="text-[11px] text-slate-400 truncate">
                         {tool.description}
                       </p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-1">
+                  <div className="flex items-center gap-1 shrink-0">
                     <ShareToolButton variant="icon" toolName={tool.name} slug={tool.slug} />
                     <button
                       onClick={(e) => toggleBookmark(e, tool.id)}
@@ -584,7 +586,7 @@ function HomeContent() {
             </p>
           </div>
           <div className="pt-4 border-t border-slate-100">
-            <h4 className="font-semibold text-slate-800 text-base mb-1">How does OmniTools stay free?</h4>
+            <h4 className="font-semibold text-slate-800 text-base mb-1">How does LocalKit stay free?</h4>
             <p className="text-slate-500 leading-relaxed">
               We cover development and hosting costs through non-intrusive sponsorships and partner advertisements. We will never sell user data or add paywalls to core functionality.
             </p>

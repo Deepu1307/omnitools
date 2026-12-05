@@ -876,21 +876,21 @@ export default function SignPdfPage() {
           </div>
 
           {/* STEP 2: CREATE YOUR SIGNATURE */}
-          <div className="bg-white border border-slate-200/90 rounded-2xl p-6 shadow-sm space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+          <div className="bg-white border border-slate-200/90 rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
-                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs">
+                <span className="flex items-center justify-center w-6 h-6 rounded-full bg-indigo-100 text-indigo-700 font-bold text-xs shrink-0">
                   2
                 </span>
                 <h2 className="text-sm font-bold text-slate-900">Create Your Signature</h2>
               </div>
 
               {/* Mode Switcher */}
-              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold max-w-full">
                 <button
                   type="button"
                   onClick={() => setCreationMode('draw')}
-                  className={`px-3 py-1 rounded-lg flex items-center gap-1 transition-all ${
+                  className={`px-2.5 sm:px-3 py-1 rounded-lg flex items-center gap-1 transition-all ${
                     creationMode === 'draw'
                       ? 'bg-white text-indigo-700 shadow-2xs'
                       : 'text-slate-600 hover:text-slate-900'

@@ -22,10 +22,10 @@ export default function PWAProvider() {
         navigator.serviceWorker
           .register('/sw.js')
           .then((reg) => {
-            console.log('OmniTools ServiceWorker registered with scope:', reg.scope);
+            console.log('LocalKit ServiceWorker registered with scope:', reg.scope);
           })
           .catch((err) => {
-            console.error('OmniTools ServiceWorker registration failed:', err);
+            console.error('LocalKit ServiceWorker registration failed:', err);
           });
       });
     }
@@ -86,7 +86,7 @@ export default function PWAProvider() {
     <>
       {/* Chrome / Android / Desktop Install Banner Floating Notification */}
       {isInstallable && (
-        <div className="fixed bottom-5 right-5 z-50 max-w-sm w-full bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700/80 animate-fade-in">
+        <div className="fixed bottom-4 inset-x-3 sm:inset-x-auto sm:bottom-5 sm:right-5 z-50 sm:max-w-sm sm:w-full bg-slate-900 text-white rounded-2xl p-4 shadow-2xl border border-slate-700/80 animate-fade-in">
           <div className="flex items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-sky-500 flex items-center justify-center shrink-0 shadow-md">
@@ -94,10 +94,10 @@ export default function PWAProvider() {
               </div>
               <div>
                 <h4 className="text-xs font-bold text-white leading-none">
-                  Install OmniTools App
+                  Install LocalKit App
                 </h4>
                 <p className="text-[11px] text-slate-300 mt-1 leading-snug">
-                  Use all 27+ tools offline directly from your home screen or desktop.
+                  Use all 34+ tools offline directly from your home screen or desktop.
                 </p>
               </div>
             </div>
@@ -136,7 +136,7 @@ export default function PWAProvider() {
                 <Smartphone className="w-4 h-4" />
               </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-900">Install OmniTools on iOS</h4>
+                <h4 className="text-xs font-bold text-slate-900">Install LocalKit on iOS</h4>
                 <p className="text-[11px] text-slate-500 mt-0.5">Add to your Home Screen for instant offline access</p>
               </div>
             </div>

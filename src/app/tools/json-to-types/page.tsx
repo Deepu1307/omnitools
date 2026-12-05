@@ -252,7 +252,7 @@ export default function JsonToTypesPage() {
         {/* Output Panel */}
         <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col">
           <div className="flex flex-wrap items-center justify-between pb-3 border-b border-slate-100 mb-3 gap-2">
-            <div className="flex gap-1">
+            <div className="flex flex-wrap gap-1">
               {(['typescript', 'pydantic', 'go', 'rust'] as const).map((lang) => (
                 <button
                   key={lang}

@@ -7,11 +7,11 @@ interface BrandLogoProps {
 }
 
 export default function BrandLogo({ size = 'md', showText = true, className = '' }: BrandLogoProps) {
-  const iconSize = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-11 h-11' : 'w-9 h-9';
-  const wrenchSize = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-5 h-5';
+  const iconSize = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-11 h-11' : 'w-8 h-8 sm:w-9 sm:h-9';
+  const wrenchSize = size === 'sm' ? 'w-4 h-4' : size === 'lg' ? 'w-6 h-6' : 'w-4 h-4 sm:w-5 sm:h-5';
 
   return (
-    <div className={`flex items-center gap-3 shrink-0 ${className}`}>
+    <div className={`flex items-center gap-2 sm:gap-3 shrink-0 min-w-0 ${className}`}>
       {/* Premium Squircle Icon with Inner Depth & Gradient */}
       <div className={`relative flex items-center justify-center ${iconSize} rounded-xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-500 text-white shadow-md shadow-indigo-500/25 border border-white/20 shrink-0 group-hover:scale-105 transition-all`}>
         <svg 
@@ -28,13 +28,13 @@ export default function BrandLogo({ size = 'md', showText = true, className = ''
       </div>
 
       {showText && (
-        <div className="flex flex-col whitespace-nowrap select-none">
+        <div className="flex flex-col whitespace-nowrap select-none min-w-0">
           <div className="flex items-center gap-1">
-            <span className="font-extrabold text-lg text-slate-900 tracking-tight leading-none">
+            <span className="font-extrabold text-base sm:text-lg text-slate-900 tracking-tight leading-none">
               LocalKit<span className="text-indigo-600">.online</span>
             </span>
           </div>
-          <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mt-1 leading-none">
+          <span className="hidden min-[360px]:block text-[9px] sm:text-[10px] uppercase font-bold text-slate-400 tracking-wider mt-1 leading-none">
             100% Private • Zero Uploads
           </span>
         </div>

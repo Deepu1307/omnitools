@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omnitools-cache-v1';
+const CACHE_NAME = 'localkit-cache-v2';
 
 const STATIC_ASSETS = [
   '/',
@@ -41,8 +41,13 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET or cross-origin requests
-  if (request.method !== 'GET' || url.origin !== self.location.origin) {
+  // Skip non-GET, cross-origin, or localhost dev server requests
+  if (
+    request.method !== 'GET' ||
+    url.origin !== self.location.origin ||
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1'
+  ) {
     return;
   }
 

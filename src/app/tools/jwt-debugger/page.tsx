@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   ShieldAlert, 
@@ -20,6 +20,11 @@ export default function JwtDebuggerPage() {
 
   const [tokenInput, setTokenInput] = useState<string>(sampleToken);
   const [copiedPayload, setCopiedPayload] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   const decodePart = (b64url: string) => {
     try {
@@ -51,9 +56,11 @@ export default function JwtDebuggerPage() {
 
     if (payload && payload.exp) {
       const expMs = payload.exp * 1000;
-      isExpired = Date.now() > expMs;
-      expDateFormatted = new Date(expMs).toLocaleString();
-      expiresInSec = Math.round((expMs - Date.now()) / 1000);
+      isExpired = mounted ? Date.now() > expMs : false;
+      expDateFormatted = mounted
+        ? new Date(expMs).toLocaleString()
+        : new Date(expMs).toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
+      expiresInSec = mounted ? Math.round((expMs - Date.now()) / 1000) : 0;
     }
 
     return { header, payload, signature, isExpired, expDateFormatted, expiresInSec };
@@ -98,7 +105,7 @@ export default function JwtDebuggerPage() {
           />
 
           {parsed && parsed.payload && parsed.payload.exp && (
-            <div className={`mt-4 p-3.5 rounded-xl border flex items-center justify-between text-xs ${
+            <div className={`mt-4 p-3.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 text-xs ${
               parsed.isExpired
                 ? 'bg-rose-50 border-rose-200 text-rose-800'
                 : 'bg-emerald-50 border-emerald-200 text-emerald-800'

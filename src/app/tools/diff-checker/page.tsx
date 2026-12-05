@@ -113,15 +113,15 @@ export default function DiffCheckerPage() {
       </div>
 
       {/* Comparison View */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-bold text-base text-slate-900">Side-by-Side Comparison</h3>
             <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">
               {changedCount} difference{changedCount === 1 ? '' : 's'} detected
             </span>
           </div>
-          <div className="flex items-center gap-4 text-xs font-medium">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
             <span className="flex items-center gap-1.5 text-rose-600">
               <span className="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block" /> Removed
             </span>

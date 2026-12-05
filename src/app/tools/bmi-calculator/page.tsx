@@ -214,21 +214,21 @@ export default function BmiCalculatorPage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         {/* Input Form */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-6">
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-3">
-            <h3 className="font-bold text-base text-slate-800">Your Measurements</h3>
+            <h3 className="font-bold text-base text-slate-800 shrink-0">Your Measurements</h3>
             {/* Quick Regional Preset Dropdown */}
-            <div className="relative">
+            <div className="relative w-full sm:w-auto max-w-full min-w-0">
               <select
                 value={getActivePreset()}
                 onChange={(e) => handlePresetChange(e.target.value)}
-                className="pl-3 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer appearance-none shadow-2xs transition-colors"
+                className="w-full sm:w-auto max-w-full pl-3 pr-8 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-white text-xs font-bold text-slate-700 hover:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-500 cursor-pointer appearance-none shadow-2xs transition-colors truncate"
                 title="Select Regional Measurement Preset"
               >
-                <option value="ft_in_kg">Feet & In + kg (India, UK & Commonwealth)</option>
-                <option value="cm_kg">Centimeters + kg (Metric System)</option>
-                <option value="ft_in_lbs">Feet & In + lbs (US Imperial)</option>
-                <option value="st_lbs">Stone & lbs (UK Imperial)</option>
+                <option value="ft_in_kg">ft &amp; in + kg (India / UK)</option>
+                <option value="cm_kg">cm + kg (Metric System)</option>
+                <option value="ft_in_lbs">ft &amp; in + lbs (US Imperial)</option>
+                <option value="st_lbs">Stone &amp; lbs (UK Imperial)</option>
                 <option value="custom">Custom Units</option>
               </select>
               <ChevronDown className="w-3.5 h-3.5 absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
