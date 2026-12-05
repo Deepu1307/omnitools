@@ -205,14 +205,6 @@ export default function Footer() {
             >
               <span>Buy Me a Coffee ☕</span>
             </a>
-            <a
-              href="https://deepukumar.netlify.app/"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:underline text-indigo-600 font-medium"
-            >
-              Portfolio ↗
-            </a>
             <Link href="/privacy" className="hover:underline hover:text-slate-600 transition-colors">
               Privacy Policy
             </Link>

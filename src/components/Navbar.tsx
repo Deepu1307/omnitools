@@ -12,7 +12,6 @@ import {
   FileText, 
   Calculator, 
   ShieldCheck,
-  ExternalLink,
   Sparkles
 } from 'lucide-react';
 import BrandLogo from './BrandLogo';
@@ -134,15 +133,6 @@ export default function Navbar() {
               >
                 <Search className="w-4 h-4" />
               </button>
-              <a
-                href="https://deepukumar.netlify.app/"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 hover:bg-slate-50 border border-slate-200/80 rounded-xl transition-all shadow-2xs whitespace-nowrap group"
-              >
-                <span>Deepu Kumar</span>
-                <ExternalLink className="w-3 h-3 text-slate-400 group-hover:text-indigo-600 transition-colors" />
-              </a>
               <a
                 href="https://buymeacoffee.com/deepu1307"
                 target="_blank"
