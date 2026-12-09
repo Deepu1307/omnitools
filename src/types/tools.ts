@@ -451,6 +451,18 @@ export const TOOLS: Tool[] = [
 
   // Calculators & Finance
   {
+    id: 'loan-emi-calculator',
+    name: 'Loan, EMI, Interest & Loan-to-Loan Calculator',
+    slug: 'loan-emi-calculator',
+    category: 'calculator',
+    professions: ['finance', 'real-estate', 'traders', 'lawyers', 'drivers'],
+    description: 'Basic & advanced EMI calculator with reducing/flat/simple/compound interest, prepayments, amortization schedule, and Loan-to-Loan refinance comparison.',
+    keywords: ['emi calculator', 'loan calculator', 'loan comparison calculator', 'loan to loan calculator', 'home loan emi', 'prepayment calculator', 'flat vs reducing interest', 'amortization schedule'],
+    icon: 'LandmarkIcon',
+    isPopular: true,
+    badge: 'Basic & Pro',
+  },
+  {
     id: 'compound-interest-calculator',
     name: 'Compound Interest & SIP Calculator',
     slug: 'compound-interest-calculator',
