@@ -1,6 +1,7 @@
 export type ToolType =
   | 'select'
   | 'hand'
+  | 'laser'
   | 'pen'
   | 'chalk'
   | 'highlighter'
@@ -17,12 +18,18 @@ export type ToolType =
   | 'cloud'
   | 'parallelogram'
   | 'hexagon'
+  | 'star'
+  | 'callout'
+  | 'frame'
   | 'text'
   | 'sticky'
-  | 'icon';
+  | 'icon'
+  | 'image';
 
 export type CanvasBg = 'white' | 'dots' | 'grid' | 'chalkboard' | 'dark';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
+export type FontFamilyChoice = 'sans' | 'hand' | 'serif' | 'mono';
+export type TextAlignChoice = 'left' | 'center' | 'right';
 
 export interface Point {
   x: number;
@@ -31,20 +38,26 @@ export interface Point {
 
 export interface SceneElement {
   id: string;
-  type: Exclude<ToolType, 'select' | 'hand' | 'eraser'>;
+  type: Exclude<ToolType, 'select' | 'hand' | 'laser' | 'eraser'>;
   x: number;
   y: number;
   width: number;
   height: number;
-  points?: Point[]; // For pen, chalk, highlighter, line, arrow, double_arrow
+  points?: Point[];
   strokeColor: string;
-  fillColor: string; // 'transparent' or hex/rgba
+  fillColor: string;
   strokeWidth: number;
   strokeStyle: StrokeStyle;
   opacity: number;
   text?: string;
   fontSize?: number;
+  fontFamily?: FontFamilyChoice;
+  fontWeight?: 'normal' | 'bold';
+  fontStyle?: 'normal' | 'italic';
+  textAlign?: TextAlignChoice;
+  textColor?: string;
   iconName?: string;
+  imageDataUrl?: string;
 }
 
 export interface IconDef {
@@ -57,7 +70,6 @@ export interface IconDef {
 }
 
 export const DIAGRAM_ICONS: IconDef[] = [
-  // Architecture & Tech
   {
     id: 'server',
     label: 'Server',
@@ -145,8 +157,6 @@ export const DIAGRAM_ICONS: IconDef[] = [
     category: 'Architecture',
     paths: ['M13 2 3 14h9l-1 8 10-12h-9l1-8z'],
   },
-
-  // Flow & Business
   {
     id: 'user',
     label: 'User',
@@ -233,6 +243,46 @@ export const STICKY_COLORS = [
   { name: 'Lavender', bg: '#e9d5ff', border: '#a855f7', text: '#3b0764' },
 ];
 
+export const FONT_FAMILY_MAP: Record<FontFamilyChoice, { label: string; css: string; svg: string }> = {
+  sans: {
+    label: 'Clean Sans',
+    css: 'Inter, ui-sans-serif, system-ui, -apple-system, sans-serif',
+    svg: 'Inter, system-ui, sans-serif',
+  },
+  hand: {
+    label: 'Hand / Chalk',
+    css: '"Bradley Hand", "Segoe Print", "Comic Sans MS", Chalkboard, cursive',
+    svg: 'Chalkboard, Comic Sans MS, cursive',
+  },
+  serif: {
+    label: 'Editorial Serif',
+    css: 'Georgia, Cambria, "Times New Roman", Times, serif',
+    svg: 'Georgia, serif',
+  },
+  mono: {
+    label: 'Code Mono',
+    css: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+    svg: 'monospace',
+  },
+};
+
+const imageCache = new Map<string, HTMLImageElement>();
+
+export function getCachedImage(dataUrl: string, onLoad?: () => void): HTMLImageElement | null {
+  if (typeof window === 'undefined' || !dataUrl) return null;
+  const existing = imageCache.get(dataUrl);
+  if (existing) {
+    return existing.complete ? existing : null;
+  }
+  const img = new window.Image();
+  img.onload = () => {
+    if (onLoad) onLoad();
+  };
+  img.src = dataUrl;
+  imageCache.set(dataUrl, img);
+  return img.complete ? img : null;
+}
+
 export function getBgStyle(bg: CanvasBg): { fill: string; isDark: boolean; gridColor: string } {
   switch (bg) {
     case 'chalkboard':
@@ -298,6 +348,22 @@ export function normalizeBounds(el: SceneElement): { x: number; y: number; width
   };
 }
 
+export function getSceneContentBounds(elements: SceneElement[]): { x: number; y: number; width: number; height: number } | null {
+  if (elements.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const el of elements) {
+    const b = normalizeBounds(el);
+    if (b.x < minX) minX = b.x;
+    if (b.y < minY) minY = b.y;
+    if (b.x + b.width > maxX) maxX = b.x + b.width;
+    if (b.y + b.height > maxY) maxY = b.y + b.height;
+  }
+  return { x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
+}
+
 function distanceToSegment(p: Point, a: Point, b: Point): number {
   const dx = b.x - a.x;
   const dy = b.y - a.y;
@@ -332,6 +398,18 @@ export function hitTestElement(px: number, py: number, el: SceneElement): boolea
   }
 
   const b = normalizeBounds(el);
+  if (el.type === 'frame') {
+    // Hit frame on its top header tab OR border edge so inner shapes stay easy to select
+    const inHeader = px >= b.x && px <= b.x + Math.min(240, b.width) && py >= b.y - 26 && py <= b.y + 8;
+    const nearBorder =
+      px >= b.x - 6 &&
+      px <= b.x + b.width + 6 &&
+      py >= b.y - 6 &&
+      py <= b.y + b.height + 6 &&
+      (px <= b.x + 12 || px >= b.x + b.width - 12 || py <= b.y + 12 || py >= b.y + b.height - 12);
+    return inHeader || nearBorder;
+  }
+
   return px >= b.x - 6 && px <= b.x + b.width + 6 && py >= b.y - 6 && py <= b.y + b.height + 6;
 }
 
@@ -372,23 +450,36 @@ function drawArrowhead(ctx: CanvasRenderingContext2D, from: Point, to: Point, si
   ctx.stroke();
 }
 
+function buildCanvasFont(el: SceneElement, defaultSize: number): string {
+  const size = el.fontSize || defaultSize;
+  const weight = el.fontWeight === 'bold' ? '700' : el.fontWeight === 'normal' ? '500' : '600';
+  const style = el.fontStyle === 'italic' ? 'italic ' : '';
+  const family = FONT_FAMILY_MAP[el.fontFamily || 'sans']?.css || FONT_FAMILY_MAP.sans.css;
+  return `${style}${weight} ${size}px ${family}`;
+}
+
 function wrapAndDrawText(
   ctx: CanvasRenderingContext2D,
+  el: SceneElement,
   text: string,
-  centerX: number,
+  boxX: number,
   centerY: number,
-  maxWidth: number,
-  fontSize: number,
-  color: string,
-  fontFamily = 'Inter, ui-sans-serif, system-ui, sans-serif'
+  boxWidth: number,
+  defaultSize: number,
+  color: string
 ) {
   if (!text.trim()) return;
+  const fontSize = el.fontSize || defaultSize;
+  const align: TextAlignChoice = el.textAlign || 'center';
+
   ctx.save();
   ctx.fillStyle = color;
-  ctx.font = `600 ${fontSize}px ${fontFamily}`;
-  ctx.textAlign = 'center';
+  ctx.font = buildCanvasFont(el, defaultSize);
+  ctx.textAlign = align;
   ctx.textBaseline = 'middle';
 
+  const padX = 12;
+  const maxTextWidth = Math.max(40, boxWidth - padX * 2);
   const paragraphs = text.split('\n');
   const lines: string[] = [];
   for (const para of paragraphs) {
@@ -396,7 +487,7 @@ function wrapAndDrawText(
     let current = '';
     for (const word of words) {
       const test = current ? `${current} ${word}` : word;
-      if (ctx.measureText(test).width > Math.max(40, maxWidth - 16) && current) {
+      if (ctx.measureText(test).width > maxTextWidth && current) {
         lines.push(current);
         current = word;
       } else {
@@ -406,10 +497,17 @@ function wrapAndDrawText(
     lines.push(current);
   }
 
+  const drawX =
+    align === 'left'
+      ? boxX + padX
+      : align === 'right'
+      ? boxX + boxWidth - padX
+      : boxX + boxWidth / 2;
+
   const lineHeight = fontSize * 1.3;
   const startY = centerY - ((lines.length - 1) * lineHeight) / 2;
   lines.forEach((line, idx) => {
-    ctx.fillText(line, centerX, startY + idx * lineHeight);
+    ctx.fillText(line, drawX, startY + idx * lineHeight);
   });
   ctx.restore();
 }
@@ -424,7 +522,37 @@ function applyStrokeDash(ctx: CanvasRenderingContext2D, style: StrokeStyle, widt
   }
 }
 
-export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isDarkBoard: boolean) {
+function isLightHexColor(color: string): boolean {
+  const c = color.trim();
+  if (!c.startsWith('#')) return true;
+  const hex = c.slice(1);
+  const full = hex.length === 3 ? hex.split('').map((ch) => ch + ch).join('') : hex;
+  if (full.length !== 6) return true;
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 140;
+}
+
+function resolveLabelColor(el: SceneElement, isDarkBoard: boolean): string {
+  if (el.textColor) return el.textColor;
+  if (el.type === 'sticky') {
+    const matchedSticky = STICKY_COLORS.find((s) => s.bg === el.fillColor);
+    return matchedSticky?.text || '#1e293b';
+  }
+  if (el.type === 'text' || el.type === 'icon') return el.strokeColor;
+  if (el.fillColor && el.fillColor !== 'transparent') {
+    return isLightHexColor(el.fillColor) ? '#0f172a' : '#f8fafc';
+  }
+  return isDarkBoard ? '#f8fafc' : '#0f172a';
+}
+
+export function drawElement(
+  ctx: CanvasRenderingContext2D,
+  el: SceneElement,
+  isDarkBoard: boolean,
+  onImageLoad?: () => void
+) {
   ctx.save();
   ctx.globalAlpha = el.opacity;
   ctx.strokeStyle = el.strokeColor;
@@ -458,15 +586,14 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
 
   if (el.type === 'chalk' && el.points && el.points.length > 0) {
     ctx.setLineDash([]);
-    // Chalk textured stroke: multi-pass grainy line
     const passCount = 3;
     for (let pass = 0; pass < passCount; pass++) {
       ctx.save();
       ctx.globalAlpha = el.opacity * (pass === 0 ? 0.8 : 0.32);
       ctx.lineWidth = Math.max(1, el.strokeWidth * (pass === 0 ? 1 : 1.35));
       ctx.beginPath();
-      const offsetX = pass === 0 ? 0 : (pass === 1 ? 0.9 : -0.9);
-      const offsetY = pass === 0 ? 0 : (pass === 1 ? -0.7 : 0.8);
+      const offsetX = pass === 0 ? 0 : pass === 1 ? 0.9 : -0.9;
+      const offsetY = pass === 0 ? 0 : pass === 1 ? -0.7 : 0.8;
       ctx.moveTo(el.points[0].x + offsetX, el.points[0].y + offsetY);
       for (let i = 1; i < el.points.length; i++) {
         ctx.lineTo(el.points[i].x + offsetX, el.points[i].y + offsetY);
@@ -496,8 +623,44 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
     if (el.text) {
       const mx = (p1.x + p2.x) / 2;
       const my = (p1.y + p2.y) / 2 - 14;
-      wrapAndDrawText(ctx, el.text, mx, my, 220, el.fontSize || 13, el.strokeColor);
+      wrapAndDrawText(ctx, el, el.text, mx - 110, my, 220, 13, el.textColor || el.strokeColor);
     }
+    ctx.restore();
+    return;
+  }
+
+  if (el.type === 'image' && el.imageDataUrl) {
+    const img = getCachedImage(el.imageDataUrl, onImageLoad);
+    if (img) {
+      ctx.drawImage(img, b.x, b.y, b.width, b.height);
+    } else {
+      ctx.strokeRect(b.x, b.y, b.width, b.height);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (el.type === 'frame') {
+    drawRoundedRectPath(ctx, b.x, b.y, b.width, b.height, 10);
+    if (hasFill) {
+      ctx.fillStyle = el.fillColor;
+      ctx.fill();
+    }
+    ctx.stroke();
+    // Title pill above frame top-left
+    const label = el.text || 'Frame / Zone';
+    ctx.save();
+    ctx.setLineDash([]);
+    ctx.font = buildCanvasFont(el, 12);
+    const pillW = Math.min(b.width, Math.max(90, ctx.measureText(label).width + 20));
+    drawRoundedRectPath(ctx, b.x, b.y - 24, pillW, 22, 6);
+    ctx.fillStyle = el.strokeColor;
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, b.x + 10, b.y - 13);
+    ctx.restore();
     ctx.restore();
     return;
   }
@@ -580,11 +743,56 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
       ctx.fill();
     }
     ctx.stroke();
+  } else if (el.type === 'star') {
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    const outerRx = Math.max(2, b.width / 2);
+    const outerRy = Math.max(2, b.height / 2);
+    const innerRx = outerRx * 0.42;
+    const innerRy = outerRy * 0.42;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rx = i % 2 === 0 ? outerRx : innerRx;
+      const ry = i % 2 === 0 ? outerRy : innerRy;
+      const px = cx + Math.cos(ang) * rx;
+      const py = cy + Math.sin(ang) * ry;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    if (hasFill) {
+      ctx.fillStyle = el.fillColor;
+      ctx.fill();
+    }
+    ctx.stroke();
+  } else if (el.type === 'callout') {
+    const tailH = Math.min(18, Math.max(10, b.height * 0.22));
+    const bodyH = Math.max(16, b.height - tailH);
+    const r = Math.min(12, b.width / 4, bodyH / 3);
+    ctx.beginPath();
+    ctx.moveTo(b.x + r, b.y);
+    ctx.lineTo(b.x + b.width - r, b.y);
+    ctx.quadraticCurveTo(b.x + b.width, b.y, b.x + b.width, b.y + r);
+    ctx.lineTo(b.x + b.width, b.y + bodyH - r);
+    ctx.quadraticCurveTo(b.x + b.width, b.y + bodyH, b.x + b.width - r, b.y + bodyH);
+    ctx.lineTo(b.x + Math.min(b.width - r, Math.max(46, b.width * 0.34)), b.y + bodyH);
+    ctx.lineTo(b.x + Math.max(16, b.width * 0.16), b.y + b.height);
+    ctx.lineTo(b.x + Math.max(24, b.width * 0.24), b.y + bodyH);
+    ctx.lineTo(b.x + r, b.y + bodyH);
+    ctx.quadraticCurveTo(b.x, b.y + bodyH, b.x, b.y + bodyH - r);
+    ctx.lineTo(b.x, b.y + r);
+    ctx.quadraticCurveTo(b.x, b.y, b.x + r, b.y);
+    ctx.closePath();
+    if (hasFill) {
+      ctx.fillStyle = el.fillColor;
+      ctx.fill();
+    }
+    ctx.stroke();
   } else if (el.type === 'cylinder') {
     const rx = Math.max(1, b.width / 2);
     const ry = Math.min(18, Math.max(6, b.height * 0.16));
     const cx = b.x + rx;
-    // Body fill & outline
     ctx.beginPath();
     ctx.moveTo(b.x, b.y + ry);
     ctx.lineTo(b.x, b.y + b.height - ry);
@@ -596,7 +804,6 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
       ctx.fill();
     }
     ctx.stroke();
-    // Bottom front arc + inner cap curve
     ctx.beginPath();
     ctx.ellipse(cx, b.y + ry, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
@@ -631,7 +838,6 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
     drawRoundedRectPath(ctx, b.x, b.y, b.width, b.height, 8);
     ctx.stroke();
 
-    // Subtle folded corner accent
     const fold = 14;
     ctx.beginPath();
     ctx.moveTo(b.x + b.width - fold, b.y + b.height);
@@ -641,24 +847,26 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
     const matchedSticky = STICKY_COLORS.find((s) => s.bg === el.fillColor);
     wrapAndDrawText(
       ctx,
+      el,
       el.text || 'Sticky Note',
-      b.x + b.width / 2,
+      b.x,
       b.y + b.height / 2,
       b.width,
-      el.fontSize || 15,
-      matchedSticky ? matchedSticky.text : '#1e293b'
+      15,
+      el.textColor || (matchedSticky ? matchedSticky.text : '#1e293b')
     );
     ctx.restore();
     return;
   } else if (el.type === 'text') {
     wrapAndDrawText(
       ctx,
+      el,
       el.text || 'Double-click to edit',
-      b.x + b.width / 2,
+      b.x,
       b.y + b.height / 2,
       b.width,
-      el.fontSize || 18,
-      el.strokeColor
+      20,
+      el.textColor || el.strokeColor
     );
     ctx.restore();
     return;
@@ -673,7 +881,7 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
     const iconBoxSize = Math.min(b.width, b.height) * 0.65;
     const scale = iconBoxSize / 24;
     const offsetX = b.x + (b.width - iconBoxSize) / 2;
-    const offsetY = b.y + (el.text ? (b.height - iconBoxSize) * 0.3 : (b.height - iconBoxSize) / 2);
+    const offsetY = b.y + (el.text ? (b.height - iconBoxSize) * 0.28 : (b.height - iconBoxSize) / 2);
 
     ctx.save();
     ctx.translate(offsetX, offsetY);
@@ -703,36 +911,34 @@ export function drawElement(ctx: CanvasRenderingContext2D, el: SceneElement, isD
     if (el.text) {
       wrapAndDrawText(
         ctx,
+        el,
         el.text,
-        b.x + b.width / 2,
+        b.x - 10,
         b.y + b.height - 14,
         b.width + 20,
         12,
-        el.strokeColor
+        el.textColor || el.strokeColor
       );
     }
     ctx.restore();
     return;
   }
 
-  // Shape label text (for rectangle, rounded_rect, circle, diamond, triangle, cylinder, cloud, etc.)
   if (el.text) {
-    const labelColor = isDarkBoard ? '#f8fafc' : '#0f172a';
-    wrapAndDrawText(
-      ctx,
-      el.text,
-      b.x + b.width / 2,
-      el.y && el.type === 'cylinder' ? b.y + b.height * 0.56 : b.y + b.height / 2,
-      b.width,
-      el.fontSize || 14,
-      labelColor
-    );
+    const labelColor = resolveLabelColor(el, isDarkBoard);
+    const centerY =
+      el.type === 'cylinder'
+        ? b.y + b.height * 0.56
+        : el.type === 'callout'
+        ? b.y + b.height * 0.4
+        : b.y + b.height / 2;
+    wrapAndDrawText(ctx, el, el.text, b.x, centerY, b.width, 14, labelColor);
   }
 
   ctx.restore();
 }
 
-export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneElement) {
+export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneElement, showHandles = true) {
   const b = normalizeBounds(el);
   const pad = 6;
   ctx.save();
@@ -741,8 +947,7 @@ export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneEle
   ctx.setLineDash([5, 4]);
   ctx.strokeRect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
 
-  // Corner resize handles (not on freehand strokes)
-  if (el.type !== 'pen' && el.type !== 'chalk' && el.type !== 'highlighter') {
+  if (showHandles && el.type !== 'pen' && el.type !== 'chalk' && el.type !== 'highlighter') {
     ctx.setLineDash([]);
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#4f46e5';
@@ -776,7 +981,6 @@ export function drawBoardBackground(
   ctx.fillRect(0, 0, width, height);
 
   if (bg === 'chalkboard') {
-    // Subtle chalk slate radial depth
     const grad = ctx.createRadialGradient(
       width / 2,
       height / 2,
@@ -840,6 +1044,9 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
           : '';
       const fill = el.fillColor && el.fillColor !== 'transparent' ? el.fillColor : 'none';
       const common = `stroke="${el.strokeColor}" stroke-width="${el.strokeWidth}" stroke-linecap="round" stroke-linejoin="round" opacity="${el.opacity}"${dash}`;
+      const svgFont = FONT_FAMILY_MAP[el.fontFamily || 'sans']?.svg || 'sans-serif';
+      const svgWeight = el.fontWeight === 'bold' ? '700' : '600';
+      const svgItalic = el.fontStyle === 'italic' ? ' font-style="italic"' : '';
 
       let body = '';
       if ((el.type === 'pen' || el.type === 'chalk' || el.type === 'highlighter') && el.points && el.points.length > 0) {
@@ -859,8 +1066,12 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
         };
         if (el.type === 'arrow' || el.type === 'double_arrow') body += addHead(p1, p2);
         if (el.type === 'double_arrow') body += addHead(p2, p1);
-      } else if (el.type === 'rectangle' || el.type === 'rounded_rect') {
-        const r = el.type === 'rounded_rect' ? 14 : 3;
+      } else if (el.type === 'image' && el.imageDataUrl) {
+        body = `<image href="${el.imageDataUrl}" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" />`;
+      } else if (el.type === 'frame') {
+        body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="10" fill="${fill}" ${common} />`;
+      } else if (el.type === 'rectangle' || el.type === 'rounded_rect' || el.type === 'callout') {
+        const r = el.type === 'rounded_rect' || el.type === 'callout' ? 14 : 3;
         body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${r}" fill="${fill}" ${common} />`;
       } else if (el.type === 'circle') {
         body = `<ellipse cx="${b.x + b.width / 2}" cy="${b.y + b.height / 2}" rx="${b.width / 2}" ry="${b.height / 2}" fill="${fill}" ${common} />`;
@@ -870,6 +1081,28 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
         body = `<polygon points="${cx},${b.y} ${b.x + b.width},${cy} ${cx},${b.y + b.height} ${b.x},${cy}" fill="${fill}" ${common} />`;
       } else if (el.type === 'triangle') {
         body = `<polygon points="${b.x + b.width / 2},${b.y} ${b.x + b.width},${b.y + b.height} ${b.x},${b.y + b.height}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'parallelogram') {
+        const skew = Math.min(28, b.width * 0.22);
+        body = `<polygon points="${b.x + skew},${b.y} ${b.x + b.width},${b.y} ${b.x + b.width - skew},${b.y + b.height} ${b.x},${b.y + b.height}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'hexagon') {
+        const inset = Math.min(26, b.width * 0.22);
+        const cy = b.y + b.height / 2;
+        body = `<polygon points="${b.x + inset},${b.y} ${b.x + b.width - inset},${b.y} ${b.x + b.width},${cy} ${b.x + b.width - inset},${b.y + b.height} ${b.x + inset},${b.y + b.height} ${b.x},${cy}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'star') {
+        const cx = b.x + b.width / 2;
+        const cy = b.y + b.height / 2;
+        const pts: string[] = [];
+        for (let i = 0; i < 10; i++) {
+          const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+          const rx = (i % 2 === 0 ? 1 : 0.42) * Math.max(2, b.width / 2);
+          const ry = (i % 2 === 0 ? 1 : 0.42) * Math.max(2, b.height / 2);
+          pts.push(`${(cx + Math.cos(ang) * rx).toFixed(1)},${(cy + Math.sin(ang) * ry).toFixed(1)}`);
+        }
+        body = `<polygon points="${pts.join(' ')}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'cylinder') {
+        body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${Math.round(b.width / 4)}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'cloud') {
+        body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${Math.round(Math.min(b.width, b.height) * 0.35)}" fill="${fill}" ${common} />`;
       } else if (el.type === 'sticky') {
         const stickyFill = el.fillColor && el.fillColor !== 'transparent' ? el.fillColor : '#fef08a';
         body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="8" fill="${stickyFill}" stroke="${el.strokeColor}" stroke-width="1.5" />`;
@@ -878,7 +1111,7 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
         const iconSize = Math.min(b.width, b.height) * 0.65;
         const scale = iconSize / 24;
         const ox = b.x + (b.width - iconSize) / 2;
-        const oy = b.y + (el.text ? (b.height - iconSize) * 0.3 : (b.height - iconSize) / 2);
+        const oy = b.y + (el.text ? (b.height - iconSize) * 0.28 : (b.height - iconSize) / 2);
         const iconMarkup = [
           ...(def.rects || []).map((rc) => `<rect x="${rc.x}" y="${rc.y}" width="${rc.w}" height="${rc.h}" rx="${rc.rx || 0}" />`),
           ...(def.circles || []).map((c) => `<circle cx="${c.cx}" cy="${c.cy}" r="${c.r}" />`),
@@ -889,9 +1122,11 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
 
       if (el.text || el.type === 'text' || el.type === 'sticky') {
         const txt = esc(el.text || (el.type === 'sticky' ? 'Sticky Note' : 'Text'));
-        const textColor = el.type === 'sticky' ? '#1e293b' : el.type === 'text' || el.type === 'icon' ? el.strokeColor : style.isDark ? '#f8fafc' : '#0f172a';
-        const ty = el.type === 'icon' ? b.y + b.height - 12 : b.y + b.height / 2;
-        body += `<text x="${b.x + b.width / 2}" y="${ty}" fill="${textColor}" font-family="Inter, sans-serif" font-size="${el.fontSize || 14}" font-weight="600" text-anchor="middle" dominant-baseline="middle">${txt}</text>`;
+        const textColor = resolveLabelColor(el, style.isDark);
+        const ty = el.type === 'icon' ? b.y + b.height - 12 : el.type === 'frame' ? b.y - 12 : b.y + b.height / 2;
+        const tx = el.type === 'frame' ? b.x + 12 : b.x + b.width / 2;
+        const anchor = el.type === 'frame' ? 'start' : el.textAlign === 'left' ? 'start' : el.textAlign === 'right' ? 'end' : 'middle';
+        body += `<text x="${tx}" y="${ty}" fill="${textColor}" font-family="${svgFont}" font-size="${el.fontSize || 14}" font-weight="${svgWeight}"${svgItalic} text-anchor="${anchor}" dominant-baseline="middle">${txt}</text>`;
       }
 
       return body;
@@ -907,6 +1142,7 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
 export function createStarterTemplate(template: 'architecture' | 'flowchart' | 'mindmap'): SceneElement[] {
   if (template === 'architecture') {
     return [
+      { id: 'af0', type: 'frame', x: 45, y: 55, width: 810, height: 325, strokeColor: '#4f46e5', fillColor: 'rgba(79,70,229,0.03)', strokeWidth: 2, strokeStyle: 'dashed', opacity: 1, text: 'Production Cloud VPC', fontFamily: 'sans', fontWeight: 'bold' },
       { id: 'a1', type: 'icon', iconName: 'laptop', x: 70, y: 170, width: 100, height: 90, strokeColor: '#4f46e5', fillColor: '#eef2ff', strokeWidth: 2, strokeStyle: 'solid', opacity: 1, text: 'Web Client' },
       { id: 'a2', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 175, y: 215 }, { x: 245, y: 215 }], strokeColor: '#64748b', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
       { id: 'a3', type: 'rounded_rect', x: 250, y: 175, width: 140, height: 80, strokeColor: '#0284c7', fillColor: '#e0f2fe', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'API Gateway\n(Auth & Rate Limit)' },
@@ -921,7 +1157,7 @@ export function createStarterTemplate(template: 'architecture' | 'flowchart' | '
 
   if (template === 'flowchart') {
     return [
-      { id: 'f1', type: 'rounded_rect', x: 360, y: 40, width: 150, height: 56, strokeColor: '#059669', fillColor: '#d1fae5', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Start Process' },
+      { id: 'f1', type: 'rounded_rect', x: 360, y: 40, width: 150, height: 56, strokeColor: '#059669', fillColor: '#d1fae5', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Start Process', fontWeight: 'bold' },
       { id: 'f2', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 435, y: 100 }, { x: 435, y: 145 }], strokeColor: '#475569', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
       { id: 'f3', type: 'parallelogram', x: 345, y: 150, width: 180, height: 60, strokeColor: '#0284c7', fillColor: '#e0f2fe', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Read User Input' },
       { id: 'f4', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 435, y: 215 }, { x: 435, y: 260 }], strokeColor: '#475569', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
@@ -929,17 +1165,17 @@ export function createStarterTemplate(template: 'architecture' | 'flowchart' | '
       { id: 'f6', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 525, y: 312 }, { x: 630, y: 312 }], strokeColor: '#059669', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Yes' },
       { id: 'f7', type: 'rectangle', x: 635, y: 277, width: 150, height: 70, strokeColor: '#4f46e5', fillColor: '#eef2ff', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Save & Continue' },
       { id: 'f8', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 345, y: 312 }, { x: 235, y: 312 }], strokeColor: '#e11d48', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'No' },
-      { id: 'f9', type: 'sticky', x: 90, y: 272, width: 140, height: 82, strokeColor: '#f43f5e', fillColor: '#fecdd3', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'Show Error\n& Retry' },
+      { id: 'f9', type: 'callout', x: 85, y: 272, width: 145, height: 84, strokeColor: '#e11d48', fillColor: '#ffe4e6', strokeWidth: 2, strokeStyle: 'solid', opacity: 1, text: 'Show Error\n& Retry' },
     ];
   }
 
   return [
-    { id: 'm1', type: 'cloud', x: 340, y: 195, width: 190, height: 110, strokeColor: '#4f46e5', fillColor: '#eef2ff', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Core Product Idea' },
+    { id: 'm1', type: 'cloud', x: 340, y: 195, width: 190, height: 110, strokeColor: '#4f46e5', fillColor: '#eef2ff', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1, text: 'Core Product Idea', fontFamily: 'hand', fontSize: 18, fontWeight: 'bold' },
     { id: 'm2', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 340, y: 235 }, { x: 240, y: 140 }], strokeColor: '#0284c7', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
     { id: 'm3', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 530, y: 235 }, { x: 635, y: 140 }], strokeColor: '#059669', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
     { id: 'm4', type: 'arrow', x: 0, y: 0, width: 0, height: 0, points: [{ x: 435, y: 310 }, { x: 435, y: 380 }], strokeColor: '#d97706', fillColor: 'transparent', strokeWidth: 2.5, strokeStyle: 'solid', opacity: 1 },
-    { id: 'm5', type: 'sticky', x: 90, y: 75, width: 150, height: 95, strokeColor: '#0ea5e9', fillColor: '#bae6fd', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'Target Users\n& Pain Points' },
-    { id: 'm6', type: 'sticky', x: 640, y: 75, width: 150, height: 95, strokeColor: '#22c55e', fillColor: '#bbf7d0', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'MVP Features\n& Launch Plan' },
-    { id: 'm7', type: 'sticky', x: 360, y: 385, width: 150, height: 95, strokeColor: '#eab308', fillColor: '#fef08a', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'Revenue & KPIs' },
+    { id: 'm5', type: 'sticky', x: 90, y: 75, width: 150, height: 95, strokeColor: '#0ea5e9', fillColor: '#bae6fd', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'Target Users\n& Pain Points', fontFamily: 'hand' },
+    { id: 'm6', type: 'sticky', x: 640, y: 75, width: 150, height: 95, strokeColor: '#22c55e', fillColor: '#bbf7d0', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'MVP Features\n& Launch Plan', fontFamily: 'hand' },
+    { id: 'm7', type: 'sticky', x: 360, y: 385, width: 150, height: 95, strokeColor: '#eab308', fillColor: '#fef08a', strokeWidth: 1.5, strokeStyle: 'solid', opacity: 1, text: 'Revenue & KPIs', fontFamily: 'hand' },
   ];
 }

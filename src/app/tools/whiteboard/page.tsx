@@ -19,6 +19,9 @@ import {
   Database,
   Cloud,
   Hexagon,
+  Star,
+  MessageSquare,
+  Frame,
   Type,
   StickyNote,
   Shapes,
@@ -40,6 +43,7 @@ import {
   Magnet,
   ZoomIn,
   ZoomOut,
+  Scan,
   Copy,
   ArrowUp,
   ArrowDown,
@@ -48,6 +52,15 @@ import {
   LayoutTemplate,
   ChevronDown,
   Pencil,
+  ImagePlus,
+  Bold,
+  Italic,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignStartVertical,
+  AlignCenterVertical,
+  Pointer,
   X,
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
@@ -57,12 +70,15 @@ import {
   ToolType,
   CanvasBg,
   StrokeStyle,
+  FontFamilyChoice,
+  TextAlignChoice,
   Point,
   SceneElement,
   DIAGRAM_ICONS,
   STICKY_COLORS,
-  getBgStyle,
+  FONT_FAMILY_MAP,
   normalizeBounds,
+  getSceneContentBounds,
   hitTestElement,
   moveElement,
   drawElement,
@@ -100,10 +116,17 @@ const STORAGE_KEY = 'localkit_whiteboard_scene_v2';
 
 type HandleCorner = 'nw' | 'ne' | 'sw' | 'se' | null;
 
+interface LaserPoint {
+  x: number;
+  y: number;
+  t: number;
+}
+
 export default function WhiteboardPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const jsonInputRef = useRef<HTMLInputElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
 
   // Workspace UI states
   const [isMaximized, setIsMaximized] = useState(false);
@@ -118,6 +141,12 @@ export default function WhiteboardPage() {
   const [fillColor, setFillColor] = useState('transparent');
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>('solid');
+  const [opacity, setOpacity] = useState(1);
+  const [fontFamily, setFontFamily] = useState<FontFamilyChoice>('sans');
+  const [fontSize, setFontSize] = useState<number>(18);
+  const [fontWeight, setFontWeight] = useState<'normal' | 'bold'>('bold');
+  const [fontStyle, setFontStyle] = useState<'normal' | 'italic'>('normal');
+  const [textAlign, setTextAlign] = useState<TextAlignChoice>('center');
   const [selectedIconName, setSelectedIconName] = useState('server');
 
   // Popovers
@@ -129,8 +158,13 @@ export default function WhiteboardPage() {
   const [elements, setElements] = useState<SceneElement[]>([]);
   const [history, setHistory] = useState<SceneElement[][]>([[]]);
   const [historyIndex, setHistoryIndex] = useState(0);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [draftElement, setDraftElement] = useState<SceneElement | null>(null);
+  const [marqueeBox, setMarqueeBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
+
+  // Laser trail
+  const laserTrailRef = useRef<LaserPoint[]>([]);
+  const [laserTick, setLaserTick] = useState(0);
 
   // Inline text editing
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -139,12 +173,12 @@ export default function WhiteboardPage() {
 
   // Pointer interaction state
   const interactionRef = useRef<{
-    mode: 'idle' | 'drawing' | 'moving' | 'resizing' | 'panning' | 'erasing';
+    mode: 'idle' | 'drawing' | 'moving' | 'resizing' | 'panning' | 'erasing' | 'marquee' | 'laser';
     startWorld: Point;
     startScreen: Point;
     startPan: Point;
     handle: HandleCorner;
-    originalElement: SceneElement | null;
+    originalElements: SceneElement[];
     spaceHeld: boolean;
   }>({
     mode: 'idle',
@@ -152,14 +186,14 @@ export default function WhiteboardPage() {
     startScreen: { x: 0, y: 0 },
     startPan: { x: 0, y: 0 },
     handle: null,
-    originalElement: null,
+    originalElements: [],
     spaceHeld: false,
   });
 
   const isDarkBoard = canvasBg === 'dark' || canvasBg === 'chalkboard';
-  const selectedElement = elements.find((e) => e.id === selectedId) || null;
+  const primarySelected = selectedIds.length === 1 ? elements.find((e) => e.id === selectedIds[0]) || null : null;
 
-  // Load saved scene from localStorage on mount
+  // Load saved scene from localStorage
   useEffect(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEY);
@@ -175,12 +209,29 @@ export default function WhiteboardPage() {
     } catch {}
   }, []);
 
-  // Auto-save to localStorage
+  // Auto-save scene
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ elements, canvasBg }));
     } catch {}
   }, [elements, canvasBg]);
+
+  // Laser animation loop
+  useEffect(() => {
+    if (currentTool !== 'laser' && laserTrailRef.current.length === 0) return;
+    let rafId = 0;
+    const step = () => {
+      const now = Date.now();
+      const before = laserTrailRef.current.length;
+      laserTrailRef.current = laserTrailRef.current.filter((p) => now - p.t < 850);
+      if (laserTrailRef.current.length > 0 || before > 0) {
+        setLaserTick((v) => (v + 1) % 10000);
+        rafId = requestAnimationFrame(step);
+      }
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [currentTool, laserTick]);
 
   const commitHistory = useCallback(
     (nextElements: SceneElement[]) => {
@@ -199,7 +250,7 @@ export default function WhiteboardPage() {
       const nextIdx = historyIndex - 1;
       setElements(history[nextIdx]);
       setHistoryIndex(nextIdx);
-      setSelectedId(null);
+      setSelectedIds([]);
       setEditingId(null);
     }
   }, [history, historyIndex]);
@@ -209,32 +260,38 @@ export default function WhiteboardPage() {
       const nextIdx = historyIndex + 1;
       setElements(history[nextIdx]);
       setHistoryIndex(nextIdx);
-      setSelectedId(null);
+      setSelectedIds([]);
       setEditingId(null);
     }
   }, [history, historyIndex]);
 
   const handleDeleteSelected = useCallback(() => {
-    if (!selectedId) return;
-    commitHistory(elements.filter((e) => e.id !== selectedId));
-    setSelectedId(null);
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    commitHistory(elements.filter((e) => !idSet.has(e.id)));
+    setSelectedIds([]);
     setEditingId(null);
-  }, [selectedId, elements, commitHistory]);
+  }, [selectedIds, elements, commitHistory]);
 
   const handleDuplicateSelected = useCallback(() => {
-    if (!selectedElement) return;
-    const copy = moveElement(
-      { ...selectedElement, id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` },
-      24,
-      24
-    );
-    commitHistory([...elements, copy]);
-    setSelectedId(copy.id);
-  }, [selectedElement, elements, commitHistory]);
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    const copies = elements
+      .filter((e) => idSet.has(e.id))
+      .map((e) =>
+        moveElement(
+          { ...e, id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` },
+          24,
+          24
+        )
+      );
+    commitHistory([...elements, ...copies]);
+    setSelectedIds(copies.map((c) => c.id));
+  }, [selectedIds, elements, commitHistory]);
 
   const handleBringForward = () => {
-    if (!selectedId) return;
-    const idx = elements.findIndex((e) => e.id === selectedId);
+    if (selectedIds.length !== 1) return;
+    const idx = elements.findIndex((e) => e.id === selectedIds[0]);
     if (idx === -1 || idx === elements.length - 1) return;
     const next = [...elements];
     const [item] = next.splice(idx, 1);
@@ -243,8 +300,8 @@ export default function WhiteboardPage() {
   };
 
   const handleSendBackward = () => {
-    if (!selectedId) return;
-    const idx = elements.findIndex((e) => e.id === selectedId);
+    if (selectedIds.length !== 1) return;
+    const idx = elements.findIndex((e) => e.id === selectedIds[0]);
     if (idx <= 0) return;
     const next = [...elements];
     const [item] = next.splice(idx, 1);
@@ -252,13 +309,125 @@ export default function WhiteboardPage() {
     commitHistory(next);
   };
 
+  const handleAlignSelected = (mode: 'left' | 'centerX' | 'top') => {
+    if (selectedIds.length < 2) return;
+    const idSet = new Set(selectedIds);
+    const targets = elements.filter((e) => idSet.has(e.id));
+    const boundsList = targets.map((t) => ({ id: t.id, b: normalizeBounds(t) }));
+    const minX = Math.min(...boundsList.map((x) => x.b.x));
+    const minY = Math.min(...boundsList.map((x) => x.b.y));
+    const maxRight = Math.max(...boundsList.map((x) => x.b.x + x.b.width));
+    const centerX = (minX + maxRight) / 2;
+
+    const next = elements.map((el) => {
+      if (!idSet.has(el.id)) return el;
+      const b = normalizeBounds(el);
+      if (mode === 'left') return moveElement(el, minX - b.x, 0);
+      if (mode === 'centerX') return moveElement(el, centerX - (b.x + b.width / 2), 0);
+      return moveElement(el, 0, minY - b.y);
+    });
+    commitHistory(next);
+  };
+
+  // Zoom helpers (centered on viewport center or cursor)
+  const applyZoom = useCallback(
+    (nextZoomRaw: number, focalScreen?: Point) => {
+      const clamped = Math.max(0.25, Math.min(4, Math.round(nextZoomRaw * 100) / 100));
+      const container = containerRef.current;
+      const cx = focalScreen ? focalScreen.x : (container?.clientWidth || 900) / 2;
+      const cy = focalScreen ? focalScreen.y : (container?.clientHeight || 600) / 2;
+
+      const worldX = (cx - pan.x) / zoom;
+      const worldY = (cy - pan.y) / zoom;
+      setZoom(clamped);
+      setPan({ x: cx - worldX * clamped, y: cy - worldY * clamped });
+    },
+    [pan, zoom]
+  );
+
+  const handleFitToScreen = useCallback(() => {
+    const container = containerRef.current;
+    const bounds = getSceneContentBounds(elements);
+    if (!container || !bounds) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    const cw = container.clientWidth || 900;
+    const ch = container.clientHeight || 600;
+    const pad = 48;
+    const scaleX = (cw - pad * 2) / bounds.width;
+    const scaleY = (ch - pad * 2) / bounds.height;
+    const nextZoom = Math.max(0.25, Math.min(2, Math.min(scaleX, scaleY)));
+    const nextPanX = cw / 2 - (bounds.x + bounds.width / 2) * nextZoom;
+    const nextPanY = ch / 2 - (bounds.y + bounds.height / 2) * nextZoom;
+    setZoom(nextZoom);
+    setPan({ x: nextPanX, y: nextPanY });
+  }, [elements]);
+
+  // Add image element from DataURL
+  const placeImageDataUrl = useCallback(
+    (dataUrl: string) => {
+      const img = new window.Image();
+      img.onload = () => {
+        const maxDim = 380;
+        const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(60, Math.round(img.width * ratio));
+        const h = Math.max(60, Math.round(img.height * ratio));
+        const container = containerRef.current;
+        const cw = container?.clientWidth || 800;
+        const ch = container?.clientHeight || 540;
+        const worldCx = (cw / 2 - pan.x) / zoom;
+        const worldCy = (ch / 2 - pan.y) / zoom;
+        const newImgEl: SceneElement = {
+          id: `img_${Date.now()}`,
+          type: 'image',
+          x: worldCx - w / 2,
+          y: worldCy - h / 2,
+          width: w,
+          height: h,
+          strokeColor: 'transparent',
+          fillColor: 'transparent',
+          strokeWidth: 0,
+          strokeStyle: 'solid',
+          opacity: 1,
+          imageDataUrl: dataUrl,
+        };
+        commitHistory([...elements, newImgEl]);
+        setSelectedIds([newImgEl.id]);
+        setCurrentTool('select');
+      };
+      img.src = dataUrl;
+    },
+    [elements, pan, zoom, commitHistory]
+  );
+
+  // Paste screenshot directly from clipboard (Ctrl+V)
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of Array.from(items)) {
+        if (item.type.startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (!blob) continue;
+          const reader = new FileReader();
+          reader.onload = () => placeImageDataUrl(String(reader.result));
+          reader.readAsDataURL(blob);
+          e.preventDefault();
+          break;
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [placeImageDataUrl]);
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (editingId) {
-        if (e.key === 'Escape') {
-          setEditingId(null);
-        }
+        if (e.key === 'Escape') setEditingId(null);
         return;
       }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) {
@@ -269,6 +438,12 @@ export default function WhiteboardPage() {
         interactionRef.current.spaceHeld = true;
       }
 
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
+        e.preventDefault();
+        setSelectedIds(elements.map((el) => el.id));
+        setCurrentTool('select');
+        return;
+      }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         if (e.shiftKey) handleRedo();
@@ -285,15 +460,31 @@ export default function WhiteboardPage() {
         handleDuplicateSelected();
         return;
       }
+      if ((e.metaKey || e.ctrlKey) && (e.key === '=' || e.key === '+')) {
+        e.preventDefault();
+        applyZoom(zoom + 0.15);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === '-') {
+        e.preventDefault();
+        applyZoom(zoom - 0.15);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === '0') {
+        e.preventDefault();
+        setZoom(1);
+        setPan({ x: 0, y: 0 });
+        return;
+      }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (selectedId) {
+        if (selectedIds.length > 0) {
           e.preventDefault();
           handleDeleteSelected();
         }
         return;
       }
       if (e.key === 'Escape') {
-        if (selectedId) setSelectedId(null);
+        if (selectedIds.length > 0) setSelectedIds([]);
         else if (isMaximized) setIsMaximized(false);
         setShowMoreShapes(false);
         setShowIconPicker(false);
@@ -304,6 +495,7 @@ export default function WhiteboardPage() {
       const key = e.key.toLowerCase();
       if (key === 'v') setCurrentTool('select');
       else if (key === 'h') setCurrentTool('hand');
+      else if (key === 'k') setCurrentTool('laser');
       else if (key === 'p') setCurrentTool('pen');
       else if (key === 'c') setCurrentTool('chalk');
       else if (key === 'm') setCurrentTool('highlighter');
@@ -313,6 +505,7 @@ export default function WhiteboardPage() {
       else if (key === 'r') setCurrentTool('rectangle');
       else if (key === 'd') setCurrentTool('diamond');
       else if (key === 'o') setCurrentTool('circle');
+      else if (key === 'f') setCurrentTool('frame');
       else if (key === 't') setCurrentTool('text');
       else if (key === 's') setCurrentTool('sticky');
     };
@@ -329,9 +522,8 @@ export default function WhiteboardPage() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [editingId, selectedId, isMaximized, handleUndo, handleRedo, handleDeleteSelected, handleDuplicateSelected]);
+  }, [editingId, selectedIds, elements, isMaximized, zoom, handleUndo, handleRedo, handleDeleteSelected, handleDuplicateSelected, applyZoom]);
 
-  // Body scroll lock for fullscreen
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.body.style.overflow = isMaximized ? 'hidden' : '';
@@ -343,7 +535,7 @@ export default function WhiteboardPage() {
     };
   }, [isMaximized]);
 
-  // Render canvas whenever state or viewport resizes
+  // Render canvas
   const renderCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
@@ -367,24 +559,74 @@ export default function WhiteboardPage() {
     // 1. Background
     drawBoardBackground(ctx, cssWidth, cssHeight, canvasBg, pan, zoom);
 
-    // 2. Transform world space
+    // 2. World elements (render frames first so shapes sit inside cleanly)
     ctx.save();
     ctx.translate(pan.x, pan.y);
     ctx.scale(zoom, zoom);
 
-    for (const el of elements) {
-      drawElement(ctx, el, isDarkBoard);
+    const ordered = [
+      ...elements.filter((e) => e.type === 'frame'),
+      ...elements.filter((e) => e.type !== 'frame'),
+    ];
+    for (const el of ordered) {
+      drawElement(ctx, el, isDarkBoard, renderCanvas);
     }
     if (draftElement) {
-      drawElement(ctx, draftElement, isDarkBoard);
+      drawElement(ctx, draftElement, isDarkBoard, renderCanvas);
     }
-    if (selectedElement && !editingId) {
-      drawSelectionOverlay(ctx, selectedElement);
+
+    // Selection highlights
+    const selSet = new Set(selectedIds);
+    for (const el of elements) {
+      if (selSet.has(el.id) && el.id !== editingId) {
+        drawSelectionOverlay(ctx, el, selectedIds.length === 1);
+      }
+    }
+
+    // Marquee drag box
+    if (marqueeBox) {
+      ctx.save();
+      ctx.fillStyle = 'rgba(99, 102, 241, 0.1)';
+      ctx.strokeStyle = '#6366f1';
+      ctx.lineWidth = 1.5 / zoom;
+      ctx.fillRect(marqueeBox.x, marqueeBox.y, marqueeBox.w, marqueeBox.h);
+      ctx.strokeRect(marqueeBox.x, marqueeBox.y, marqueeBox.w, marqueeBox.h);
+      ctx.restore();
+    }
+
+    // Laser pointer glowing trail
+    const now = Date.now();
+    const trail = laserTrailRef.current.filter((p) => now - p.t < 850);
+    if (trail.length > 1) {
+      for (let i = 1; i < trail.length; i++) {
+        const age = (now - trail[i].t) / 850;
+        const alpha = Math.max(0, 1 - age);
+        ctx.save();
+        ctx.strokeStyle = `rgba(244, 63, 94, ${alpha})`;
+        ctx.shadowColor = 'rgba(244, 63, 94, 0.9)';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = Math.max(2, (1 - age) * 7) / zoom;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(trail[i - 1].x, trail[i - 1].y);
+        ctx.lineTo(trail[i].x, trail[i].y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const head = trail[trail.length - 1];
+      ctx.save();
+      ctx.fillStyle = '#fb7185';
+      ctx.shadowColor = '#f43f5e';
+      ctx.shadowBlur = 16;
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 5 / zoom, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
     ctx.restore();
     ctx.restore();
-  }, [elements, draftElement, selectedElement, editingId, canvasBg, pan, zoom, isDarkBoard]);
+  }, [elements, draftElement, selectedIds, marqueeBox, editingId, canvasBg, pan, zoom, isDarkBoard, laserTick]);
 
   useEffect(() => {
     renderCanvas();
@@ -400,7 +642,6 @@ export default function WhiteboardPage() {
     };
   }, [renderCanvas, isMaximized]);
 
-  // Coordinate helpers
   const screenToWorld = (clientX: number, clientY: number): { world: Point; screen: Point } => {
     const canvas = canvasRef.current;
     if (!canvas) return { world: { x: 0, y: 0 }, screen: { x: 0, y: 0 } };
@@ -432,7 +673,6 @@ export default function WhiteboardPage() {
     return null;
   };
 
-  // Switch background mode with smart high-contrast stroke adjustment
   const handleBgChange = (newBg: CanvasBg) => {
     setCanvasBg(newBg);
     const nextIsDark = newBg === 'dark' || newBg === 'chalkboard';
@@ -443,30 +683,29 @@ export default function WhiteboardPage() {
     }
     if (newBg === 'chalkboard') {
       if (currentTool === 'pen') setCurrentTool('chalk');
+      setFontFamily('hand');
       if (strokeColor === '#0f172a' || strokeColor === '#4f46e5') setStrokeColor('#ffffff');
     } else if (canvasBg === 'chalkboard' && currentTool === 'chalk') {
       setCurrentTool('pen');
     }
   };
 
-  // Update selected element styles immediately when changed in style strip
   const updateSelectedStyle = (patch: Partial<SceneElement>) => {
-    if (!selectedId) return;
-    const next = elements.map((e) => (e.id === selectedId ? { ...e, ...patch } : e));
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    const next = elements.map((e) => (idSet.has(e.id) ? { ...e, ...patch } : e));
     commitHistory(next);
   };
 
   const commitInlineText = () => {
     if (!editingId) return;
-    const next = elements.map((el) =>
-      el.id === editingId ? { ...el, text: editingText } : el
-    );
+    const next = elements.map((el) => (el.id === editingId ? { ...el, text: editingText } : el));
     commitHistory(next);
     setEditingId(null);
   };
 
   const startEditingElement = (el: SceneElement) => {
-    setSelectedId(el.id);
+    setSelectedIds([el.id]);
     setEditingId(el.id);
     setEditingText(el.text || '');
     setTimeout(() => {
@@ -491,7 +730,15 @@ export default function WhiteboardPage() {
 
     const { world, screen } = screenToWorld(e.clientX, e.clientY);
 
-    // Pan with Hand tool, middle mouse button, or Space held
+    // Laser pointer mode
+    if (currentTool === 'laser') {
+      laserTrailRef.current.push({ x: world.x, y: world.y, t: Date.now() });
+      setLaserTick((v) => v + 1);
+      interactionRef.current = { ...interactionRef.current, mode: 'laser', startWorld: world, startScreen: screen };
+      return;
+    }
+
+    // Pan with Hand tool, middle mouse, or Space+drag
     if (currentTool === 'hand' || e.button === 1 || interactionRef.current.spaceHeld) {
       interactionRef.current = {
         ...interactionRef.current,
@@ -500,34 +747,26 @@ export default function WhiteboardPage() {
         startScreen: screen,
         startPan: { ...pan },
         handle: null,
-        originalElement: null,
+        originalElements: [],
       };
       return;
     }
 
     // Object Eraser
     if (currentTool === 'eraser') {
-      interactionRef.current = {
-        ...interactionRef.current,
-        mode: 'erasing',
-        startWorld: world,
-        startScreen: screen,
-        startPan: pan,
-        handle: null,
-        originalElement: null,
-      };
+      interactionRef.current = { ...interactionRef.current, mode: 'erasing', startWorld: world, startScreen: screen };
       const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
       if (hit) {
         commitHistory(elements.filter((el) => el.id !== hit.id));
-        if (selectedId === hit.id) setSelectedId(null);
+        setSelectedIds((prev) => prev.filter((id) => id !== hit.id));
       }
       return;
     }
 
     // Select Mode
     if (currentTool === 'select') {
-      if (selectedElement) {
-        const handle = detectResizeHandle(world.x, world.y, selectedElement);
+      if (primarySelected) {
+        const handle = detectResizeHandle(world.x, world.y, primarySelected);
         if (handle) {
           interactionRef.current = {
             ...interactionRef.current,
@@ -536,15 +775,31 @@ export default function WhiteboardPage() {
             startScreen: screen,
             startPan: pan,
             handle,
-            originalElement: selectedElement,
+            originalElements: [primarySelected],
           };
           return;
         }
       }
 
-      const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
+      // Check non-frame elements first, then frames
+      const orderedHitList = [
+        ...[...elements.filter((el) => el.type !== 'frame')].reverse(),
+        ...[...elements.filter((el) => el.type === 'frame')].reverse(),
+      ];
+      const hit = orderedHitList.find((el) => hitTestElement(world.x, world.y, el));
+
       if (hit) {
-        setSelectedId(hit.id);
+        let nextSel = selectedIds;
+        if (e.shiftKey) {
+          nextSel = selectedIds.includes(hit.id)
+            ? selectedIds.filter((id) => id !== hit.id)
+            : [...selectedIds, hit.id];
+          setSelectedIds(nextSel);
+        } else if (!selectedIds.includes(hit.id)) {
+          nextSel = [hit.id];
+          setSelectedIds(nextSel);
+        }
+        const selSet = new Set(nextSel);
         interactionRef.current = {
           ...interactionRef.current,
           mode: 'moving',
@@ -552,34 +807,47 @@ export default function WhiteboardPage() {
           startScreen: screen,
           startPan: pan,
           handle: null,
-          originalElement: hit,
+          originalElements: elements.filter((el) => selSet.has(el.id)),
         };
       } else {
-        setSelectedId(null);
+        setSelectedIds([]);
+        setMarqueeBox({ x: world.x, y: world.y, w: 0, h: 0 });
+        interactionRef.current = {
+          ...interactionRef.current,
+          mode: 'marquee',
+          startWorld: world,
+          startScreen: screen,
+          startPan: pan,
+          handle: null,
+          originalElements: [],
+        };
       }
       return;
     }
 
-    // Single-click placement tools: Text, Sticky, Icon
+    // Single-click Text & Sticky Note
     const id = `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     if (currentTool === 'text') {
       const newTextEl: SceneElement = {
         id,
         type: 'text',
-        x: snap(world.x - 80),
+        x: snap(world.x - 90),
         y: snap(world.y - 24),
-        width: 160,
+        width: 180,
         height: 48,
         strokeColor,
         fillColor: 'transparent',
         strokeWidth,
         strokeStyle,
-        opacity: 1,
+        opacity,
         text: 'Type here',
-        fontSize: Math.max(16, strokeWidth * 4 + 8),
+        fontSize,
+        fontFamily,
+        fontWeight,
+        fontStyle,
+        textAlign,
       };
-      const next = [...elements, newTextEl];
-      commitHistory(next);
+      commitHistory([...elements, newTextEl]);
       setCurrentTool('select');
       startEditingElement(newTextEl);
       return;
@@ -590,30 +858,33 @@ export default function WhiteboardPage() {
       const newSticky: SceneElement = {
         id,
         type: 'sticky',
-        x: snap(world.x - 75),
-        y: snap(world.y - 60),
-        width: 150,
-        height: 120,
+        x: snap(world.x - 80),
+        y: snap(world.y - 65),
+        width: 160,
+        height: 130,
         strokeColor: matchedSticky.border,
         fillColor: matchedSticky.bg,
         strokeWidth: 1.5,
         strokeStyle: 'solid',
-        opacity: 1,
+        opacity,
         text: 'Sticky Note',
-        fontSize: 15,
+        fontSize: Math.min(20, fontSize),
+        fontFamily,
+        fontWeight,
+        fontStyle,
+        textAlign,
       };
-      const next = [...elements, newSticky];
-      commitHistory(next);
+      commitHistory([...elements, newSticky]);
       setCurrentTool('select');
       startEditingElement(newSticky);
       return;
     }
 
-    // Drag-to-draw tools (pen, chalk, highlighter, connectors, shapes, icon)
+    // Drag-to-draw tools
     const sx = snap(world.x);
     const sy = snap(world.y);
-
     let initialDraft: SceneElement;
+
     if (currentTool === 'pen' || currentTool === 'chalk' || currentTool === 'highlighter') {
       initialDraft = {
         id,
@@ -627,7 +898,7 @@ export default function WhiteboardPage() {
         fillColor: 'transparent',
         strokeWidth: currentTool === 'highlighter' ? strokeWidth * 5 : strokeWidth,
         strokeStyle: 'solid',
-        opacity: currentTool === 'highlighter' ? 0.35 : 1,
+        opacity: currentTool === 'highlighter' ? 0.35 : opacity,
       };
     } else if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'double_arrow') {
       initialDraft = {
@@ -645,27 +916,39 @@ export default function WhiteboardPage() {
         fillColor: 'transparent',
         strokeWidth,
         strokeStyle,
-        opacity: 1,
+        opacity,
+        fontFamily,
+        fontSize: Math.max(12, Math.min(18, fontSize)),
       };
     } else {
       initialDraft = {
         id,
-        type: currentTool,
+        type: currentTool as SceneElement['type'],
         x: sx,
         y: sy,
         width: 0,
         height: 0,
         strokeColor,
-        fillColor,
+        fillColor: currentTool === 'frame' && fillColor === 'transparent' ? 'rgba(99,102,241,0.03)' : fillColor,
         strokeWidth,
-        strokeStyle,
-        opacity: 1,
+        strokeStyle: currentTool === 'frame' ? 'dashed' : strokeStyle,
+        opacity,
+        fontFamily,
+        fontSize: Math.min(22, fontSize),
+        fontWeight,
+        fontStyle,
+        textAlign,
         iconName: currentTool === 'icon' ? selectedIconName : undefined,
-        text: currentTool === 'icon' ? DIAGRAM_ICONS.find((i) => i.id === selectedIconName)?.label : undefined,
+        text:
+          currentTool === 'icon'
+            ? DIAGRAM_ICONS.find((i) => i.id === selectedIconName)?.label
+            : currentTool === 'frame'
+            ? 'Zone / Group'
+            : undefined,
       };
     }
 
-    setSelectedId(null);
+    setSelectedIds([]);
     setDraftElement(initialDraft);
     interactionRef.current = {
       ...interactionRef.current,
@@ -674,7 +957,7 @@ export default function WhiteboardPage() {
       startScreen: screen,
       startPan: pan,
       handle: null,
-      originalElement: null,
+      originalElements: [],
     };
   };
 
@@ -683,6 +966,12 @@ export default function WhiteboardPage() {
     if (state.mode === 'idle') return;
 
     const { world, screen } = screenToWorld(e.clientX, e.clientY);
+
+    if (state.mode === 'laser') {
+      laserTrailRef.current.push({ x: world.x, y: world.y, t: Date.now() });
+      setLaserTick((v) => (v + 1) % 10000);
+      return;
+    }
 
     if (state.mode === 'panning') {
       setPan({
@@ -694,22 +983,29 @@ export default function WhiteboardPage() {
 
     if (state.mode === 'erasing') {
       const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
-      if (hit) {
-        commitHistory(elements.filter((el) => el.id !== hit.id));
-      }
+      if (hit) commitHistory(elements.filter((el) => el.id !== hit.id));
       return;
     }
 
-    if (state.mode === 'moving' && state.originalElement) {
+    if (state.mode === 'moving' && state.originalElements.length > 0) {
       const dx = snap(world.x - state.startWorld.x);
       const dy = snap(world.y - state.startWorld.y);
-      const moved = moveElement(state.originalElement, dx, dy);
-      setElements((prev) => prev.map((el) => (el.id === moved.id ? moved : el)));
+      const movedMap = new Map(state.originalElements.map((orig) => [orig.id, moveElement(orig, dx, dy)]));
+      setElements((prev) => prev.map((el) => movedMap.get(el.id) || el));
       return;
     }
 
-    if (state.mode === 'resizing' && state.originalElement && state.handle) {
-      const orig = state.originalElement;
+    if (state.mode === 'marquee') {
+      const x = Math.min(state.startWorld.x, world.x);
+      const y = Math.min(state.startWorld.y, world.y);
+      const w = Math.abs(world.x - state.startWorld.x);
+      const h = Math.abs(world.y - state.startWorld.y);
+      setMarqueeBox({ x, y, w, h });
+      return;
+    }
+
+    if (state.mode === 'resizing' && state.originalElements[0] && state.handle) {
+      const orig = state.originalElements[0];
       const b = normalizeBounds(orig);
       const wx = snap(world.x);
       const wy = snap(world.y);
@@ -717,9 +1013,7 @@ export default function WhiteboardPage() {
       if ((orig.type === 'line' || orig.type === 'arrow' || orig.type === 'double_arrow') && orig.points && orig.points.length >= 2) {
         const [p1, p2] = orig.points;
         const nextPts =
-          state.handle === 'nw' || state.handle === 'sw'
-            ? [{ x: wx, y: wy }, p2]
-            : [p1, { x: wx, y: wy }];
+          state.handle === 'nw' || state.handle === 'sw' ? [{ x: wx, y: wy }, p2] : [p1, { x: wx, y: wy }];
         setElements((prev) => prev.map((el) => (el.id === orig.id ? { ...el, points: nextPts } : el)));
         return;
       }
@@ -745,9 +1039,7 @@ export default function WhiteboardPage() {
 
       setElements((prev) =>
         prev.map((el) =>
-          el.id === orig.id
-            ? { ...el, x: left, y: top, width: right - left, height: bottom - top }
-            : el
+          el.id === orig.id ? { ...el, x: left, y: top, width: right - left, height: bottom - top } : el
         )
       );
       return;
@@ -762,10 +1054,7 @@ export default function WhiteboardPage() {
       } else if (draftElement.type === 'line' || draftElement.type === 'arrow' || draftElement.type === 'double_arrow') {
         const ex = snap(world.x);
         const ey = snap(world.y);
-        setDraftElement({
-          ...draftElement,
-          points: [state.startWorld, { x: ex, y: ey }],
-        });
+        setDraftElement({ ...draftElement, points: [state.startWorld, { x: ex, y: ey }] });
       } else {
         const ex = snap(world.x);
         const ey = snap(world.y);
@@ -785,9 +1074,22 @@ export default function WhiteboardPage() {
 
     if (state.mode === 'moving' || state.mode === 'resizing') {
       commitHistory(elements);
+    } else if (state.mode === 'marquee') {
+      if (marqueeBox && marqueeBox.w > 6 && marqueeBox.h > 6) {
+        const matched = elements.filter((el) => {
+          const b = normalizeBounds(el);
+          return (
+            b.x < marqueeBox.x + marqueeBox.w &&
+            b.x + b.width > marqueeBox.x &&
+            b.y < marqueeBox.y + marqueeBox.h &&
+            b.y + b.height > marqueeBox.y
+          );
+        });
+        setSelectedIds(matched.map((m) => m.id));
+      }
+      setMarqueeBox(null);
     } else if (state.mode === 'drawing' && draftElement) {
       let finalized = draftElement;
-      // If user clicked (didn't drag) with icon or shape, stamp a clean default size!
       const b = normalizeBounds(finalized);
       if (
         finalized.type !== 'pen' &&
@@ -799,8 +1101,8 @@ export default function WhiteboardPage() {
         b.width < 12 &&
         b.height < 12
       ) {
-        const defaultW = finalized.type === 'icon' ? 92 : 140;
-        const defaultH = finalized.type === 'icon' ? 84 : 80;
+        const defaultW = finalized.type === 'icon' ? 92 : finalized.type === 'frame' ? 320 : 140;
+        const defaultH = finalized.type === 'icon' ? 84 : finalized.type === 'frame' ? 200 : 80;
         finalized = {
           ...finalized,
           x: finalized.x - defaultW / 2,
@@ -808,25 +1110,20 @@ export default function WhiteboardPage() {
           width: defaultW,
           height: defaultH,
         };
-      } else {
-        // Normalize negative width/height into positive box
-        if (
-          finalized.type !== 'pen' &&
-          finalized.type !== 'chalk' &&
-          finalized.type !== 'highlighter' &&
-          finalized.type !== 'line' &&
-          finalized.type !== 'arrow' &&
-          finalized.type !== 'double_arrow'
-        ) {
-          finalized = { ...finalized, x: b.x, y: b.y, width: b.width, height: b.height };
-        }
+      } else if (
+        finalized.type !== 'pen' &&
+        finalized.type !== 'chalk' &&
+        finalized.type !== 'highlighter' &&
+        finalized.type !== 'line' &&
+        finalized.type !== 'arrow' &&
+        finalized.type !== 'double_arrow'
+      ) {
+        finalized = { ...finalized, x: b.x, y: b.y, width: b.width, height: b.height };
       }
 
-      const next = [...elements, finalized];
-      commitHistory(next);
+      commitHistory([...elements, finalized]);
       setDraftElement(null);
 
-      // Keep pen/chalk/highlighter/arrows selected for continuous sketching; switch shapes/icons to select for immediate dragging!
       if (
         finalized.type !== 'pen' &&
         finalized.type !== 'chalk' &&
@@ -835,7 +1132,7 @@ export default function WhiteboardPage() {
         finalized.type !== 'arrow' &&
         finalized.type !== 'double_arrow'
       ) {
-        setSelectedId(finalized.id);
+        setSelectedIds([finalized.id]);
         setCurrentTool('select');
       }
     }
@@ -846,22 +1143,29 @@ export default function WhiteboardPage() {
   const handleDoubleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
     const { world } = screenToWorld(e.clientX, e.clientY);
     const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
-    if (hit && hit.type !== 'pen' && hit.type !== 'chalk' && hit.type !== 'highlighter') {
+    if (hit && hit.type !== 'pen' && hit.type !== 'chalk' && hit.type !== 'highlighter' && hit.type !== 'image') {
       startEditingElement(hit);
     }
   };
 
+  // Trackpad two-finger pan & Ctrl/Cmd+Wheel cursor zoom
   const handleWheel = (e: React.WheelEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     if (e.ctrlKey || e.metaKey) {
       e.preventDefault();
-      const delta = e.deltaY < 0 ? 0.1 : -0.1;
-      setZoom((prev) => Math.max(0.3, Math.min(3, Math.round((prev + delta) * 10) / 10)));
+      const rect = canvas.getBoundingClientRect();
+      const delta = e.deltaY < 0 ? 0.12 : -0.12;
+      applyZoom(zoom + delta, { x: e.clientX - rect.left, y: e.clientY - rect.top });
+    } else if (currentTool === 'hand') {
+      e.preventDefault();
+      setPan((p) => ({ x: p.x - e.deltaX, y: p.y - e.deltaY }));
     }
   };
 
   const handleClear = () => {
     commitHistory([]);
-    setSelectedId(null);
+    setSelectedIds([]);
     setEditingId(null);
     setPan({ x: 0, y: 0 });
     setZoom(1);
@@ -870,14 +1174,13 @@ export default function WhiteboardPage() {
   const handleApplyTemplate = (tpl: 'architecture' | 'flowchart' | 'mindmap') => {
     const items = createStarterTemplate(tpl);
     commitHistory(items);
-    setSelectedId(null);
+    setSelectedIds([]);
     setPan({ x: 0, y: 0 });
     setZoom(1);
     setCurrentTool('select');
     setShowTemplates(false);
   };
 
-  // Exports
   const getExportCanvas = () => {
     const container = containerRef.current;
     const width = Math.max(container?.clientWidth || 1000, 1000);
@@ -895,7 +1198,11 @@ export default function WhiteboardPage() {
     ctx.save();
     ctx.translate(pan.x, pan.y);
     ctx.scale(zoom, zoom);
-    for (const el of elements) {
+    const ordered = [
+      ...elements.filter((e) => e.type === 'frame'),
+      ...elements.filter((e) => e.type !== 'frame'),
+    ];
+    for (const el of ordered) {
       drawElement(ctx, el, isDarkBoard);
     }
     ctx.restore();
@@ -966,7 +1273,7 @@ export default function WhiteboardPage() {
         if (Array.isArray(parsed.elements)) {
           commitHistory(parsed.elements);
           if (parsed.canvasBg) setCanvasBg(parsed.canvasBg);
-          setSelectedId(null);
+          setSelectedIds([]);
         }
       } catch {
         alert('Invalid diagram JSON file.');
@@ -976,7 +1283,15 @@ export default function WhiteboardPage() {
     e.target.value = '';
   };
 
-  // Inline editor screen coordinates
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => placeImageDataUrl(String(reader.result));
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const editingEl = elements.find((e) => e.id === editingId);
   const editingScreenBounds = editingEl ? normalizeBounds(editingEl) : null;
 
@@ -995,10 +1310,16 @@ export default function WhiteboardPage() {
 
   const dividerClass = `h-4 w-px mx-1 shrink-0 ${isDarkBoard ? 'bg-slate-700' : 'bg-slate-200'}`;
 
-  const activeStrokeColor = selectedElement ? selectedElement.strokeColor : strokeColor;
-  const activeFillColor = selectedElement ? selectedElement.fillColor : fillColor;
-  const activeStrokeStyle = selectedElement ? selectedElement.strokeStyle : strokeStyle;
-  const activeStrokeWidth = selectedElement ? selectedElement.strokeWidth : strokeWidth;
+  const activeStrokeColor = primarySelected ? primarySelected.strokeColor : strokeColor;
+  const activeFillColor = primarySelected ? primarySelected.fillColor : fillColor;
+  const activeStrokeStyle = primarySelected ? primarySelected.strokeStyle : strokeStyle;
+  const activeStrokeWidth = primarySelected ? primarySelected.strokeWidth : strokeWidth;
+  const activeOpacity = primarySelected ? primarySelected.opacity : opacity;
+  const activeFontFamily = primarySelected?.fontFamily || fontFamily;
+  const activeFontSize = primarySelected?.fontSize || fontSize;
+  const activeFontWeight = primarySelected?.fontWeight || fontWeight;
+  const activeFontStyle = primarySelected?.fontStyle || fontStyle;
+  const activeTextAlign = primarySelected?.textAlign || textAlign;
 
   return (
     <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
@@ -1013,7 +1334,7 @@ export default function WhiteboardPage() {
         <ShareToolButton toolName="Diagram Whiteboard & Chalkboard Studio" slug="whiteboard" />
       </div>
 
-      {/* Page Title & Action Row */}
+      {/* Header & Exports */}
       <div className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/60 mb-2">
@@ -1024,12 +1345,11 @@ export default function WhiteboardPage() {
             Whiteboard, Chalkboard &amp; Diagram Studio
           </h1>
           <p className="mt-1 text-xs sm:text-sm text-slate-500">
-            Draw flowcharts, system architectures, classroom chalkboards, sticky notes &amp; icons. Move, resize, edit labels, and export PNG, SVG, or PDF.
+            Infinite pan &amp; zoom, hand tool, laser pointer, custom fonts, 24+ icons, image paste &amp; annotation, chalkboard mode, and SVG/PNG/PDF exports.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {/* Starter Templates Dropdown */}
           <div className="relative">
             <button
               type="button"
@@ -1079,14 +1399,15 @@ export default function WhiteboardPage() {
 
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => jsonInputRef.current?.click()}
             title="Load Saved Board JSON"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
           >
             <Upload className="w-3.5 h-3.5 text-slate-500" />
             <span className="hidden sm:inline">Load</span>
           </button>
-          <input ref={fileInputRef} type="file" accept=".json" className="hidden" onChange={handleLoadJson} />
+          <input ref={jsonInputRef} type="file" accept=".json" className="hidden" onChange={handleLoadJson} />
+          <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={handleImageUpload} />
 
           <button
             type="button"
@@ -1124,7 +1445,7 @@ export default function WhiteboardPage() {
       </div>
 
       {/* ===================================================================== */}
-      {/* MAIN STUDIO WORKSPACE                                                 */}
+      {/* STUDIO WORKSPACE                                                      */}
       {/* ===================================================================== */}
       <div
         className={
@@ -1149,13 +1470,16 @@ export default function WhiteboardPage() {
               : 'bg-slate-50/80 border-slate-200/70 text-slate-700'
           }`}
         >
-          {/* Select & Pan */}
+          {/* Select, Hand & Laser Pointer */}
           <div className={groupClass}>
-            <button onClick={() => setCurrentTool('select')} title="Select / Move / Resize (V)" className={toolBtnClass(currentTool === 'select')}>
+            <button onClick={() => setCurrentTool('select')} title="Select / Box-Select (V)" className={toolBtnClass(currentTool === 'select')}>
               <MousePointer2 className="w-4 h-4" />
             </button>
-            <button onClick={() => setCurrentTool('hand')} title="Hand / Pan (H or Space+Drag)" className={toolBtnClass(currentTool === 'hand')}>
+            <button onClick={() => setCurrentTool('hand')} title="Hand / Pan Tool (H or Space+Drag)" className={toolBtnClass(currentTool === 'hand')}>
               <Hand className="w-4 h-4" />
+            </button>
+            <button onClick={() => setCurrentTool('laser')} title="Live Laser Pointer (K)" className={toolBtnClass(currentTool === 'laser')}>
+              <Pointer className={`w-4 h-4 ${currentTool === 'laser' ? 'text-white' : 'text-rose-500'}`} />
             </button>
           </div>
 
@@ -1190,7 +1514,7 @@ export default function WhiteboardPage() {
             <button onClick={() => setCurrentTool('rectangle')} title="Rectangle (R)" className={toolBtnClass(currentTool === 'rectangle')}>
               <Square className="w-4 h-4" />
             </button>
-            <button onClick={() => setCurrentTool('diamond')} title="Diamond Decision Node (D)" className={toolBtnClass(currentTool === 'diamond')}>
+            <button onClick={() => setCurrentTool('diamond')} title="Diamond Decision (D)" className={toolBtnClass(currentTool === 'diamond')}>
               <Diamond className="w-4 h-4" />
             </button>
             <button onClick={() => setCurrentTool('circle')} title="Circle / Ellipse (O)" className={toolBtnClass(currentTool === 'circle')}>
@@ -1207,9 +1531,9 @@ export default function WhiteboardPage() {
                 setShowMoreShapes((v) => !v);
                 setShowIconPicker(false);
               }}
-              title="More Diagram Shapes"
+              title="More Shapes (Frame, Callout, Star, Hex, Triangle)"
               className={`px-2 py-1.5 rounded-lg flex items-center gap-1 text-xs font-bold cursor-pointer ${
-                ['rounded_rect', 'triangle', 'parallelogram', 'hexagon'].includes(currentTool) || showMoreShapes
+                ['rounded_rect', 'triangle', 'parallelogram', 'hexagon', 'star', 'callout', 'frame'].includes(currentTool) || showMoreShapes
                   ? 'bg-indigo-600 text-white'
                   : isDarkBoard
                   ? 'text-slate-300 hover:bg-slate-700'
@@ -1221,7 +1545,7 @@ export default function WhiteboardPage() {
             </button>
           </div>
 
-          {/* Text, Sticky Note & Icons */}
+          {/* Text, Sticky, Icons, Image */}
           <div className={groupClass}>
             <button onClick={() => setCurrentTool('text')} title="Text Box (T)" className={toolBtnClass(currentTool === 'text')}>
               <Type className="w-4 h-4" />
@@ -1229,12 +1553,15 @@ export default function WhiteboardPage() {
             <button onClick={() => setCurrentTool('sticky')} title="Sticky Note (S)" className={toolBtnClass(currentTool === 'sticky')}>
               <StickyNote className="w-4 h-4" />
             </button>
+            <button onClick={() => setCurrentTool('frame')} title="Zone / Container Frame (F)" className={toolBtnClass(currentTool === 'frame')}>
+              <Frame className="w-4 h-4" />
+            </button>
             <button
               onClick={() => {
                 setShowIconPicker((v) => !v);
                 setShowMoreShapes(false);
               }}
-              title="Architecture & Flow Icons"
+              title="24+ Architecture & Flow Icons"
               className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs font-bold cursor-pointer ${
                 currentTool === 'icon' || showIconPicker
                   ? 'bg-indigo-600 text-white'
@@ -1246,17 +1573,24 @@ export default function WhiteboardPage() {
               <Smile className="w-4 h-4" />
               <span>Icons</span>
             </button>
+            <button
+              onClick={() => imageInputRef.current?.click()}
+              title="Upload Image or Paste (Ctrl+V) to Annotate"
+              className={toolBtnClass(false)}
+            >
+              <ImagePlus className="w-4 h-4" />
+            </button>
           </div>
 
-          {/* Board Surfaces (White, Dots, Grid, Chalkboard, Dark) */}
+          {/* Board Surfaces */}
           <div className={groupClass}>
             <button onClick={() => handleBgChange('white')} title="Whiteboard" className={toolBtnClass(canvasBg === 'white')}>
               <Sun className="w-4 h-4" />
             </button>
-            <button onClick={() => handleBgChange('dots')} title="Dot Matrix Grid" className={toolBtnClass(canvasBg === 'dots')}>
+            <button onClick={() => handleBgChange('dots')} title="Dot Grid" className={toolBtnClass(canvasBg === 'dots')}>
               <Grid className="w-4 h-4" />
             </button>
-            <button onClick={() => handleBgChange('grid')} title="Blueprint Graph Grid" className={toolBtnClass(canvasBg === 'grid')}>
+            <button onClick={() => handleBgChange('grid')} title="Blueprint Grid" className={toolBtnClass(canvasBg === 'grid')}>
               <span className="text-[11px] font-mono font-bold px-0.5">#</span>
             </button>
             <button
@@ -1278,42 +1612,8 @@ export default function WhiteboardPage() {
             </button>
           </div>
 
-          {/* Snap, Zoom, History, Clear, Maximize */}
+          {/* History, Clear, Maximize */}
           <div className={groupClass}>
-            <button
-              onClick={() => setSnapToGrid((v) => !v)}
-              title="Snap to Grid (16px)"
-              className={toolBtnClass(snapToGrid)}
-            >
-              <Magnet className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => setZoom((z) => Math.max(0.3, Math.round((z - 0.15) * 10) / 10))}
-              title="Zoom Out"
-              className={toolBtnClass(false)}
-            >
-              <ZoomOut className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => {
-                setZoom(1);
-                setPan({ x: 0, y: 0 });
-              }}
-              title="Reset Zoom & Pan"
-              className={`px-1.5 py-1 text-[11px] font-mono font-bold rounded cursor-pointer ${
-                isDarkBoard ? 'text-slate-300 hover:bg-slate-700' : 'text-slate-600 hover:bg-slate-100'
-              }`}
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              onClick={() => setZoom((z) => Math.min(3, Math.round((z + 0.15) * 10) / 10))}
-              title="Zoom In"
-              className={toolBtnClass(false)}
-            >
-              <ZoomIn className="w-4 h-4" />
-            </button>
-            <div className={dividerClass} />
             <button
               onClick={handleUndo}
               disabled={historyIndex <= 0}
@@ -1343,7 +1643,7 @@ export default function WhiteboardPage() {
             </button>
             <button
               onClick={() => setIsMaximized(!isMaximized)}
-              title={isMaximized ? 'Exit Fullscreen (Esc)' : 'Maximize Studio'}
+              title={isMaximized ? 'Exit Fullscreen (Esc)' : 'Fullscreen Studio'}
               className={toolBtnClass(isMaximized)}
             >
               {isMaximized ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
@@ -1351,7 +1651,7 @@ export default function WhiteboardPage() {
           </div>
         </div>
 
-        {/* SECONDARY CONTEXTUAL STYLE & SELECTION BAR */}
+        {/* CONTEXTUAL STYLE & TEXT/FONT BAR */}
         <div
           className={`px-3 py-2 border-b flex flex-wrap items-center justify-between gap-2.5 text-xs transition-colors shrink-0 ${
             isDarkBoard
@@ -1359,18 +1659,17 @@ export default function WhiteboardPage() {
               : 'bg-white border-slate-100 text-slate-600'
           }`}
         >
-          {/* Stroke Color, Fill Color, Dash, Size */}
           <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             {/* Stroke Colors */}
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] font-bold uppercase opacity-60 mr-1">Stroke:</span>
+              <span className="text-[10px] font-bold uppercase opacity-60 mr-0.5">Stroke:</span>
               {STROKE_COLORS.map((c) => (
                 <button
                   key={c.name}
                   type="button"
                   onClick={() => {
                     setStrokeColor(c.value);
-                    if (selectedId) updateSelectedStyle({ strokeColor: c.value });
+                    if (selectedIds.length > 0) updateSelectedStyle({ strokeColor: c.value });
                     if (currentTool === 'eraser') setCurrentTool('pen');
                   }}
                   title={c.name}
@@ -1389,7 +1688,7 @@ export default function WhiteboardPage() {
                 value={activeStrokeColor.startsWith('#') ? activeStrokeColor : '#4f46e5'}
                 onChange={(e) => {
                   setStrokeColor(e.target.value);
-                  if (selectedId) updateSelectedStyle({ strokeColor: e.target.value });
+                  if (selectedIds.length > 0) updateSelectedStyle({ strokeColor: e.target.value });
                 }}
                 title="Custom Stroke Color"
                 className="w-5 h-5 rounded cursor-pointer border-0 bg-transparent p-0"
@@ -1398,14 +1697,14 @@ export default function WhiteboardPage() {
 
             {/* Fill Colors */}
             <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[10px] font-bold uppercase opacity-60 mr-1">Fill:</span>
+              <span className="text-[10px] font-bold uppercase opacity-60 mr-0.5">Fill:</span>
               {FILL_SWATCHES.map((f) => (
                 <button
                   key={f.name}
                   type="button"
                   onClick={() => {
                     setFillColor(f.value);
-                    if (selectedId) updateSelectedStyle({ fillColor: f.value });
+                    if (selectedIds.length > 0) updateSelectedStyle({ fillColor: f.value });
                   }}
                   title={`Fill: ${f.name}`}
                   style={{
@@ -1425,15 +1724,15 @@ export default function WhiteboardPage() {
               ))}
             </div>
 
-            {/* Stroke Style & Width */}
-            <div className="flex items-center gap-1.5">
+            {/* Stroke Style & Width & Opacity */}
+            <div className="flex flex-wrap items-center gap-1.5">
               {(['solid', 'dashed', 'dotted'] as const).map((st) => (
                 <button
                   key={st}
                   type="button"
                   onClick={() => {
                     setStrokeStyle(st);
-                    if (selectedId) updateSelectedStyle({ strokeStyle: st });
+                    if (selectedIds.length > 0) updateSelectedStyle({ strokeStyle: st });
                   }}
                   className={`px-2 py-0.5 rounded text-[11px] font-bold capitalize border cursor-pointer ${
                     activeStrokeStyle === st
@@ -1446,74 +1745,219 @@ export default function WhiteboardPage() {
                   {st}
                 </button>
               ))}
+              <div className="flex items-center gap-1 ml-1">
+                <span className="text-[10px] font-bold uppercase opacity-60">W:</span>
+                <input
+                  type="range"
+                  min="1"
+                  max="16"
+                  value={activeStrokeWidth}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value);
+                    setStrokeWidth(val);
+                    if (selectedIds.length > 0) updateSelectedStyle({ strokeWidth: val });
+                  }}
+                  className="w-14 accent-indigo-600 cursor-pointer"
+                />
+                <span className="font-mono text-[11px] font-bold w-6">{activeStrokeWidth}px</span>
+              </div>
+              <div className="flex items-center gap-1">
+                <span className="text-[10px] font-bold uppercase opacity-60">α:</span>
+                <input
+                  type="range"
+                  min="20"
+                  max="100"
+                  step="5"
+                  value={Math.round(activeOpacity * 100)}
+                  onChange={(e) => {
+                    const val = parseInt(e.target.value) / 100;
+                    setOpacity(val);
+                    if (selectedIds.length > 0) updateSelectedStyle({ opacity: val });
+                  }}
+                  title="Opacity"
+                  className="w-12 accent-indigo-600 cursor-pointer"
+                />
+              </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-[10px] font-bold uppercase opacity-60">Size:</span>
-              <input
-                type="range"
-                min="1"
-                max="16"
-                value={activeStrokeWidth}
+            {/* TEXT & FONT STYLING CONTROLS */}
+            <div className={`flex flex-wrap items-center gap-1.5 pl-0 sm:pl-2 sm:border-l ${isDarkBoard ? 'border-slate-700' : 'border-slate-200'}`}>
+              <span className="text-[10px] font-bold uppercase opacity-60">Font:</span>
+              <select
+                value={activeFontFamily}
                 onChange={(e) => {
-                  const val = parseInt(e.target.value);
-                  setStrokeWidth(val);
-                  if (selectedId) updateSelectedStyle({ strokeWidth: val });
+                  const val = e.target.value as FontFamilyChoice;
+                  setFontFamily(val);
+                  if (selectedIds.length > 0) updateSelectedStyle({ fontFamily: val });
                 }}
-                className="w-16 accent-indigo-600 cursor-pointer"
-              />
-              <span className="font-mono text-[11px] font-bold w-6">{activeStrokeWidth}px</span>
+                aria-label="Font Family"
+                className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                  isDarkBoard ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {Object.entries(FONT_FAMILY_MAP).map(([key, info]) => (
+                  <option key={key} value={key}>
+                    {info.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={activeFontSize}
+                onChange={(e) => {
+                  const val = Number(e.target.value);
+                  setFontSize(val);
+                  if (selectedIds.length > 0) updateSelectedStyle({ fontSize: val });
+                }}
+                aria-label="Font Size"
+                className={`px-1.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                  isDarkBoard ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}
+              >
+                {[12, 14, 16, 18, 22, 28, 36, 48].map((sz) => (
+                  <option key={sz} value={sz}>
+                    {sz}px
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = activeFontWeight === 'bold' ? 'normal' : 'bold';
+                  setFontWeight(next);
+                  if (selectedIds.length > 0) updateSelectedStyle({ fontWeight: next });
+                }}
+                title="Bold Text"
+                className={`p-1.5 rounded-lg border cursor-pointer ${
+                  activeFontWeight === 'bold'
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : isDarkBoard
+                    ? 'border-slate-700 text-slate-300'
+                    : 'border-slate-200 text-slate-600'
+                }`}
+              >
+                <Bold className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const next = activeFontStyle === 'italic' ? 'normal' : 'italic';
+                  setFontStyle(next);
+                  if (selectedIds.length > 0) updateSelectedStyle({ fontStyle: next });
+                }}
+                title="Italic Text"
+                className={`p-1.5 rounded-lg border cursor-pointer ${
+                  activeFontStyle === 'italic'
+                    ? 'bg-indigo-600 text-white border-indigo-600'
+                    : isDarkBoard
+                    ? 'border-slate-700 text-slate-300'
+                    : 'border-slate-200 text-slate-600'
+                }`}
+              >
+                <Italic className="w-3.5 h-3.5" />
+              </button>
+
+              <div className="inline-flex rounded-lg border overflow-hidden border-slate-200 dark:border-slate-700">
+                {(
+                  [
+                    { id: 'left', icon: <AlignLeft className="w-3.5 h-3.5" /> },
+                    { id: 'center', icon: <AlignCenter className="w-3.5 h-3.5" /> },
+                    { id: 'right', icon: <AlignRight className="w-3.5 h-3.5" /> },
+                  ] as const
+                ).map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    onClick={() => {
+                      setTextAlign(a.id);
+                      if (selectedIds.length > 0) updateSelectedStyle({ textAlign: a.id });
+                    }}
+                    title={`Align ${a.id}`}
+                    className={`p-1.5 cursor-pointer ${
+                      activeTextAlign === a.id
+                        ? 'bg-indigo-600 text-white'
+                        : isDarkBoard
+                        ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        : 'bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {a.icon}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Selection Actions when an object is selected */}
-          {selectedElement && (
+          {/* Selection Actions */}
+          {selectedIds.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              {selectedElement.type !== 'pen' &&
-                selectedElement.type !== 'chalk' &&
-                selectedElement.type !== 'highlighter' && (
+              {selectedIds.length > 1 && (
+                <>
                   <button
                     type="button"
-                    onClick={() => startEditingElement(selectedElement)}
+                    onClick={() => handleAlignSelected('left')}
+                    title="Align Left Edges"
+                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                  >
+                    <AlignStartVertical className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleAlignSelected('centerX')}
+                    title="Align Horizontal Centers"
+                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                  >
+                    <AlignCenterVertical className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
+              {primarySelected &&
+                primarySelected.type !== 'pen' &&
+                primarySelected.type !== 'chalk' &&
+                primarySelected.type !== 'highlighter' &&
+                primarySelected.type !== 'image' && (
+                  <button
+                    type="button"
+                    onClick={() => startEditingElement(primarySelected)}
                     className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
                   >
-                    Edit Label
+                    Edit Text
                   </button>
                 )}
               <button
                 type="button"
                 onClick={handleDuplicateSelected}
                 title="Duplicate (Ctrl+D)"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
-                  isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'
-                }`}
+                className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
               >
                 <Copy className="w-3.5 h-3.5" />
               </button>
-              <button
-                type="button"
-                onClick={handleBringForward}
-                title="Bring Forward"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
-                  isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <ArrowUp className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={handleSendBackward}
-                title="Send Backward"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
-                  isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <ArrowDown className="w-3.5 h-3.5" />
-              </button>
+              {selectedIds.length === 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleBringForward}
+                    title="Bring Forward"
+                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendBackward}
+                    title="Send Backward"
+                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                </>
+              )}
               <button
                 type="button"
                 onClick={handleDeleteSelected}
-                title="Delete (Del)"
+                title="Delete Selected (Del)"
                 className="p-1.5 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -1526,9 +1970,12 @@ export default function WhiteboardPage() {
         {showMoreShapes && (
           <div className="relative z-40">
             <div className="mx-3 mt-2 p-3 rounded-2xl bg-white border border-slate-200 shadow-xl inline-flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-bold text-slate-400 uppercase text-[10px] mr-1">Diagram Shapes:</span>
+              <span className="font-bold text-slate-400 uppercase text-[10px] mr-1">More Shapes:</span>
               {[
                 { id: 'rounded_rect' as ToolType, label: 'Rounded Box', icon: <Square className="w-3.5 h-3.5 rounded" /> },
+                { id: 'frame' as ToolType, label: 'Zone Frame', icon: <Frame className="w-3.5 h-3.5" /> },
+                { id: 'callout' as ToolType, label: 'Callout Bubble', icon: <MessageSquare className="w-3.5 h-3.5" /> },
+                { id: 'star' as ToolType, label: 'Star', icon: <Star className="w-3.5 h-3.5" /> },
                 { id: 'triangle' as ToolType, label: 'Triangle', icon: <Triangle className="w-3.5 h-3.5" /> },
                 { id: 'parallelogram' as ToolType, label: 'I/O Node', icon: <Shapes className="w-3.5 h-3.5" /> },
                 { id: 'hexagon' as ToolType, label: 'Microservice Hex', icon: <Hexagon className="w-3.5 h-3.5" /> },
@@ -1550,30 +1997,22 @@ export default function WhiteboardPage() {
                   <span>{s.label}</span>
                 </button>
               ))}
-              <button
-                type="button"
-                onClick={() => setShowMoreShapes(false)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-              >
+              <button type="button" onClick={() => setShowMoreShapes(false)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
         )}
 
-        {/* POPOVER: ARCHITECTURE & DIAGRAM ICONS LIBRARY */}
+        {/* POPOVER: 24+ ARCHITECTURE & FLOW ICONS */}
         {showIconPicker && (
           <div className="relative z-40">
             <div className="mx-3 mt-2 p-4 rounded-2xl bg-white border border-slate-200 shadow-2xl max-w-2xl">
               <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Pick an Icon — Click or Drag on Canvas to Place
+                  Pick an Icon — Click or Drag on Canvas
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setShowIconPicker(false)}
-                  className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
+                <button type="button" onClick={() => setShowIconPicker(false)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -1593,15 +2032,7 @@ export default function WhiteboardPage() {
                         : 'bg-slate-50/70 border-slate-200 hover:border-indigo-300 hover:bg-white text-slate-700'
                     }`}
                   >
-                    <svg
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      className="w-5 h-5"
-                    >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="w-5 h-5">
                       {ic.rects?.map((r, idx) => (
                         <rect key={idx} x={r.x} y={r.y} width={r.w} height={r.h} rx={r.rx || 0} />
                       ))}
@@ -1641,8 +2072,74 @@ export default function WhiteboardPage() {
             className="w-full h-full block touch-none select-none"
           />
 
+          {/* Floating Bottom-Left Zoom, Pan & Snap Controls */}
+          <div
+            className={`absolute bottom-3 left-3 z-30 flex items-center gap-1 p-1 rounded-xl border shadow-lg backdrop-blur-md text-xs ${
+              isDarkBoard
+                ? 'bg-slate-900/90 border-slate-700 text-slate-200'
+                : 'bg-white/95 border-slate-200 text-slate-700'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => applyZoom(zoom - 0.15)}
+              title="Zoom Out (Ctrl + -)"
+              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+            >
+              <ZoomOut className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setZoom(1);
+                setPan({ x: 0, y: 0 });
+              }}
+              title="Reset 100% Zoom (Ctrl + 0)"
+              className="px-2 py-1 rounded-lg font-mono text-[11px] font-bold hover:bg-indigo-500/15 cursor-pointer"
+            >
+              {Math.round(zoom * 100)}%
+            </button>
+            <button
+              type="button"
+              onClick={() => applyZoom(zoom + 0.15)}
+              title="Zoom In (Ctrl + +)"
+              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+            >
+              <ZoomIn className="w-3.5 h-3.5" />
+            </button>
+            <div className={`h-4 w-px mx-0.5 ${isDarkBoard ? 'bg-slate-700' : 'bg-slate-200'}`} />
+            <button
+              type="button"
+              onClick={handleFitToScreen}
+              title="Fit Diagram to Screen"
+              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+            >
+              <Scan className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCurrentTool(currentTool === 'hand' ? 'select' : 'hand')}
+              title="Toggle Hand / Pan Tool (H)"
+              className={`p-1.5 rounded-lg cursor-pointer ${
+                currentTool === 'hand' ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
+              }`}
+            >
+              <Hand className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setSnapToGrid((v) => !v)}
+              title="Snap to 16px Grid"
+              className={`p-1.5 rounded-lg cursor-pointer ${
+                snapToGrid ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
+              }`}
+            >
+              <Magnet className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
           {/* Inline Text / Label Editor Overlay */}
-          {editingId && editingScreenBounds && (
+          {editingId && editingScreenBounds && editingEl && (
             <textarea
               ref={textAreaRef}
               value={editingText}
@@ -1659,24 +2156,29 @@ export default function WhiteboardPage() {
               style={{
                 left: Math.max(8, editingScreenBounds.x * zoom + pan.x),
                 top: Math.max(8, editingScreenBounds.y * zoom + pan.y),
-                width: Math.max(120, editingScreenBounds.width * zoom),
-                height: Math.max(48, editingScreenBounds.height * zoom),
+                width: Math.max(130, editingScreenBounds.width * zoom),
+                height: Math.max(50, editingScreenBounds.height * zoom),
+                fontFamily: FONT_FAMILY_MAP[editingEl.fontFamily || fontFamily]?.css,
+                fontSize: `${Math.max(12, Math.round((editingEl.fontSize || fontSize) * zoom))}px`,
+                fontWeight: (editingEl.fontWeight || fontWeight) === 'bold' ? 700 : 500,
+                fontStyle: editingEl.fontStyle || fontStyle,
+                textAlign: editingEl.textAlign || textAlign,
               }}
-              className="absolute z-30 p-2 rounded-lg border-2 border-indigo-500 bg-white/95 text-slate-900 text-sm font-semibold text-center shadow-lg focus:outline-none resize-none"
+              className="absolute z-30 p-2 rounded-lg border-2 border-indigo-500 bg-white/95 text-slate-900 shadow-lg focus:outline-none resize-none"
               placeholder="Enter label..."
             />
           )}
 
-          {/* Subtle Onboarding Hint when board is empty */}
+          {/* Onboarding Hint */}
           {elements.length === 0 && !draftElement && (
             <div
-              className={`pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-2xl sm:rounded-full text-[11px] font-semibold backdrop-blur-xs border shadow-xs text-center leading-snug max-w-[calc(100%-24px)] ${
+              className={`pointer-events-none absolute bottom-14 sm:bottom-4 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-2xl sm:rounded-full text-[11px] font-semibold backdrop-blur-xs border shadow-xs text-center leading-snug max-w-[calc(100%-24px)] ${
                 isDarkBoard
                   ? 'bg-slate-900/75 border-slate-700 text-slate-300'
                   : 'bg-white/85 border-slate-200 text-slate-500'
               }`}
             >
-              Draw freely, place shapes/icons, double-click any shape to label, or load a Template above.
+              Draw, drop shapes/icons, paste images (Ctrl+V), hold Space to pan, or load a Template.
             </div>
           )}
         </div>
@@ -1691,7 +2193,10 @@ export default function WhiteboardPage() {
         >
           <span className="flex items-center gap-1.5 text-emerald-500 font-medium">
             <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Auto-Saved Locally • {elements.length} object{elements.length === 1 ? '' : 's'}</span>
+            <span>
+              Auto-Saved Locally • {elements.length} object{elements.length === 1 ? '' : 's'}
+              {selectedIds.length > 0 && ` • ${selectedIds.length} selected`}
+            </span>
           </span>
 
           <div className="flex flex-wrap items-center gap-3 text-[11px]">
@@ -1701,7 +2206,7 @@ export default function WhiteboardPage() {
               </span>
             )}
             <span className="hidden md:inline opacity-80">
-              Shortcuts: V Select • H Pan • P Pen • C Chalk • A Arrow • R Rect • D Diamond • T Text • S Sticky
+              V Select • H Pan • K Laser • P Pen • C Chalk • A Arrow • F Frame • T Text • S Sticky • Ctrl+V Paste Image
             </span>
           </div>
         </div>
