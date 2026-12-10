@@ -21,6 +21,7 @@ export type ToolType =
   | 'star'
   | 'callout'
   | 'frame'
+  | 'slide'
   | 'text'
   | 'sticky'
   | 'icon'
@@ -30,6 +31,14 @@ export type CanvasBg = 'white' | 'dots' | 'grid' | 'chalkboard' | 'dark';
 export type StrokeStyle = 'solid' | 'dashed' | 'dotted';
 export type FontFamilyChoice = 'sans' | 'hand' | 'serif' | 'mono';
 export type TextAlignChoice = 'left' | 'center' | 'right';
+export type ConnectorRoute = 'straight' | 'elbow' | 'curved';
+export type RenderStyle = 'clean' | 'sketch';
+export type AnchorSide = 'top' | 'right' | 'bottom' | 'left';
+
+export interface ConnectorBinding {
+  elementId: string;
+  anchor: AnchorSide;
+}
 
 export interface Point {
   x: number;
@@ -58,6 +67,12 @@ export interface SceneElement {
   textColor?: string;
   iconName?: string;
   imageDataUrl?: string;
+  locked?: boolean;
+  groupId?: string;
+  routeType?: ConnectorRoute;
+  startBinding?: ConnectorBinding;
+  endBinding?: ConnectorBinding;
+  renderStyle?: RenderStyle;
 }
 
 export interface IconDef {
@@ -233,6 +248,105 @@ export const DIAGRAM_ICONS: IconDef[] = [
     category: 'Flow & Business',
     paths: ['M3 3v18h18', 'm19 9-5 5-4-4-3 3'],
   },
+  {
+    id: 'redis',
+    label: 'Redis Cache',
+    category: 'Architecture',
+    paths: [
+      'm12 2 9 4.5-9 4.5-9-4.5L12 2Z',
+      'm3 12 9 4.5 9-4.5',
+      'm3 17.5 9 4.5 9-4.5',
+    ],
+  },
+  {
+    id: 'kafka',
+    label: 'Kafka Stream',
+    category: 'Architecture',
+    circles: [
+      { cx: 12, cy: 12, r: 3 },
+      { cx: 19, cy: 5, r: 2 },
+      { cx: 19, cy: 19, r: 2 },
+      { cx: 5, cy: 19, r: 2 },
+    ],
+    paths: ['M14.2 9.8 17.6 6.4', 'M14.2 14.2 17.6 17.6', 'M9.8 14.2 6.4 17.6', 'M12 3v6'],
+  },
+  {
+    id: 'docker',
+    label: 'Container',
+    category: 'Architecture',
+    rects: [
+      { x: 5, y: 8, w: 4, h: 4, rx: 0.5 },
+      { x: 10, y: 8, w: 4, h: 4, rx: 0.5 },
+      { x: 15, y: 8, w: 4, h: 4, rx: 0.5 },
+      { x: 10, y: 3, w: 4, h: 4, rx: 0.5 },
+    ],
+    paths: ['M2 14h20c-.5 4-4 7-10 7S2.5 18 2 14Z'],
+  },
+  {
+    id: 'kubernetes',
+    label: 'K8s Cluster',
+    category: 'Architecture',
+    circles: [{ cx: 12, cy: 12, r: 9 }],
+    paths: ['M12 3v18', 'M4.2 7.5 19.8 16.5', 'M19.8 7.5 4.2 16.5'],
+  },
+  {
+    id: 'load_balancer',
+    label: 'Load Balancer',
+    category: 'Architecture',
+    circles: [
+      { cx: 5, cy: 12, r: 2.5 },
+      { cx: 19, cy: 6, r: 2.5 },
+      { cx: 19, cy: 12, r: 2.5 },
+      { cx: 19, cy: 18, r: 2.5 },
+    ],
+    paths: ['M7.5 12h9', 'M7.5 12 16.5 6', 'M7.5 12 16.5 18'],
+  },
+  {
+    id: 'cdn',
+    label: 'CDN / Edge',
+    category: 'Architecture',
+    circles: [{ cx: 12, cy: 12, r: 3 }],
+    paths: [
+      'M12 2a10 10 0 0 1 10 10',
+      'M12 6a6 6 0 0 1 6 6',
+      'M12 22A10 10 0 0 1 2 12',
+      'M12 18a6 6 0 0 1-6-6',
+    ],
+  },
+  {
+    id: 'nginx',
+    label: 'Proxy / NGINX',
+    category: 'Architecture',
+    paths: ['M12 2 20 6.5v11L12 22 4 17.5v-11L12 2Z', 'M9 16V8l6 8V8'],
+  },
+  {
+    id: 'postgres',
+    label: 'SQL / Store',
+    category: 'Architecture',
+    paths: [
+      'M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3V6Z',
+      'M4 11c0 1.7 3.6 3 8 3s8-1.3 8-3',
+      'M12 14v7',
+    ],
+  },
+  {
+    id: 'search',
+    label: 'Search Index',
+    category: 'Architecture',
+    circles: [{ cx: 11, cy: 11, r: 7 }],
+    paths: ['m20 20-3.5-3.5', 'M8 11h6', 'M11 8v6'],
+  },
+  {
+    id: 'ci',
+    label: 'CI/CD Pipeline',
+    category: 'Architecture',
+    circles: [
+      { cx: 6, cy: 6, r: 2.5 },
+      { cx: 18, cy: 6, r: 2.5 },
+      { cx: 18, cy: 18, r: 2.5 },
+    ],
+    paths: ['M6 8.5V16a2 2 0 0 0 2 2h7.5', 'M8.5 6H15.5'],
+  },
 ];
 
 export const STICKY_COLORS = [
@@ -394,13 +508,37 @@ export function hitTestElement(px: number, py: number, el: SceneElement): boolea
   }
 
   if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
+    const geom = getConnectorGeometry(el.points[0], el.points[1], el.routeType || 'straight', el.startBinding?.anchor, el.endBinding?.anchor);
+    if (el.routeType === 'elbow' && geom.vertices.length >= 2) {
+      for (let i = 0; i < geom.vertices.length - 1; i++) {
+        if (distanceToSegment({ x: px, y: py }, geom.vertices[i], geom.vertices[i + 1]) <= threshold) {
+          return true;
+        }
+      }
+      return false;
+    }
+    if (el.routeType === 'curved' && geom.ctrlPt) {
+      const steps = 12;
+      let prev = el.points[0];
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const u = 1 - t;
+        const pt = {
+          x: u * u * el.points[0].x + 2 * u * t * geom.ctrlPt.x + t * t * el.points[1].x,
+          y: u * u * el.points[0].y + 2 * u * t * geom.ctrlPt.y + t * t * el.points[1].y,
+        };
+        if (distanceToSegment({ x: px, y: py }, prev, pt) <= threshold) return true;
+        prev = pt;
+      }
+      return false;
+    }
     return distanceToSegment({ x: px, y: py }, el.points[0], el.points[1]) <= threshold;
   }
 
   const b = normalizeBounds(el);
-  if (el.type === 'frame') {
-    // Hit frame on its top header tab OR border edge so inner shapes stay easy to select
-    const inHeader = px >= b.x && px <= b.x + Math.min(240, b.width) && py >= b.y - 26 && py <= b.y + 8;
+  if (el.type === 'frame' || el.type === 'slide') {
+    // Hit frame/slide on its top header tab OR border edge so inner shapes stay easy to select
+    const inHeader = px >= b.x && px <= b.x + Math.min(260, b.width) && py >= b.y - 28 && py <= b.y + 8;
     const nearBorder =
       px >= b.x - 6 &&
       px <= b.x + b.width + 6 &&
@@ -411,6 +549,156 @@ export function hitTestElement(px: number, py: number, el: SceneElement): boolea
   }
 
   return px >= b.x - 6 && px <= b.x + b.width + 6 && py >= b.y - 6 && py <= b.y + b.height + 6;
+}
+
+export function isConnectableElement(el: SceneElement): boolean {
+  return (
+    el.type !== 'pen' &&
+    el.type !== 'chalk' &&
+    el.type !== 'highlighter' &&
+    el.type !== 'line' &&
+    el.type !== 'arrow' &&
+    el.type !== 'double_arrow' &&
+    el.type !== 'frame' &&
+    el.type !== 'slide'
+  );
+}
+
+export function getAnchorPoint(el: SceneElement, anchor: AnchorSide): Point {
+  const b = normalizeBounds(el);
+  switch (anchor) {
+    case 'top':
+      return { x: b.x + b.width / 2, y: b.y };
+    case 'right':
+      return { x: b.x + b.width, y: b.y + b.height / 2 };
+    case 'bottom':
+      return { x: b.x + b.width / 2, y: b.y + b.height };
+    case 'left':
+      return { x: b.x, y: b.y + b.height / 2 };
+  }
+}
+
+export function getElementAnchors(el: SceneElement): Array<{ anchor: AnchorSide; point: Point }> {
+  return (['top', 'right', 'bottom', 'left'] as const).map((anchor) => ({
+    anchor,
+    point: getAnchorPoint(el, anchor),
+  }));
+}
+
+export function findNearestAnchor(
+  wx: number,
+  wy: number,
+  elements: SceneElement[],
+  excludeIds: string[] = [],
+  threshold = 22
+): { element: SceneElement; anchor: AnchorSide; point: Point } | null {
+  const excluded = new Set(excludeIds);
+  let best: { element: SceneElement; anchor: AnchorSide; point: Point; dist: number } | null = null;
+  for (const el of elements) {
+    if (excluded.has(el.id) || !isConnectableElement(el)) continue;
+    for (const a of getElementAnchors(el)) {
+      const dist = Math.hypot(wx - a.point.x, wy - a.point.y);
+      if (dist <= threshold && (!best || dist < best.dist)) {
+        best = { element: el, anchor: a.anchor, point: a.point, dist };
+      }
+    }
+  }
+  return best ? { element: best.element, anchor: best.anchor, point: best.point } : null;
+}
+
+export function syncBoundConnectors(elements: SceneElement[]): SceneElement[] {
+  const map = new Map(elements.map((e) => [e.id, e]));
+  let changed = false;
+  const next = elements.map((el) => {
+    if ((el.type !== 'line' && el.type !== 'arrow' && el.type !== 'double_arrow') || !el.points || el.points.length < 2) {
+      return el;
+    }
+    let p1 = el.points[0];
+    let p2 = el.points[1];
+    let updated = false;
+    if (el.startBinding) {
+      const target = map.get(el.startBinding.elementId);
+      if (target) {
+        const pt = getAnchorPoint(target, el.startBinding.anchor);
+        if (pt.x !== p1.x || pt.y !== p1.y) {
+          p1 = pt;
+          updated = true;
+        }
+      }
+    }
+    if (el.endBinding) {
+      const target = map.get(el.endBinding.elementId);
+      if (target) {
+        const pt = getAnchorPoint(target, el.endBinding.anchor);
+        if (pt.x !== p2.x || pt.y !== p2.y) {
+          p2 = pt;
+          updated = true;
+        }
+      }
+    }
+    if (!updated) return el;
+    changed = true;
+    return { ...el, points: [p1, p2] };
+  });
+  return changed ? next : elements;
+}
+
+export function getConnectorGeometry(
+  p1: Point,
+  p2: Point,
+  routeType: ConnectorRoute = 'straight',
+  startAnchor?: AnchorSide,
+  endAnchor?: AnchorSide
+): { vertices: Point[]; labelPos: Point; tailDirFrom: Point; headDirFrom: Point; ctrlPt?: Point } {
+  if (routeType === 'elbow') {
+    const startHoriz = startAnchor ? startAnchor === 'left' || startAnchor === 'right' : Math.abs(p2.x - p1.x) >= Math.abs(p2.y - p1.y);
+    const endHoriz = endAnchor ? endAnchor === 'left' || endAnchor === 'right' : startHoriz;
+    const midX = (p1.x + p2.x) / 2;
+    const midY = (p1.y + p2.y) / 2;
+    let pts: Point[];
+    if (startHoriz && endHoriz) {
+      pts = [p1, { x: midX, y: p1.y }, { x: midX, y: p2.y }, p2];
+    } else if (!startHoriz && !endHoriz) {
+      pts = [p1, { x: p1.x, y: midY }, { x: p2.x, y: midY }, p2];
+    } else if (startHoriz) {
+      pts = [p1, { x: p2.x, y: p1.y }, p2];
+    } else {
+      pts = [p1, { x: p1.x, y: p2.y }, p2];
+    }
+    const midSeg = pts.length === 4 ? { x: (pts[1].x + pts[2].x) / 2, y: (pts[1].y + pts[2].y) / 2 } : pts[1];
+    return {
+      vertices: pts,
+      labelPos: midSeg,
+      tailDirFrom: pts[1],
+      headDirFrom: pts[pts.length - 2],
+    };
+  }
+  if (routeType === 'curved') {
+    const dx = p2.x - p1.x;
+    const dy = p2.y - p1.y;
+    const curveOffset = Math.min(70, Math.max(24, Math.hypot(dx, dy) * 0.22));
+    const horizontalLead = startAnchor ? startAnchor === 'left' || startAnchor === 'right' : Math.abs(dx) >= Math.abs(dy);
+    const ctrlPt: Point = horizontalLead
+      ? { x: (p1.x + p2.x) / 2, y: Math.min(p1.y, p2.y) - curveOffset * 0.4 + Math.max(0, dy) * 0.15 }
+      : { x: (p1.x + p2.x) / 2 + curveOffset * 0.45, y: (p1.y + p2.y) / 2 };
+    const labelPos: Point = {
+      x: 0.25 * p1.x + 0.5 * ctrlPt.x + 0.25 * p2.x,
+      y: 0.25 * p1.y + 0.5 * ctrlPt.y + 0.25 * p2.y,
+    };
+    return {
+      vertices: [p1, ctrlPt, p2],
+      ctrlPt,
+      labelPos,
+      tailDirFrom: ctrlPt,
+      headDirFrom: ctrlPt,
+    };
+  }
+  return {
+    vertices: [p1, p2],
+    labelPos: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 - 14 },
+    tailDirFrom: p2,
+    headDirFrom: p1,
+  };
 }
 
 export function moveElement(el: SceneElement, dx: number, dy: number): SceneElement {
@@ -547,11 +835,61 @@ function resolveLabelColor(el: SceneElement, isDarkBoard: boolean): string {
   return isDarkBoard ? '#f8fafc' : '#0f172a';
 }
 
+function hashSeed(str: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function seededRand(seed: number, step: number): number {
+  let x = (seed ^ (step * 2654435761)) >>> 0;
+  x ^= x << 13;
+  x ^= x >>> 17;
+  x ^= x << 5;
+  return ((x >>> 0) % 1000) / 1000 - 0.5;
+}
+
+function strokeSketchPolyline(
+  ctx: CanvasRenderingContext2D,
+  pts: Point[],
+  seedStr: string,
+  roughness = 1.6,
+  closed = false
+) {
+  const seed = hashSeed(seedStr);
+  for (let pass = 0; pass < 2; pass++) {
+    ctx.save();
+    if (pass === 1) ctx.globalAlpha *= 0.55;
+    ctx.beginPath();
+    const n = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < n; i++) {
+      const a = pts[i];
+      const b = pts[(i + 1) % pts.length];
+      const stepBase = pass * 31 + i * 7;
+      const mx = (a.x + b.x) / 2 + seededRand(seed, stepBase + 1) * roughness * 1.9;
+      const my = (a.y + b.y) / 2 + seededRand(seed, stepBase + 2) * roughness * 1.9;
+      const sx = a.x + seededRand(seed, stepBase + 3) * roughness * 0.7;
+      const sy = a.y + seededRand(seed, stepBase + 4) * roughness * 0.7;
+      const ex = b.x + seededRand(seed, stepBase + 5) * roughness * 0.7;
+      const ey = b.y + seededRand(seed, stepBase + 6) * roughness * 0.7;
+      if (i === 0) ctx.moveTo(sx, sy);
+      else ctx.lineTo(sx, sy);
+      ctx.quadraticCurveTo(mx, my, ex, ey);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
 export function drawElement(
   ctx: CanvasRenderingContext2D,
   el: SceneElement,
   isDarkBoard: boolean,
-  onImageLoad?: () => void
+  onImageLoad?: () => void,
+  boardRenderStyle: RenderStyle = 'clean'
 ) {
   ctx.save();
   ctx.globalAlpha = el.opacity;
@@ -561,6 +899,7 @@ export function drawElement(
   ctx.lineJoin = 'round';
   applyStrokeDash(ctx, el.strokeStyle, el.strokeWidth);
 
+  const isSketch = (el.renderStyle || boardRenderStyle) === 'sketch';
   const b = normalizeBounds(el);
   const hasFill = el.fillColor && el.fillColor !== 'transparent';
 
@@ -607,23 +946,53 @@ export function drawElement(
 
   if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
     const [p1, p2] = el.points;
-    ctx.beginPath();
-    ctx.moveTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.stroke();
+    const route = el.routeType || 'straight';
+    const geom = getConnectorGeometry(p1, p2, route, el.startBinding?.anchor, el.endBinding?.anchor);
+
+    if (route === 'curved' && geom.ctrlPt) {
+      ctx.beginPath();
+      ctx.moveTo(p1.x, p1.y);
+      ctx.quadraticCurveTo(geom.ctrlPt.x, geom.ctrlPt.y, p2.x, p2.y);
+      ctx.stroke();
+      if (isSketch) {
+        ctx.save();
+        ctx.globalAlpha *= 0.45;
+        const j = seededRand(hashSeed(el.id), 3) * 2.2;
+        ctx.beginPath();
+        ctx.moveTo(p1.x + j, p1.y - j);
+        ctx.quadraticCurveTo(geom.ctrlPt.x - j, geom.ctrlPt.y + j, p2.x + j * 0.5, p2.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else if (isSketch) {
+      strokeSketchPolyline(ctx, geom.vertices, el.id, 1.5, false);
+    } else {
+      ctx.beginPath();
+      ctx.moveTo(geom.vertices[0].x, geom.vertices[0].y);
+      for (let i = 1; i < geom.vertices.length; i++) {
+        ctx.lineTo(geom.vertices[i].x, geom.vertices[i].y);
+      }
+      ctx.stroke();
+    }
 
     ctx.setLineDash([]);
     const headLen = Math.max(11, el.strokeWidth * 3.2);
     if (el.type === 'arrow' || el.type === 'double_arrow') {
-      drawArrowhead(ctx, p1, p2, headLen);
+      drawArrowhead(ctx, geom.headDirFrom, p2, headLen);
     }
     if (el.type === 'double_arrow') {
-      drawArrowhead(ctx, p2, p1, headLen);
+      drawArrowhead(ctx, geom.tailDirFrom, p1, headLen);
     }
     if (el.text) {
-      const mx = (p1.x + p2.x) / 2;
-      const my = (p1.y + p2.y) / 2 - 14;
-      wrapAndDrawText(ctx, el, el.text, mx - 110, my, 220, 13, el.textColor || el.strokeColor);
+      ctx.save();
+      ctx.font = buildCanvasFont(el, 12);
+      const pillW = Math.min(200, Math.max(32, ctx.measureText(el.text).width + 14));
+      const pillH = 20;
+      drawRoundedRectPath(ctx, geom.labelPos.x - pillW / 2, geom.labelPos.y - pillH / 2, pillW, pillH, 6);
+      ctx.fillStyle = isDarkBoard ? 'rgba(15, 23, 42, 0.9)' : 'rgba(255, 255, 255, 0.94)';
+      ctx.fill();
+      ctx.restore();
+      wrapAndDrawText(ctx, el, el.text, geom.labelPos.x - 100, geom.labelPos.y, 200, 12, el.textColor || el.strokeColor);
     }
     ctx.restore();
     return;
@@ -640,19 +1009,23 @@ export function drawElement(
     return;
   }
 
-  if (el.type === 'frame') {
-    drawRoundedRectPath(ctx, b.x, b.y, b.width, b.height, 10);
+  if (el.type === 'frame' || el.type === 'slide') {
+    const isSlide = el.type === 'slide';
+    drawRoundedRectPath(ctx, b.x, b.y, b.width, b.height, isSlide ? 12 : 10);
     if (hasFill) {
       ctx.fillStyle = el.fillColor;
+      ctx.fill();
+    } else if (isSlide) {
+      ctx.fillStyle = isDarkBoard ? 'rgba(255,255,255,0.03)' : 'rgba(255,255,255,0.65)';
       ctx.fill();
     }
     ctx.stroke();
     // Title pill above frame top-left
-    const label = el.text || 'Frame / Zone';
+    const label = el.text || (isSlide ? 'Slide' : 'Frame / Zone');
     ctx.save();
     ctx.setLineDash([]);
     ctx.font = buildCanvasFont(el, 12);
-    const pillW = Math.min(b.width, Math.max(90, ctx.measureText(label).width + 20));
+    const pillW = Math.min(b.width, Math.max(90, ctx.measureText(label).width + 22));
     drawRoundedRectPath(ctx, b.x, b.y - 24, pillW, 22, 6);
     ctx.fillStyle = el.strokeColor;
     ctx.fill();
@@ -660,6 +1033,12 @@ export function drawElement(
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, b.x + 10, b.y - 13);
+    if (isSlide && b.width >= 180) {
+      ctx.fillStyle = isDarkBoard ? 'rgba(248,250,252,0.45)' : 'rgba(15,23,42,0.4)';
+      ctx.font = '600 10px ui-monospace, monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText('16:9 SLIDE', b.x + b.width - 10, b.y + 14);
+    }
     ctx.restore();
     ctx.restore();
     return;
@@ -672,7 +1051,30 @@ export function drawElement(
       ctx.fillStyle = el.fillColor;
       ctx.fill();
     }
-    ctx.stroke();
+    if (isSketch && el.type === 'rectangle') {
+      strokeSketchPolyline(
+        ctx,
+        [
+          { x: b.x, y: b.y },
+          { x: b.x + b.width, y: b.y },
+          { x: b.x + b.width, y: b.y + b.height },
+          { x: b.x, y: b.y + b.height },
+        ],
+        el.id,
+        1.7,
+        true
+      );
+    } else {
+      ctx.stroke();
+      if (isSketch) {
+        ctx.save();
+        ctx.globalAlpha *= 0.45;
+        const j = seededRand(hashSeed(el.id), 9) * 2;
+        drawRoundedRectPath(ctx, b.x + j, b.y - j * 0.6, b.width, b.height, r);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
   } else if (el.type === 'circle') {
     ctx.beginPath();
     ctx.ellipse(
@@ -689,31 +1091,58 @@ export function drawElement(
       ctx.fill();
     }
     ctx.stroke();
+    if (isSketch) {
+      ctx.save();
+      ctx.globalAlpha *= 0.5;
+      const seed = hashSeed(el.id);
+      ctx.beginPath();
+      ctx.ellipse(
+        b.x + b.width / 2 + seededRand(seed, 2) * 2.2,
+        b.y + b.height / 2 + seededRand(seed, 5) * 2.2,
+        Math.max(1, b.width / 2 + seededRand(seed, 7) * 1.5),
+        Math.max(1, b.height / 2 - seededRand(seed, 8) * 1.5),
+        seededRand(seed, 11) * 0.04,
+        0,
+        Math.PI * 2
+      );
+      ctx.stroke();
+      ctx.restore();
+    }
   } else if (el.type === 'diamond') {
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
+    const pts = [
+      { x: cx, y: b.y },
+      { x: b.x + b.width, y: cy },
+      { x: cx, y: b.y + b.height },
+      { x: b.x, y: cy },
+    ];
     ctx.beginPath();
-    ctx.moveTo(cx, b.y);
-    ctx.lineTo(b.x + b.width, cy);
-    ctx.lineTo(cx, b.y + b.height);
-    ctx.lineTo(b.x, cy);
+    ctx.moveTo(pts[0].x, pts[0].y);
+    pts.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
     ctx.closePath();
     if (hasFill) {
       ctx.fillStyle = el.fillColor;
       ctx.fill();
     }
-    ctx.stroke();
+    if (isSketch) strokeSketchPolyline(ctx, pts, el.id, 1.7, true);
+    else ctx.stroke();
   } else if (el.type === 'triangle') {
+    const pts = [
+      { x: b.x + b.width / 2, y: b.y },
+      { x: b.x + b.width, y: b.y + b.height },
+      { x: b.x, y: b.y + b.height },
+    ];
     ctx.beginPath();
-    ctx.moveTo(b.x + b.width / 2, b.y);
-    ctx.lineTo(b.x + b.width, b.y + b.height);
-    ctx.lineTo(b.x, b.y + b.height);
+    ctx.moveTo(pts[0].x, pts[0].y);
+    pts.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
     ctx.closePath();
     if (hasFill) {
       ctx.fillStyle = el.fillColor;
       ctx.fill();
     }
-    ctx.stroke();
+    if (isSketch) strokeSketchPolyline(ctx, pts, el.id, 1.7, true);
+    else ctx.stroke();
   } else if (el.type === 'parallelogram') {
     const skew = Math.min(28, b.width * 0.22);
     ctx.beginPath();
@@ -943,12 +1372,12 @@ export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneEle
   const b = normalizeBounds(el);
   const pad = 6;
   ctx.save();
-  ctx.strokeStyle = '#6366f1';
+  ctx.strokeStyle = el.locked ? '#f59e0b' : '#6366f1';
   ctx.lineWidth = 1.5;
 
   if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
     const [p1, p2] = el.points;
-    if (showHandles) {
+    if (showHandles && !el.locked) {
       ctx.fillStyle = '#ffffff';
       ctx.strokeStyle = '#4f46e5';
       ctx.lineWidth = 2;
@@ -969,7 +1398,18 @@ export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneEle
   ctx.setLineDash([5, 4]);
   ctx.strokeRect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
 
-  if (showHandles && el.type !== 'pen' && el.type !== 'chalk' && el.type !== 'highlighter') {
+  if (el.locked) {
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.arc(b.x + b.width + pad, b.y - pad, 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '700 9px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('L', b.x + b.width + pad, b.y - pad + 0.5);
+  } else if (showHandles && el.type !== 'pen' && el.type !== 'chalk' && el.type !== 'highlighter') {
     ctx.setLineDash([]);
     ctx.fillStyle = '#ffffff';
     ctx.strokeStyle = '#4f46e5';
@@ -1056,15 +1496,16 @@ export function exportElementsToSvg(
   width: number,
   height: number,
   pan: Point = { x: 0, y: 0 },
-  zoom = 1
+  zoom = 1,
+  includeBackground = true
 ): string {
   const style = getBgStyle(bg);
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
   const ordered = [
-    ...elements.filter((e) => e.type === 'frame'),
-    ...elements.filter((e) => e.type !== 'frame'),
+    ...elements.filter((e) => e.type === 'frame' || e.type === 'slide'),
+    ...elements.filter((e) => e.type !== 'frame' && e.type !== 'slide'),
   ];
 
   const itemsSvg = ordered
@@ -1088,7 +1529,14 @@ export function exportElementsToSvg(
         body = `<path d="${d}" fill="none" ${common} />`;
       } else if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
         const [p1, p2] = el.points;
-        body = `<line x1="${p1.x}" y1="${p1.y}" x2="${p2.x}" y2="${p2.y}" ${common} />`;
+        const route = el.routeType || 'straight';
+        const geom = getConnectorGeometry(p1, p2, route, el.startBinding?.anchor, el.endBinding?.anchor);
+        if (route === 'curved' && geom.ctrlPt) {
+          body = `<path d="M${p1.x} ${p1.y} Q${geom.ctrlPt.x} ${geom.ctrlPt.y} ${p2.x} ${p2.y}" fill="none" ${common} />`;
+        } else {
+          const d = geom.vertices.map((pt, idx) => `${idx === 0 ? 'M' : 'L'}${pt.x} ${pt.y}`).join(' ');
+          body = `<path d="${d}" fill="none" ${common} />`;
+        }
         const headLen = Math.max(11, el.strokeWidth * 3.2);
         const addHead = (from: Point, to: Point) => {
           const ang = Math.atan2(to.y - from.y, to.x - from.x);
@@ -1098,12 +1546,12 @@ export function exportElementsToSvg(
           const y2 = to.y - headLen * Math.sin(ang + Math.PI / 6);
           return `<path d="M${x1.toFixed(1)} ${y1.toFixed(1)} L${to.x} ${to.y} L${x2.toFixed(1)} ${y2.toFixed(1)}" fill="none" stroke="${el.strokeColor}" stroke-width="${el.strokeWidth}" stroke-linecap="round" />`;
         };
-        if (el.type === 'arrow' || el.type === 'double_arrow') body += addHead(p1, p2);
-        if (el.type === 'double_arrow') body += addHead(p2, p1);
+        if (el.type === 'arrow' || el.type === 'double_arrow') body += addHead(geom.headDirFrom, p2);
+        if (el.type === 'double_arrow') body += addHead(geom.tailDirFrom, p1);
       } else if (el.type === 'image' && el.imageDataUrl) {
         body = `<image href="${el.imageDataUrl}" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" />`;
-      } else if (el.type === 'frame') {
-        const label = esc(el.text || 'Frame / Zone');
+      } else if (el.type === 'frame' || el.type === 'slide') {
+        const label = esc(el.text || (el.type === 'slide' ? 'Slide' : 'Frame / Zone'));
         const pillW = Math.min(b.width, Math.max(96, label.length * 8 + 20));
         body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="10" fill="${fill}" ${common} />`
           + `<rect x="${b.x}" y="${b.y - 24}" width="${pillW}" height="22" rx="6" fill="${el.strokeColor}" />`
@@ -1167,15 +1615,18 @@ export function exportElementsToSvg(
         body = `${fill !== 'none' ? `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="12" fill="${fill}" />` : ''}<g transform="translate(${ox},${oy}) scale(${scale})" fill="none" stroke="${el.strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconMarkup}</g>`;
       }
 
-      if (el.type !== 'frame' && (el.text || el.type === 'text' || el.type === 'sticky')) {
+      if (el.type !== 'frame' && el.type !== 'slide' && (el.text || el.type === 'text' || el.type === 'sticky')) {
         const rawText = el.text || (el.type === 'sticky' ? 'Sticky Note' : 'Text');
         const lines = rawText.split('\n');
         const fs = el.fontSize || 14;
         const lh = fs * 1.3;
         const textColor = resolveLabelColor(el, style.isDark);
         const isLine = (el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2;
-        const baseCy = isLine
-          ? (el.points![0].y + el.points![1].y) / 2 - 14
+        const connLabel = isLine
+          ? getConnectorGeometry(el.points![0], el.points![1], el.routeType || 'straight', el.startBinding?.anchor, el.endBinding?.anchor).labelPos
+          : null;
+        const baseCy = isLine && connLabel
+          ? connLabel.y
           : el.type === 'icon'
           ? b.y + b.height - 12
           : el.type === 'callout'
@@ -1183,8 +1634,8 @@ export function exportElementsToSvg(
           : el.type === 'cylinder'
           ? b.y + b.height * 0.56
           : b.y + b.height / 2;
-        const tx = isLine
-          ? (el.points![0].x + el.points![1].x) / 2
+        const tx = isLine && connLabel
+          ? connLabel.x
           : el.textAlign === 'left'
           ? b.x + 12
           : el.textAlign === 'right'
@@ -1203,7 +1654,7 @@ export function exportElementsToSvg(
     .join('\n  ');
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <rect width="100%" height="100%" fill="${style.fill}" />
+  ${includeBackground ? `<rect width="100%" height="100%" fill="${style.fill}" />` : ''}
   <g transform="translate(${pan.x.toFixed(2)}, ${pan.y.toFixed(2)}) scale(${zoom.toFixed(4)})">
   ${itemsSvg}
   </g>

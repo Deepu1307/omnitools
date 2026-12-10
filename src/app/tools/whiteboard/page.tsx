@@ -65,17 +65,33 @@ import {
   AlignCenterHorizontal,
   AlignEndHorizontal,
   Pointer,
+  Lock,
+  Unlock,
+  Group,
+  Ungroup,
+  ChevronsUp,
+  ChevronsDown,
+  Code2,
+  Presentation,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  EyeOff,
   X,
 } from 'lucide-react';
-import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
+import DiagramCodeModal from '@/components/whiteboard/DiagramCodeModal';
+import ExportModal from '@/components/whiteboard/ExportModal';
 import {
   ToolType,
   CanvasBg,
   StrokeStyle,
   FontFamilyChoice,
   TextAlignChoice,
+  ConnectorRoute,
+  RenderStyle,
+  AnchorSide,
   Point,
   SceneElement,
   DIAGRAM_ICONS,
@@ -83,12 +99,14 @@ import {
   FONT_FAMILY_MAP,
   normalizeBounds,
   getSceneContentBounds,
+  getElementAnchors,
+  findNearestAnchor,
+  syncBoundConnectors,
   hitTestElement,
   moveElement,
   drawElement,
   drawSelectionOverlay,
   drawBoardBackground,
-  exportElementsToSvg,
   createStarterTemplate,
 } from '@/lib/whiteboardScene';
 
@@ -135,7 +153,11 @@ export default function WhiteboardPage() {
 
   // Workspace UI states
   const [isMaximized, setIsMaximized] = useState(false);
+  const [isZenMode, setIsZenMode] = useState(false);
+  const [isPresenting, setIsPresenting] = useState(false);
+  const [activeSlideIndex, setActiveSlideIndex] = useState(0);
   const [canvasBg, setCanvasBg] = useState<CanvasBg>('white');
+  const [boardRenderStyle, setBoardRenderStyle] = useState<RenderStyle>('clean');
   const [snapToGrid, setSnapToGrid] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Point>({ x: 0, y: 0 });
@@ -146,6 +168,7 @@ export default function WhiteboardPage() {
   const [fillColor, setFillColor] = useState('transparent');
   const [strokeWidth, setStrokeWidth] = useState(3);
   const [strokeStyle, setStrokeStyle] = useState<StrokeStyle>('solid');
+  const [routeType, setRouteType] = useState<ConnectorRoute>('straight');
   const [opacity, setOpacity] = useState(1);
   const [fontFamily, setFontFamily] = useState<FontFamilyChoice>('sans');
   const [fontSize, setFontSize] = useState<number>(18);
@@ -153,11 +176,18 @@ export default function WhiteboardPage() {
   const [fontStyle, setFontStyle] = useState<'normal' | 'italic'>('normal');
   const [textAlign, setTextAlign] = useState<TextAlignChoice>('center');
   const [selectedIconName, setSelectedIconName] = useState('server');
+  const [iconQuery, setIconQuery] = useState('');
+  const iconSearchRef = useRef<HTMLInputElement>(null);
 
-  // Popovers
+  // Popovers & Modals
   const [showMoreShapes, setShowMoreShapes] = useState(false);
   const [showIconPicker, setShowIconPicker] = useState(false);
   const [showTemplates, setShowTemplates] = useState(false);
+  const [showCodeModal, setShowCodeModal] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+
+  // Anchor hover indicator when drawing/dragging connector endpoints
+  const [hoveredAnchor, setHoveredAnchor] = useState<{ elementId: string; anchor: AnchorSide; point: Point } | null>(null);
 
   // Scene graph + Undo/Redo history
   const [elements, setElements] = useState<SceneElement[]>([]);
@@ -210,6 +240,7 @@ export default function WhiteboardPage() {
           setHistoryIndex(0);
         }
         if (parsed.canvasBg) setCanvasBg(parsed.canvasBg);
+        if (parsed.boardRenderStyle) setBoardRenderStyle(parsed.boardRenderStyle);
       }
     } catch {}
     setStorageHydrated(true);
@@ -219,9 +250,9 @@ export default function WhiteboardPage() {
   useEffect(() => {
     if (!storageHydrated) return;
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ elements, canvasBg }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ elements, canvasBg, boardRenderStyle }));
     } catch {}
-  }, [elements, canvasBg, storageHydrated]);
+  }, [elements, canvasBg, boardRenderStyle, storageHydrated]);
 
   // Laser animation loop
   useEffect(() => {
@@ -274,9 +305,11 @@ export default function WhiteboardPage() {
 
   const handleDeleteSelected = useCallback(() => {
     if (selectedIds.length === 0) return;
-    const idSet = new Set(selectedIds);
-    commitHistory(elements.filter((e) => !idSet.has(e.id)));
-    setSelectedIds([]);
+    const lockedSet = new Set(elements.filter((e) => e.locked).map((e) => e.id));
+    const removable = new Set(selectedIds.filter((id) => !lockedSet.has(id)));
+    if (removable.size === 0) return;
+    commitHistory(elements.filter((e) => !removable.has(e.id)));
+    setSelectedIds((prev) => prev.filter((id) => !removable.has(id)));
     setEditingId(null);
   }, [selectedIds, elements, commitHistory]);
 
@@ -287,7 +320,7 @@ export default function WhiteboardPage() {
       .filter((e) => idSet.has(e.id))
       .map((e) =>
         moveElement(
-          { ...e, id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}` },
+          { ...e, id: `el_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, locked: false, groupId: undefined },
           24,
           24
         )
@@ -296,7 +329,7 @@ export default function WhiteboardPage() {
     setSelectedIds(copies.map((c) => c.id));
   }, [selectedIds, elements, commitHistory]);
 
-  const handleBringForward = () => {
+  const handleBringForward = useCallback(() => {
     if (selectedIds.length !== 1) return;
     const idx = elements.findIndex((e) => e.id === selectedIds[0]);
     if (idx === -1 || idx === elements.length - 1) return;
@@ -304,9 +337,9 @@ export default function WhiteboardPage() {
     const [item] = next.splice(idx, 1);
     next.splice(idx + 1, 0, item);
     commitHistory(next);
-  };
+  }, [selectedIds, elements, commitHistory]);
 
-  const handleSendBackward = () => {
+  const handleSendBackward = useCallback(() => {
     if (selectedIds.length !== 1) return;
     const idx = elements.findIndex((e) => e.id === selectedIds[0]);
     if (idx <= 0) return;
@@ -314,12 +347,49 @@ export default function WhiteboardPage() {
     const [item] = next.splice(idx, 1);
     next.splice(idx - 1, 0, item);
     commitHistory(next);
-  };
+  }, [selectedIds, elements, commitHistory]);
+
+  const handleBringToFront = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    const rest = elements.filter((e) => !idSet.has(e.id));
+    const chosen = elements.filter((e) => idSet.has(e.id));
+    commitHistory([...rest, ...chosen]);
+  }, [selectedIds, elements, commitHistory]);
+
+  const handleSendToBack = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    const chosen = elements.filter((e) => idSet.has(e.id));
+    const rest = elements.filter((e) => !idSet.has(e.id));
+    commitHistory([...chosen, ...rest]);
+  }, [selectedIds, elements, commitHistory]);
+
+  const handleToggleLockSelected = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    const allLocked = elements.filter((e) => idSet.has(e.id)).every((e) => e.locked);
+    commitHistory(elements.map((e) => (idSet.has(e.id) ? { ...e, locked: !allLocked } : e)));
+  }, [selectedIds, elements, commitHistory]);
+
+  const handleGroupSelected = useCallback(() => {
+    if (selectedIds.length < 2) return;
+    const idSet = new Set(selectedIds);
+    const gid = `grp_${Date.now()}`;
+    commitHistory(elements.map((e) => (idSet.has(e.id) ? { ...e, groupId: gid } : e)));
+  }, [selectedIds, elements, commitHistory]);
+
+  const handleUngroupSelected = useCallback(() => {
+    if (selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+    commitHistory(elements.map((e) => (idSet.has(e.id) ? { ...e, groupId: undefined } : e)));
+  }, [selectedIds, elements, commitHistory]);
 
   const handleAlignSelected = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom') => {
     if (selectedIds.length < 2) return;
     const idSet = new Set(selectedIds);
-    const targets = elements.filter((e) => idSet.has(e.id));
+    const targets = elements.filter((e) => idSet.has(e.id) && !e.locked);
+    if (targets.length < 2) return;
     const boundsList = targets.map((t) => ({ id: t.id, b: normalizeBounds(t) }));
     const minX = Math.min(...boundsList.map((x) => x.b.x));
     const maxRight = Math.max(...boundsList.map((x) => x.b.x + x.b.width));
@@ -328,8 +398,8 @@ export default function WhiteboardPage() {
     const centerX = (minX + maxRight) / 2;
     const centerY = (minY + maxBottom) / 2;
 
-    const next = elements.map((el) => {
-      if (!idSet.has(el.id)) return el;
+    const moved = elements.map((el) => {
+      if (!idSet.has(el.id) || el.locked) return el;
       const b = normalizeBounds(el);
       if (mode === 'left') return moveElement(el, minX - b.x, 0);
       if (mode === 'centerX') return moveElement(el, centerX - (b.x + b.width / 2), 0);
@@ -338,8 +408,61 @@ export default function WhiteboardPage() {
       if (mode === 'centerY') return moveElement(el, 0, centerY - (b.y + b.height / 2));
       return moveElement(el, 0, maxBottom - (b.y + b.height));
     });
-    commitHistory(next);
+    commitHistory(syncBoundConnectors(moved));
   };
+
+  const slidesList = elements.filter((e) => e.type === 'slide');
+
+  const focusSlide = useCallback((slideEl: SceneElement) => {
+    const container = containerRef.current;
+    if (!container) return;
+    const b = normalizeBounds(slideEl);
+    const cw = container.clientWidth || 960;
+    const ch = container.clientHeight || 600;
+    const pad = 28;
+    const sc = Math.max(0.25, Math.min(2.2, Math.min((cw - pad * 2) / b.width, (ch - pad * 2) / b.height)));
+    setZoom(sc);
+    setPan({ x: cw / 2 - (b.x + b.width / 2) * sc, y: ch / 2 - (b.y + b.height / 2) * sc });
+  }, []);
+
+  const handleAddSlide = useCallback(() => {
+    const existingCount = elements.filter((e) => e.type === 'slide').length;
+    const lastSlide = elements.filter((e) => e.type === 'slide').slice(-1)[0];
+    const x = lastSlide ? lastSlide.x + lastSlide.width + 64 : 60;
+    const y = lastSlide ? lastSlide.y : 60;
+    const slideEl: SceneElement = {
+      id: `slide_${Date.now()}`,
+      type: 'slide',
+      x,
+      y,
+      width: 800,
+      height: 450,
+      strokeColor: '#4f46e5',
+      fillColor: 'transparent',
+      strokeWidth: 2,
+      strokeStyle: 'dashed',
+      opacity: 1,
+      text: `Slide ${existingCount + 1}`,
+      fontFamily: 'sans',
+      fontWeight: 'bold',
+    };
+    const next = [...elements, slideEl];
+    commitHistory(next);
+    setSelectedIds([slideEl.id]);
+    setCurrentTool('select');
+    focusSlide(slideEl);
+  }, [elements, commitHistory, focusSlide]);
+
+  const handleStartPresentation = useCallback(() => {
+    const slides = elements.filter((e) => e.type === 'slide');
+    if (slides.length === 0) return;
+    setIsPresenting(true);
+    setIsMaximized(true);
+    setActiveSlideIndex(0);
+    setSelectedIds([]);
+    setCurrentTool('laser');
+    setTimeout(() => focusSlide(slides[0]), 60);
+  }, [elements, focusSlide]);
 
   // Zoom helpers (centered on viewport center or cursor)
   const applyZoom = useCallback(
@@ -501,11 +624,79 @@ export default function WhiteboardPage() {
         return;
       }
       if (e.key === 'Escape') {
-        if (selectedIds.length > 0) setSelectedIds([]);
+        if (showCodeModal) setShowCodeModal(false);
+        else if (showExportModal) setShowExportModal(false);
+        else if (isPresenting) {
+          setIsPresenting(false);
+          setIsMaximized(false);
+        } else if (isZenMode) {
+          setIsZenMode(false);
+          setIsMaximized(false);
+        } else if (selectedIds.length > 0) setSelectedIds([]);
         else if (isMaximized) setIsMaximized(false);
         setShowMoreShapes(false);
         setShowIconPicker(false);
         setShowTemplates(false);
+        return;
+      }
+
+      if (isPresenting && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        const slides = elements.filter((el) => el.type === 'slide');
+        if (slides.length > 0) {
+          e.preventDefault();
+          const nextIdx =
+            e.key === 'ArrowRight'
+              ? Math.min(slides.length - 1, activeSlideIndex + 1)
+              : Math.max(0, activeSlideIndex - 1);
+          setActiveSlideIndex(nextIdx);
+          focusSlide(slides[nextIdx]);
+        }
+        return;
+      }
+
+      if (e.altKey && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        setIsZenMode((v) => {
+          const next = !v;
+          setIsMaximized(next);
+          return next;
+        });
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'e') {
+        e.preventDefault();
+        setShowCodeModal((v) => !v);
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'g') {
+        e.preventDefault();
+        if (e.shiftKey) handleUngroupSelected();
+        else handleGroupSelected();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
+        e.preventDefault();
+        handleToggleLockSelected();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === ']') {
+        e.preventDefault();
+        if (e.shiftKey) handleBringToFront();
+        else handleBringForward();
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === '[') {
+        e.preventDefault();
+        if (e.shiftKey) handleSendToBack();
+        else handleSendBackward();
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        setShowIconPicker(true);
+        setShowMoreShapes(false);
+        setShowTemplates(false);
+        setTimeout(() => iconSearchRef.current?.focus(), 40);
         return;
       }
 
@@ -539,7 +730,7 @@ export default function WhiteboardPage() {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [editingId, selectedIds, elements, isMaximized, zoom, handleUndo, handleRedo, handleDeleteSelected, handleDuplicateSelected, applyZoom]);
+  }, [editingId, selectedIds, elements, isMaximized, isZenMode, isPresenting, activeSlideIndex, showCodeModal, showExportModal, zoom, handleUndo, handleRedo, handleDeleteSelected, handleDuplicateSelected, handleGroupSelected, handleUngroupSelected, handleToggleLockSelected, handleBringForward, handleSendBackward, handleBringToFront, handleSendToBack, focusSlide, applyZoom]);
 
   useEffect(() => {
     if (typeof document !== 'undefined') {
@@ -582,14 +773,33 @@ export default function WhiteboardPage() {
     ctx.scale(zoom, zoom);
 
     const ordered = [
-      ...elements.filter((e) => e.type === 'frame'),
-      ...elements.filter((e) => e.type !== 'frame'),
+      ...elements.filter((e) => e.type === 'frame' || e.type === 'slide'),
+      ...elements.filter((e) => e.type !== 'frame' && e.type !== 'slide'),
     ];
     for (const el of ordered) {
-      drawElement(ctx, el, isDarkBoard, renderCanvas);
+      drawElement(ctx, el, isDarkBoard, renderCanvas, boardRenderStyle);
     }
     if (draftElement) {
-      drawElement(ctx, draftElement, isDarkBoard, renderCanvas);
+      drawElement(ctx, draftElement, isDarkBoard, renderCanvas, boardRenderStyle);
+    }
+
+    // Visual anchor ports when hovered by a connector tool or resizing connector
+    if (hoveredAnchor) {
+      const targetEl = elements.find((el) => el.id === hoveredAnchor.elementId);
+      if (targetEl) {
+        for (const a of getElementAnchors(targetEl)) {
+          const isActive = a.anchor === hoveredAnchor.anchor;
+          ctx.save();
+          ctx.fillStyle = isActive ? '#4f46e5' : '#ffffff';
+          ctx.strokeStyle = '#4f46e5';
+          ctx.lineWidth = 2 / zoom;
+          ctx.beginPath();
+          ctx.arc(a.point.x, a.point.y, (isActive ? 6.5 : 4.5) / zoom, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
     }
 
     // Selection highlights
@@ -643,7 +853,7 @@ export default function WhiteboardPage() {
 
     ctx.restore();
     ctx.restore();
-  }, [elements, draftElement, selectedIds, marqueeBox, editingId, canvasBg, pan, zoom, isDarkBoard, laserTick]);
+  }, [elements, draftElement, selectedIds, marqueeBox, editingId, canvasBg, boardRenderStyle, hoveredAnchor, pan, zoom, isDarkBoard, laserTick]);
 
   useEffect(() => {
     renderCanvas();
@@ -774,10 +984,10 @@ export default function WhiteboardPage() {
       return;
     }
 
-    // Object Eraser
+    // Object Eraser (skips locked objects)
     if (currentTool === 'eraser') {
       interactionRef.current = { ...interactionRef.current, mode: 'erasing', startWorld: world, startScreen: screen };
-      const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
+      const hit = [...elements].reverse().find((el) => !el.locked && hitTestElement(world.x, world.y, el));
       if (hit) {
         commitHistory(elements.filter((el) => el.id !== hit.id));
         setSelectedIds((prev) => prev.filter((id) => id !== hit.id));
@@ -787,7 +997,7 @@ export default function WhiteboardPage() {
 
     // Select Mode
     if (currentTool === 'select') {
-      if (primarySelected) {
+      if (primarySelected && !primarySelected.locked) {
         const handle = detectResizeHandle(world.x, world.y, primarySelected);
         if (handle) {
           interactionRef.current = {
@@ -803,10 +1013,10 @@ export default function WhiteboardPage() {
         }
       }
 
-      // Check non-frame elements first, then frames
+      // Check non-frame elements first, then frames & slides
       const orderedHitList = [
-        ...[...elements.filter((el) => el.type !== 'frame')].reverse(),
-        ...[...elements.filter((el) => el.type === 'frame')].reverse(),
+        ...[...elements.filter((el) => el.type !== 'frame' && el.type !== 'slide')].reverse(),
+        ...[...elements.filter((el) => el.type === 'frame' || el.type === 'slide')].reverse(),
       ];
       const hit = orderedHitList.find((el) => hitTestElement(world.x, world.y, el));
 
@@ -818,18 +1028,23 @@ export default function WhiteboardPage() {
             : [...selectedIds, hit.id];
           setSelectedIds(nextSel);
         } else if (!selectedIds.includes(hit.id)) {
-          nextSel = [hit.id];
+          if (hit.groupId) {
+            nextSel = elements.filter((el) => el.groupId === hit.groupId).map((el) => el.id);
+          } else {
+            nextSel = [hit.id];
+          }
           setSelectedIds(nextSel);
         }
         const selSet = new Set(nextSel);
+        const movable = elements.filter((el) => selSet.has(el.id) && !el.locked);
         interactionRef.current = {
           ...interactionRef.current,
-          mode: 'moving',
+          mode: movable.length > 0 ? 'moving' : 'idle',
           startWorld: world,
           startScreen: screen,
           startPan: pan,
           handle: null,
-          originalElements: elements.filter((el) => selSet.has(el.id)),
+          originalElements: movable,
         };
       } else {
         setSelectedIds([]);
@@ -923,17 +1138,16 @@ export default function WhiteboardPage() {
         opacity: currentTool === 'highlighter' ? 0.35 : opacity,
       };
     } else if (currentTool === 'line' || currentTool === 'arrow' || currentTool === 'double_arrow') {
+      const startSnap = findNearestAnchor(world.x, world.y, elements);
+      const startPt = startSnap ? startSnap.point : { x: sx, y: sy };
       initialDraft = {
         id,
         type: currentTool,
-        x: sx,
-        y: sy,
+        x: startPt.x,
+        y: startPt.y,
         width: 0,
         height: 0,
-        points: [
-          { x: sx, y: sy },
-          { x: sx, y: sy },
-        ],
+        points: [startPt, startPt],
         strokeColor,
         fillColor: 'transparent',
         strokeWidth,
@@ -941,6 +1155,8 @@ export default function WhiteboardPage() {
         opacity,
         fontFamily,
         fontSize: Math.max(12, Math.min(18, fontSize)),
+        routeType,
+        startBinding: startSnap ? { elementId: startSnap.element.id, anchor: startSnap.anchor } : undefined,
       };
     } else {
       initialDraft = {
@@ -951,9 +1167,14 @@ export default function WhiteboardPage() {
         width: 0,
         height: 0,
         strokeColor,
-        fillColor: currentTool === 'frame' && fillColor === 'transparent' ? 'rgba(99,102,241,0.03)' : fillColor,
+        fillColor:
+          (currentTool === 'frame' || currentTool === 'slide') && fillColor === 'transparent'
+            ? currentTool === 'slide'
+              ? 'transparent'
+              : 'rgba(99,102,241,0.03)'
+            : fillColor,
         strokeWidth,
-        strokeStyle: currentTool === 'frame' ? 'dashed' : strokeStyle,
+        strokeStyle: currentTool === 'frame' || currentTool === 'slide' ? 'dashed' : strokeStyle,
         opacity,
         fontFamily,
         fontSize: Math.min(22, fontSize),
@@ -966,6 +1187,8 @@ export default function WhiteboardPage() {
             ? DIAGRAM_ICONS.find((i) => i.id === selectedIconName)?.label
             : currentTool === 'frame'
             ? 'Zone / Group'
+            : currentTool === 'slide'
+            ? `Slide ${slidesList.length + 1}`
             : undefined,
       };
     }
@@ -985,9 +1208,18 @@ export default function WhiteboardPage() {
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const state = interactionRef.current;
-    if (state.mode === 'idle') return;
-
     const { world, screen } = screenToWorld(e.clientX, e.clientY);
+
+    const isConnectorTool = currentTool === 'line' || currentTool === 'arrow' || currentTool === 'double_arrow';
+    if (state.mode === 'idle') {
+      if (isConnectorTool) {
+        const snapPt = findNearestAnchor(world.x, world.y, elements);
+        setHoveredAnchor(snapPt ? { elementId: snapPt.element.id, anchor: snapPt.anchor, point: snapPt.point } : null);
+      } else if (hoveredAnchor) {
+        setHoveredAnchor(null);
+      }
+      return;
+    }
 
     if (state.mode === 'laser') {
       laserTrailRef.current.push({ x: world.x, y: world.y, t: Date.now() });
@@ -1004,7 +1236,7 @@ export default function WhiteboardPage() {
     }
 
     if (state.mode === 'erasing') {
-      const hit = [...elements].reverse().find((el) => hitTestElement(world.x, world.y, el));
+      const hit = [...elements].reverse().find((el) => !el.locked && hitTestElement(world.x, world.y, el));
       if (hit) commitHistory(elements.filter((el) => el.id !== hit.id));
       return;
     }
@@ -1013,7 +1245,7 @@ export default function WhiteboardPage() {
       const dx = snap(world.x - state.startWorld.x);
       const dy = snap(world.y - state.startWorld.y);
       const movedMap = new Map(state.originalElements.map((orig) => [orig.id, moveElement(orig, dx, dy)]));
-      setElements((prev) => prev.map((el) => movedMap.get(el.id) || el));
+      setElements((prev) => syncBoundConnectors(prev.map((el) => movedMap.get(el.id) || el)));
       return;
     }
 
@@ -1034,11 +1266,24 @@ export default function WhiteboardPage() {
 
       if ((orig.type === 'line' || orig.type === 'arrow' || orig.type === 'double_arrow') && orig.points && orig.points.length >= 2) {
         const [p1, p2] = orig.points;
-        const nextPts =
-          state.handle === 'p1' || state.handle === 'nw' || state.handle === 'sw'
-            ? [{ x: wx, y: wy }, p2]
-            : [p1, { x: wx, y: wy }];
-        setElements((prev) => prev.map((el) => (el.id === orig.id ? { ...el, points: nextPts } : el)));
+        const movingStart = state.handle === 'p1' || state.handle === 'nw' || state.handle === 'sw';
+        const anchorSnap = findNearestAnchor(world.x, world.y, elements, [orig.id]);
+        setHoveredAnchor(anchorSnap ? { elementId: anchorSnap.element.id, anchor: anchorSnap.anchor, point: anchorSnap.point } : null);
+        const snapPt = anchorSnap ? anchorSnap.point : { x: wx, y: wy };
+        const binding = anchorSnap ? { elementId: anchorSnap.element.id, anchor: anchorSnap.anchor } : undefined;
+        const nextPts = movingStart ? [snapPt, p2] : [p1, snapPt];
+        setElements((prev) =>
+          prev.map((el) =>
+            el.id === orig.id
+              ? {
+                  ...el,
+                  points: nextPts,
+                  startBinding: movingStart ? binding : el.startBinding,
+                  endBinding: movingStart ? el.endBinding : binding,
+                }
+              : el
+          )
+        );
         return;
       }
 
@@ -1062,8 +1307,10 @@ export default function WhiteboardPage() {
       }
 
       setElements((prev) =>
-        prev.map((el) =>
-          el.id === orig.id ? { ...el, x: left, y: top, width: right - left, height: bottom - top } : el
+        syncBoundConnectors(
+          prev.map((el) =>
+            el.id === orig.id ? { ...el, x: left, y: top, width: right - left, height: bottom - top } : el
+          )
         )
       );
       return;
@@ -1076,9 +1323,14 @@ export default function WhiteboardPage() {
           points: [...(draftElement.points || []), { x: world.x, y: world.y }],
         });
       } else if (draftElement.type === 'line' || draftElement.type === 'arrow' || draftElement.type === 'double_arrow') {
-        const ex = snap(world.x);
-        const ey = snap(world.y);
-        setDraftElement({ ...draftElement, points: [state.startWorld, { x: ex, y: ey }] });
+        const endSnap = findNearestAnchor(world.x, world.y, elements);
+        setHoveredAnchor(endSnap ? { elementId: endSnap.element.id, anchor: endSnap.anchor, point: endSnap.point } : null);
+        const endPt = endSnap ? endSnap.point : { x: snap(world.x), y: snap(world.y) };
+        setDraftElement({
+          ...draftElement,
+          points: [draftElement.points?.[0] || state.startWorld, endPt],
+          endBinding: endSnap ? { elementId: endSnap.element.id, anchor: endSnap.anchor } : undefined,
+        });
       } else {
         const ex = snap(world.x);
         const ey = snap(world.y);
@@ -1096,8 +1348,9 @@ export default function WhiteboardPage() {
     if (state.mode === 'idle') return;
     canvasRef.current?.releasePointerCapture(e.pointerId);
 
+    setHoveredAnchor(null);
     if (state.mode === 'moving' || state.mode === 'resizing') {
-      commitHistory(elements);
+      commitHistory(syncBoundConnectors(elements));
     } else if (state.mode === 'marquee') {
       if (marqueeBox && marqueeBox.w > 6 && marqueeBox.h > 6) {
         const matched = elements.filter((el) => {
@@ -1125,8 +1378,10 @@ export default function WhiteboardPage() {
         b.width < 12 &&
         b.height < 12
       ) {
-        const defaultW = finalized.type === 'icon' ? 92 : finalized.type === 'frame' ? 320 : 140;
-        const defaultH = finalized.type === 'icon' ? 84 : finalized.type === 'frame' ? 200 : 80;
+        const defaultW =
+          finalized.type === 'icon' ? 92 : finalized.type === 'slide' ? 800 : finalized.type === 'frame' ? 320 : 140;
+        const defaultH =
+          finalized.type === 'icon' ? 84 : finalized.type === 'slide' ? 450 : finalized.type === 'frame' ? 200 : 80;
         finalized = {
           ...finalized,
           x: finalized.x - defaultW / 2,
@@ -1205,78 +1460,8 @@ export default function WhiteboardPage() {
     setShowTemplates(false);
   };
 
-  const getExportCanvas = () => {
-    const container = containerRef.current;
-    const width = Math.max(container?.clientWidth || 1000, 1000);
-    const height = Math.max(container?.clientHeight || 640, 640);
-    const scale = 2;
-
-    const exportCanvas = document.createElement('canvas');
-    exportCanvas.width = width * scale;
-    exportCanvas.height = height * scale;
-    const ctx = exportCanvas.getContext('2d');
-    if (!ctx) return null;
-
-    ctx.scale(scale, scale);
-    drawBoardBackground(ctx, width, height, canvasBg, pan, zoom);
-    ctx.save();
-    ctx.translate(pan.x, pan.y);
-    ctx.scale(zoom, zoom);
-    const ordered = [
-      ...elements.filter((e) => e.type === 'frame'),
-      ...elements.filter((e) => e.type !== 'frame'),
-    ];
-    for (const el of ordered) {
-      drawElement(ctx, el, isDarkBoard);
-    }
-    ctx.restore();
-    return { exportCanvas, width, height };
-  };
-
-  const handleExportPng = () => {
-    const res = getExportCanvas();
-    if (!res) return;
-    const a = document.createElement('a');
-    a.href = res.exportCanvas.toDataURL('image/png');
-    a.download = `localkit-diagram-${Date.now()}.png`;
-    a.click();
-  };
-
-  const handleExportSvg = () => {
-    const container = containerRef.current;
-    const width = container?.clientWidth || 1000;
-    const height = container?.clientHeight || 620;
-    const svgText = exportElementsToSvg(elements, canvasBg, width, height, pan, zoom);
-    const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `localkit-diagram-${Date.now()}.svg`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  };
-
-  const handleExportPdf = async () => {
-    const res = getExportCanvas();
-    if (!res) return;
-    const dataUrl = res.exportCanvas.toDataURL('image/png');
-    const pngBytes = await fetch(dataUrl).then((r) => r.arrayBuffer());
-    const pdfDoc = await PDFDocument.create();
-    const page = pdfDoc.addPage([res.width, res.height]);
-    const embedded = await pdfDoc.embedPng(pngBytes);
-    page.drawImage(embedded, { x: 0, y: 0, width: res.width, height: res.height });
-    const pdfBytes = await pdfDoc.save();
-    const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `localkit-diagram-${Date.now()}.pdf`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 4000);
-  };
-
   const handleSaveJson = () => {
-    const blob = new Blob([JSON.stringify({ version: 2, canvasBg, elements }, null, 2)], {
+    const blob = new Blob([JSON.stringify({ version: 2, canvasBg, boardRenderStyle, elements }, null, 2)], {
       type: 'application/json',
     });
     const url = URL.createObjectURL(blob);
@@ -1417,6 +1602,38 @@ export default function WhiteboardPage() {
 
           <button
             type="button"
+            onClick={() => setShowCodeModal(true)}
+            title="Diagram as Code / Mermaid Importer (Ctrl+E)"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
+          >
+            <Code2 className="w-3.5 h-3.5 text-indigo-600" />
+            <span>Code</span>
+          </button>
+
+          {slidesList.length > 0 ? (
+            <button
+              type="button"
+              onClick={handleStartPresentation}
+              title="Present Slide Deck"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs cursor-pointer"
+            >
+              <Presentation className="w-3.5 h-3.5" />
+              <span>Present ({slidesList.length})</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleAddSlide}
+              title="Add 16:9 Presentation Slide Frame"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
+            >
+              <Presentation className="w-3.5 h-3.5 text-amber-600" />
+              <span className="hidden sm:inline">+ Slide</span>
+            </button>
+          )}
+
+          <button
+            type="button"
             onClick={handleSaveJson}
             title="Save Editable Board JSON"
             className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
@@ -1439,27 +1656,12 @@ export default function WhiteboardPage() {
 
           <button
             type="button"
-            onClick={handleExportPng}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
+            onClick={() => setShowExportModal(true)}
+            title="Export High-DPI PNG / SVG / PDF / Slides"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5 text-slate-500" />
-            <span>PNG</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportSvg}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold shadow-2xs cursor-pointer"
-          >
-            <FileCode2 className="w-3.5 h-3.5 text-emerald-600" />
-            <span>SVG</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleExportPdf}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>PDF</span>
+            <Download className="w-3.5 h-3.5" />
+            <span>Export</span>
           </button>
           <button
             type="button"
@@ -1490,7 +1692,8 @@ export default function WhiteboardPage() {
               }`
         }
       >
-        {/* PRIMARY TOOLBAR */}
+        {/* PRIMARY TOOLBAR (hidden in Zen / Presentation Mode) */}
+        {!isZenMode && !isPresenting && (
         <div
           className={`p-2 sm:p-2.5 border-b flex items-center lg:flex-wrap gap-1.5 sm:gap-2 shrink-0 overflow-x-auto lg:overflow-visible no-scrollbar transition-colors ${
             isDarkBoard
@@ -1640,9 +1843,24 @@ export default function WhiteboardPage() {
             <button onClick={() => handleBgChange('dark')} title="Obsidian Dark Mode" className={toolBtnClass(canvasBg === 'dark')}>
               <Moon className="w-4 h-4" />
             </button>
+            <div className={dividerClass} />
+            <button
+              type="button"
+              onClick={() => setBoardRenderStyle((s) => (s === 'clean' ? 'sketch' : 'clean'))}
+              title="Toggle Clean CAD vs Hand-Drawn Sketch Style"
+              className={`px-2 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                boardRenderStyle === 'sketch'
+                  ? 'bg-amber-500 text-white shadow-2xs'
+                  : isDarkBoard
+                  ? 'text-slate-300 hover:bg-slate-700'
+                  : 'text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {boardRenderStyle === 'sketch' ? 'Sketch' : 'Clean'}
+            </button>
           </div>
 
-          {/* History, Clear, Maximize */}
+          {/* History, Clear, Zen, Maximize */}
           <div className={groupClass}>
             <button
               onClick={handleUndo}
@@ -1672,6 +1890,16 @@ export default function WhiteboardPage() {
               <Trash2 className="w-4 h-4" />
             </button>
             <button
+              onClick={() => {
+                setIsZenMode(true);
+                setIsMaximized(true);
+              }}
+              title="Zen Distraction-Free Mode (Alt+Z)"
+              className={toolBtnClass(isZenMode)}
+            >
+              <EyeOff className="w-4 h-4" />
+            </button>
+            <button
               onClick={() => setIsMaximized(!isMaximized)}
               title={isMaximized ? 'Exit Fullscreen (Esc)' : 'Fullscreen Studio'}
               className={toolBtnClass(isMaximized)}
@@ -1680,8 +1908,10 @@ export default function WhiteboardPage() {
             </button>
           </div>
         </div>
+        )}
 
-        {/* CONTEXTUAL STYLE & TEXT/FONT BAR */}
+        {/* CONTEXTUAL STYLE & TEXT/FONT BAR (hidden in Zen / Presentation Mode) */}
+        {!isZenMode && !isPresenting && (
         <div
           className={`px-3 py-2 border-b flex flex-col gap-2 text-xs transition-colors shrink-0 ${
             isDarkBoard
@@ -1811,6 +2041,38 @@ export default function WhiteboardPage() {
                 />
                 <span className="font-mono text-[11px] font-bold w-8">{Math.round(activeOpacity * 100)}%</span>
               </div>
+              {(currentTool === 'arrow' ||
+                currentTool === 'double_arrow' ||
+                currentTool === 'line' ||
+                primarySelected?.type === 'arrow' ||
+                primarySelected?.type === 'double_arrow' ||
+                primarySelected?.type === 'line') && (
+                <div className="flex items-center gap-1 ml-1">
+                  <span className="text-[10px] font-bold uppercase opacity-60">Route:</span>
+                  {(['straight', 'elbow', 'curved'] as const).map((rt) => {
+                    const activeRt = primarySelected?.routeType || routeType;
+                    return (
+                      <button
+                        key={rt}
+                        type="button"
+                        onClick={() => {
+                          setRouteType(rt);
+                          if (selectedIds.length > 0) updateSelectedStyle({ routeType: rt });
+                        }}
+                        className={`px-2 h-6 rounded text-[11px] font-bold capitalize border cursor-pointer ${
+                          activeRt === rt
+                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            : isDarkBoard
+                            ? 'bg-slate-800 border-slate-700 text-slate-300'
+                            : 'bg-slate-50 border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        {rt}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
 
@@ -1980,6 +2242,7 @@ export default function WhiteboardPage() {
                   </div>
                 )}
                 {primarySelected &&
+                  !primarySelected.locked &&
                   primarySelected.type !== 'pen' &&
                   primarySelected.type !== 'chalk' &&
                   primarySelected.type !== 'highlighter' &&
@@ -1992,6 +2255,46 @@ export default function WhiteboardPage() {
                       Edit Text
                     </button>
                   )}
+                {selectedIds.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleGroupSelected}
+                      title="Group Elements (Ctrl+G)"
+                      className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                    >
+                      <Group className="w-3.5 h-3.5" />
+                    </button>
+                    {elements.some((e) => selectedIds.includes(e.id) && e.groupId) && (
+                      <button
+                        type="button"
+                        onClick={handleUngroupSelected}
+                        title="Ungroup (Ctrl+Shift+G)"
+                        className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                      >
+                        <Ungroup className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleToggleLockSelected}
+                  title="Lock / Unlock (Ctrl+Shift+L)"
+                  className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${
+                    elements.filter((e) => selectedIds.includes(e.id)).every((e) => e.locked)
+                      ? 'bg-amber-500 text-white border-amber-500'
+                      : isDarkBoard
+                      ? 'border-slate-700 hover:bg-slate-800'
+                      : 'border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {elements.filter((e) => selectedIds.includes(e.id)).every((e) => e.locked) ? (
+                    <Unlock className="w-3.5 h-3.5" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5" />
+                  )}
+                </button>
                 <button
                   type="button"
                   onClick={handleDuplicateSelected}
@@ -2000,26 +2303,40 @@ export default function WhiteboardPage() {
                 >
                   <Copy className="w-3.5 h-3.5" />
                 </button>
-                {selectedIds.length === 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={handleBringForward}
-                      title="Bring Forward"
-                      className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                    >
-                      <ArrowUp className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleSendBackward}
-                      title="Send Backward"
-                      className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                    >
-                      <ArrowDown className="w-3.5 h-3.5" />
-                    </button>
-                  </>
-                )}
+                <div className={`inline-flex h-7 rounded-lg border overflow-hidden ${isDarkBoard ? 'border-slate-700' : 'border-slate-200'}`}>
+                  <button
+                    type="button"
+                    onClick={handleBringToFront}
+                    title="Bring to Front (Ctrl+Shift+])"
+                    className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                  >
+                    <ChevronsUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleBringForward}
+                    title="Bring Forward (Ctrl+])"
+                    className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                  >
+                    <ArrowUp className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendBackward}
+                    title="Send Backward (Ctrl+[)"
+                    className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                  >
+                    <ArrowDown className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSendToBack}
+                    title="Send to Back (Ctrl+Shift+[)"
+                    className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                  >
+                    <ChevronsDown className="w-3.5 h-3.5" />
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={handleDeleteSelected}
@@ -2031,11 +2348,12 @@ export default function WhiteboardPage() {
               </div>
             ) : (
               <span className="hidden lg:inline text-[11px] opacity-55">
-                Double-click any shape or arrow to edit label • Drag box to multi-select
+                Press <strong>/</strong> for Icons • <strong>Ctrl+E</strong> Diagram Code • <strong>Alt+Z</strong> Zen Mode
               </span>
             )}
           </div>
         </div>
+        )}
 
         {/* POPOVER: MORE SHAPES */}
         {showMoreShapes && (
@@ -2045,6 +2363,7 @@ export default function WhiteboardPage() {
               {[
                 { id: 'rounded_rect' as ToolType, label: 'Rounded Box', icon: <Square className="w-3.5 h-3.5 rounded" /> },
                 { id: 'frame' as ToolType, label: 'Zone Frame', icon: <Frame className="w-3.5 h-3.5" /> },
+                { id: 'slide' as ToolType, label: '16:9 Slide', icon: <Presentation className="w-3.5 h-3.5" /> },
                 { id: 'callout' as ToolType, label: 'Callout Bubble', icon: <MessageSquare className="w-3.5 h-3.5" /> },
                 { id: 'star' as ToolType, label: 'Star', icon: <Star className="w-3.5 h-3.5" /> },
                 { id: 'triangle' as ToolType, label: 'Triangle', icon: <Triangle className="w-3.5 h-3.5" /> },
@@ -2075,20 +2394,38 @@ export default function WhiteboardPage() {
           </div>
         )}
 
-        {/* POPOVER: 24+ ARCHITECTURE & FLOW ICONS */}
+        {/* POPOVER: 34+ SEARCHABLE ARCHITECTURE & FLOW ICONS */}
         {showIconPicker && (
           <div className="relative z-40">
             <div className="mx-3 mt-2 p-4 rounded-2xl bg-white border border-slate-200 shadow-2xl max-w-2xl">
-              <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Pick an Icon — Click or Drag on Canvas
+                  Insert System &amp; Flow Icon ({DIAGRAM_ICONS.length})
                 </span>
-                <button type="button" onClick={() => setShowIconPicker(false)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
-                  <X className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      ref={iconSearchRef}
+                      type="text"
+                      value={iconQuery}
+                      onChange={(e) => setIconQuery(e.target.value)}
+                      placeholder="Filter icons (redis, kafka...)"
+                      className="pl-8 pr-3 py-1 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-48"
+                    />
+                  </div>
+                  <button type="button" onClick={() => setShowIconPicker(false)} className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
               </div>
               <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-60 overflow-y-auto">
-                {DIAGRAM_ICONS.map((ic) => (
+                {DIAGRAM_ICONS.filter(
+                  (ic) =>
+                    !iconQuery.trim() ||
+                    ic.label.toLowerCase().includes(iconQuery.trim().toLowerCase()) ||
+                    ic.id.toLowerCase().includes(iconQuery.trim().toLowerCase())
+                ).map((ic) => (
                   <button
                     key={ic.id}
                     type="button"
@@ -2144,70 +2481,145 @@ export default function WhiteboardPage() {
           />
 
           {/* Floating Bottom-Left Zoom, Pan & Snap Controls */}
-          <div
-            className={`absolute bottom-3 left-3 z-30 flex items-center gap-1 p-1 rounded-xl border shadow-lg backdrop-blur-md text-xs ${
-              isDarkBoard
-                ? 'bg-slate-900/90 border-slate-700 text-slate-200'
-                : 'bg-white/95 border-slate-200 text-slate-700'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={() => applyZoom(zoom - 0.15)}
-              title="Zoom Out (Ctrl + -)"
-              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
-            >
-              <ZoomOut className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setZoom(1);
-                setPan({ x: 0, y: 0 });
-              }}
-              title="Reset 100% Zoom (Ctrl + 0)"
-              className="px-2 py-1 rounded-lg font-mono text-[11px] font-bold hover:bg-indigo-500/15 cursor-pointer"
-            >
-              {Math.round(zoom * 100)}%
-            </button>
-            <button
-              type="button"
-              onClick={() => applyZoom(zoom + 0.15)}
-              title="Zoom In (Ctrl + +)"
-              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
-            >
-              <ZoomIn className="w-3.5 h-3.5" />
-            </button>
-            <div className={`h-4 w-px mx-0.5 ${isDarkBoard ? 'bg-slate-700' : 'bg-slate-200'}`} />
-            <button
-              type="button"
-              onClick={handleFitToScreen}
-              title="Fit Diagram to Screen"
-              className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
-            >
-              <Scan className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setCurrentTool(currentTool === 'hand' ? 'select' : 'hand')}
-              title="Toggle Hand / Pan Tool (H)"
-              className={`p-1.5 rounded-lg cursor-pointer ${
-                currentTool === 'hand' ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
+          {!isPresenting && (
+            <div
+              className={`absolute bottom-3 left-3 z-30 flex items-center gap-1 p-1 rounded-xl border shadow-lg backdrop-blur-md text-xs ${
+                isDarkBoard
+                  ? 'bg-slate-900/90 border-slate-700 text-slate-200'
+                  : 'bg-white/95 border-slate-200 text-slate-700'
               }`}
             >
-              <Hand className="w-3.5 h-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setSnapToGrid((v) => !v)}
-              title="Snap to 16px Grid"
-              className={`p-1.5 rounded-lg cursor-pointer ${
-                snapToGrid ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
-              }`}
-            >
-              <Magnet className="w-3.5 h-3.5" />
-            </button>
-          </div>
+              <button
+                type="button"
+                onClick={() => applyZoom(zoom - 0.15)}
+                title="Zoom Out (Ctrl + -)"
+                className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+              >
+                <ZoomOut className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setZoom(1);
+                  setPan({ x: 0, y: 0 });
+                }}
+                title="Reset 100% Zoom (Ctrl + 0)"
+                className="px-2 py-1 rounded-lg font-mono text-[11px] font-bold hover:bg-indigo-500/15 cursor-pointer"
+              >
+                {Math.round(zoom * 100)}%
+              </button>
+              <button
+                type="button"
+                onClick={() => applyZoom(zoom + 0.15)}
+                title="Zoom In (Ctrl + +)"
+                className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+              >
+                <ZoomIn className="w-3.5 h-3.5" />
+              </button>
+              <div className={`h-4 w-px mx-0.5 ${isDarkBoard ? 'bg-slate-700' : 'bg-slate-200'}`} />
+              <button
+                type="button"
+                onClick={handleFitToScreen}
+                title="Fit Diagram to Screen"
+                className="p-1.5 rounded-lg hover:bg-indigo-500/15 cursor-pointer"
+              >
+                <Scan className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setCurrentTool(currentTool === 'hand' ? 'select' : 'hand')}
+                title="Toggle Hand / Pan Tool (H)"
+                className={`p-1.5 rounded-lg cursor-pointer ${
+                  currentTool === 'hand' ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
+                }`}
+              >
+                <Hand className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSnapToGrid((v) => !v)}
+                title="Snap to 16px Grid"
+                className={`p-1.5 rounded-lg cursor-pointer ${
+                  snapToGrid ? 'bg-indigo-600 text-white' : 'hover:bg-indigo-500/15'
+                }`}
+              >
+                <Magnet className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
+          {/* Floating Zen Mode Exit Pill */}
+          {isZenMode && !isPresenting && (
+            <div className="absolute top-3 right-3 z-30 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsZenMode(false);
+                  setIsMaximized(false);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg border border-slate-700 cursor-pointer hover:bg-black"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Exit Zen (Alt+Z / Esc)</span>
+              </button>
+            </div>
+          )}
+
+          {/* Floating Presentation Slide Deck HUD */}
+          {isPresenting && slidesList.length > 0 && (
+            <div className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 p-1.5 rounded-2xl bg-slate-900/95 border border-slate-700 text-white shadow-2xl text-xs">
+              <button
+                type="button"
+                disabled={activeSlideIndex <= 0}
+                onClick={() => {
+                  const nextIdx = Math.max(0, activeSlideIndex - 1);
+                  setActiveSlideIndex(nextIdx);
+                  focusSlide(slidesList[nextIdx]);
+                }}
+                className="p-2 rounded-xl hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
+                title="Previous Slide (Left Arrow)"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <span className="px-2 font-mono font-bold">
+                Slide {activeSlideIndex + 1} / {slidesList.length}
+              </span>
+              <button
+                type="button"
+                disabled={activeSlideIndex >= slidesList.length - 1}
+                onClick={() => {
+                  const nextIdx = Math.min(slidesList.length - 1, activeSlideIndex + 1);
+                  setActiveSlideIndex(nextIdx);
+                  focusSlide(slidesList[nextIdx]);
+                }}
+                className="p-2 rounded-xl hover:bg-slate-800 disabled:opacity-35 cursor-pointer"
+                title="Next Slide (Right Arrow)"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+              <div className="h-4 w-px bg-slate-700" />
+              <button
+                type="button"
+                onClick={() => setCurrentTool(currentTool === 'laser' ? 'hand' : 'laser')}
+                className={`px-2.5 py-1.5 rounded-xl font-bold cursor-pointer ${
+                  currentTool === 'laser' ? 'bg-rose-600 text-white' : 'bg-slate-800 text-slate-300'
+                }`}
+              >
+                Laser (K)
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPresenting(false);
+                  setIsMaximized(false);
+                  setCurrentTool('select');
+                }}
+                className="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 font-bold cursor-pointer"
+              >
+                Exit
+              </button>
+            </div>
+          )}
 
           {/* Inline Text / Label Editor Overlay */}
           {editingId && editingScreenBounds && editingEl && (() => {
@@ -2262,7 +2674,8 @@ export default function WhiteboardPage() {
           )}
         </div>
 
-        {/* BOTTOM STATUS BAR */}
+        {/* BOTTOM STATUS BAR (hidden in Zen / Presentation Mode) */}
+        {!isZenMode && !isPresenting && (
         <div
           className={`px-3 py-2.5 border-t flex flex-wrap items-center justify-between gap-2 text-xs shrink-0 transition-colors ${
             isDarkBoard
@@ -2285,11 +2698,48 @@ export default function WhiteboardPage() {
               </span>
             )}
             <span className="hidden md:inline opacity-80">
-              V Select • H Pan • K Laser • P Pen • C Chalk • A Arrow • F Frame • T Text • S Sticky • Ctrl+V Paste Image
+              V Select • H Pan • K Laser • / Icons • Ctrl+E Code • Ctrl+G Group • Alt+Z Zen
             </span>
           </div>
         </div>
+        )}
       </div>
+
+      {/* MODALS: DIAGRAM AS CODE & EXPORT STUDIO */}
+      <DiagramCodeModal
+        isOpen={showCodeModal}
+        onClose={() => setShowCodeModal(false)}
+        elements={elements}
+        onApplyElements={(generated, mode) => {
+          const next = mode === 'append' ? [...elements, ...generated] : generated;
+          commitHistory(next);
+          setSelectedIds([]);
+          setCurrentTool('select');
+          setTimeout(() => {
+            const container = containerRef.current;
+            const bounds = getSceneContentBounds(next);
+            if (!container || !bounds) return;
+            const cw = container.clientWidth || 900;
+            const ch = container.clientHeight || 600;
+            const sc = Math.max(0.25, Math.min(1.5, Math.min((cw - 96) / bounds.width, (ch - 96) / bounds.height)));
+            setZoom(sc);
+            setPan({ x: cw / 2 - (bounds.x + bounds.width / 2) * sc, y: ch / 2 - (bounds.y + bounds.height / 2) * sc });
+          }, 40);
+        }}
+      />
+
+      <ExportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        elements={elements}
+        selectedIds={selectedIds}
+        canvasBg={canvasBg}
+        boardRenderStyle={boardRenderStyle}
+        pan={pan}
+        zoom={zoom}
+        viewportWidth={containerRef.current?.clientWidth || 1000}
+        viewportHeight={containerRef.current?.clientHeight || 620}
+      />
 
       <div className="mt-10">
         <AdBanner slot="bottom-content" />
