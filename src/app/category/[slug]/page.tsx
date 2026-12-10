@@ -12,10 +12,10 @@ export function generateStaticParams() {
 
 export function generateMetadata({ params }: { params: { slug: string } }): Metadata {
   const hub = CATEGORY_HUBS.find((h) => h.slug === params.slug);
-  if (!hub) return { title: 'Category Not Found | LocalKit.online' };
+  if (!hub) return { title: 'Category Not Found' };
   const url = `https://localkit.online/category/${hub.slug}`;
   return {
-    title: `${hub.title} | LocalKit.online`,
+    title: hub.title,
     description: hub.description,
     alternates: { canonical: url },
     openGraph: {

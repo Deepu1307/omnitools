@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import { ShieldCheck, Zap, Lock, Mail, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
 import BrandLogo from './BrandLogo';
+import { CATEGORY_HUBS } from '@/types/tools';
 
 export default function Footer() {
   const [email, setEmail] = useState('');
@@ -184,7 +185,22 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
+        <div className="mt-10 pt-6 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold uppercase tracking-wider text-slate-400 mr-1">Tool Collections:</span>
+            {CATEGORY_HUBS.map((hub) => (
+              <Link
+                key={hub.slug}
+                href={`/category/${hub.slug}`}
+                className="px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:border-indigo-300 hover:text-indigo-700 font-medium transition-colors"
+              >
+                {hub.title}
+              </Link>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-6 pt-6 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-400 gap-4">
           <p>
             © {new Date().getFullYear()} LocalKit.online • Built with zero data tracking by{' '}
             <a
