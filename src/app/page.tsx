@@ -132,7 +132,7 @@ function HomeContent() {
       return (
         tool.badge?.toLowerCase().includes('daily') || 
         tool.category === 'text' || 
-        ['aadhaar-id-card-printer', 'whiteboard', 'ocr-text-extractor', 'compress-pdf', 'doc-scanner', 'qr-code-generator', 'password-generator', 'age-calculator', 'unit-converter', 'diff-checker', 'word-counter'].includes(tool.id)
+        ['aadhaar-id-card-printer', 'passport-photo-maker', 'pdf-to-jpg', 'unlock-pdf', 'gst-calculator', 'sip-calculator', 'income-tax-calculator', 'percentage-calculator', 'whiteboard', 'ocr-text-extractor', 'compress-pdf', 'doc-scanner', 'qr-code-generator', 'password-generator', 'age-calculator', 'unit-converter', 'diff-checker', 'word-counter'].includes(tool.id)
       );
     }
     if (selectedCategory === 'business') return tool.category === 'business';
@@ -177,6 +177,10 @@ function HomeContent() {
       case 'ScanTextIcon': return <ScanText className="w-6 h-6 text-indigo-600" />;
       case 'CreditCardIcon': return <CreditCard className="w-6 h-6 text-emerald-600" />;
       case 'LandmarkIcon': return <Landmark className="w-6 h-6 text-emerald-600" />;
+      case 'UserCheckIcon': return <UserCheck className="w-6 h-6 text-indigo-600" />;
+      case 'LockIcon': return <Lock className="w-6 h-6 text-rose-600" />;
+      case 'CalculatorIcon': return <Calculator className="w-6 h-6 text-emerald-600" />;
+      case 'SparklesIcon': return <Sparkles className="w-6 h-6 text-indigo-600" />;
       default: return <Sparkles className="w-6 h-6 text-indigo-500" />;
     }
   };
