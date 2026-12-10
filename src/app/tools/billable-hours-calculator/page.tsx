@@ -6,8 +6,8 @@ import { ArrowLeft, Clock, DollarSign, Plus, Trash2, Receipt, ShieldCheck, Print
 import AdBanner from '@/components/AdBanner';
 
 const CURRENCIES = [
-  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '€', code: 'EUR', label: 'EUR (€)' },
   { symbol: '£', code: 'GBP', label: 'GBP (£)' },
   { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
@@ -28,7 +28,7 @@ interface BillingItem {
 }
 
 export default function BillableHoursCalculatorPage() {
-  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
+  const [currencySymbol, setCurrencySymbol] = useState<string>('₹');
   const [hourlyRate, setHourlyRate] = useState<number>(350);
   const [retainerPaid, setRetainerPaid] = useState<number>(1000);
   const [clientName, setClientName] = useState<string>('Acme Corporation');

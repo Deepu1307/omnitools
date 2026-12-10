@@ -15,8 +15,8 @@ import {
 import AdBanner from '@/components/AdBanner';
 
 const CURRENCIES = [
-  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '€', code: 'EUR', label: 'EUR (€)' },
   { symbol: '£', code: 'GBP', label: 'GBP (£)' },
   { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
@@ -30,7 +30,7 @@ const CURRENCIES = [
 ];
 
 export default function ProfitMarginCalculatorPage() {
-  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
+  const [currencySymbol, setCurrencySymbol] = useState<string>('₹');
   const [costPrice, setCostPrice] = useState<number | ''>(40);
   const [sellingPrice, setSellingPrice] = useState<number | ''>(100);
 

@@ -33,7 +33,7 @@ const getLocalDateString = (offsetDays = 0) => {
 };
 
 export default function InvoiceGeneratorPage() {
-  const [currency, setCurrency] = useState<string>('$');
+  const [currency, setCurrency] = useState<string>('₹');
   const [invoiceNumber, setInvoiceNumber] = useState<string>('INV-2026-001');
   const [invoiceDate, setInvoiceDate] = useState<string>(getLocalDateString(0));
   const [dueDate, setDueDate] = useState<string>(getLocalDateString(14));
@@ -219,10 +219,10 @@ export default function InvoiceGeneratorPage() {
                 onChange={(e) => setCurrency(e.target.value)}
                 className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-bold bg-white"
               >
+                <option value="₹">INR (₹)</option>
                 <option value="$">USD ($)</option>
                 <option value="€">EUR (€)</option>
                 <option value="£">GBP (£)</option>
-                <option value="₹">INR (₹)</option>
                 <option value="C$">CAD (C$)</option>
                 <option value="A$">AUD (A$)</option>
                 <option value="¥">JPY (¥)</option>

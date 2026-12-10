@@ -14,8 +14,8 @@ import {
 import AdBanner from '@/components/AdBanner';
 
 const CURRENCY_RATES: Record<string, { symbol: string; rate: number; label: string }> = {
-  USD: { symbol: '$', rate: 1, label: 'USD ($)' },
   INR: { symbol: '₹', rate: 86.5, label: 'INR (₹)' },
+  USD: { symbol: '$', rate: 1, label: 'USD ($)' },
   EUR: { symbol: '€', rate: 0.92, label: 'EUR (€)' },
   GBP: { symbol: '£', rate: 0.79, label: 'GBP (£)' },
   CAD: { symbol: 'C$', rate: 1.39, label: 'CAD (C$)' },
@@ -23,13 +23,13 @@ const CURRENCY_RATES: Record<string, { symbol: string; rate: number; label: stri
 };
 
 export default function CloudCostCalculatorPage() {
-  const [currencyCode, setCurrencyCode] = useState<string>('USD');
+  const [currencyCode, setCurrencyCode] = useState<string>('INR');
   const [storageTB, setStorageTB] = useState<number>(5);
   const [egressTB, setEgressTB] = useState<number>(2);
   const [readOpsMillions, setReadOpsMillions] = useState<number>(10);
   const [writeOpsMillions, setWriteOpsMillions] = useState<number>(1);
 
-  const curr = CURRENCY_RATES[currencyCode] || CURRENCY_RATES.USD;
+  const curr = CURRENCY_RATES[currencyCode] || CURRENCY_RATES.INR;
   const currSym = curr.symbol;
   const rate = curr.rate;
 

@@ -6,8 +6,8 @@ import { ArrowLeft, TrendingUp, DollarSign, Plus, Trash2, Sparkles, ShieldCheck,
 import AdBanner from '@/components/AdBanner';
 
 const CURRENCIES = [
-  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '₹', code: 'INR', label: 'INR (₹)' },
+  { symbol: '$', code: 'USD', label: 'USD ($)' },
   { symbol: '€', code: 'EUR', label: 'EUR (€)' },
   { symbol: '£', code: 'GBP', label: 'GBP (£)' },
   { symbol: 'C$', code: 'CAD', label: 'CAD (C$)' },
@@ -27,7 +27,7 @@ interface PurchaseTranche {
 }
 
 export default function StockAverageDownCalculatorPage() {
-  const [currencySymbol, setCurrencySymbol] = useState<string>('$');
+  const [currencySymbol, setCurrencySymbol] = useState<string>('₹');
   const [tranches, setTranches] = useState<PurchaseTranche[]>([
     { id: '1', shares: 50, price: 150 },
     { id: '2', shares: 50, price: 110 },
