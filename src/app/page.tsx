@@ -48,6 +48,7 @@ import {
   Landmark
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
+import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 
@@ -263,28 +264,50 @@ function HomeContent() {
           </button>
         </div>
 
-        {/* Filter Pills: Categories Mode */}
+        {/* Filter Pills: Categories Mode — Unified Canonical Category Paths */}
         {viewMode === 'categories' && (
           <div className="flex flex-wrap items-center justify-center gap-2 mt-2">
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                onClick={() => {
-                  setSelectedCategory(cat.id);
-                  const url = new URL(window.location.href);
-                  if (cat.id === 'all') url.searchParams.delete('category');
-                  else url.searchParams.set('category', cat.id);
-                  window.history.pushState({}, '', url.toString());
-                }}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                  selectedCategory === cat.id
-                    ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                }`}
+            <button
+              onClick={() => {
+                setSelectedCategory('all');
+                const url = new URL(window.location.href);
+                url.searchParams.delete('category');
+                window.history.pushState({}, '', url.toString());
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                selectedCategory === 'all'
+                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>All Tools</span>
+            </button>
+            <button
+              onClick={() => {
+                setSelectedCategory('popular');
+                const url = new URL(window.location.href);
+                url.searchParams.set('category', 'popular');
+                window.history.pushState({}, '', url.toString());
+              }}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                selectedCategory === 'popular'
+                  ? 'bg-indigo-600 text-white shadow-sm shadow-indigo-600/20'
+                  : 'bg-white text-slate-600 border border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              <Star className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+              <span>Popular</span>
+            </button>
+            {CATEGORY_NAV_ITEMS.map((hubLink) => (
+              <Link
+                key={hubLink.href}
+                href={hubLink.href}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 border border-slate-200 hover:border-indigo-300 hover:text-indigo-700 hover:bg-slate-50 transition-all"
               >
-                {cat.icon}
-                <span>{cat.label}</span>
-              </button>
+                {hubLink.icon}
+                <span>{hubLink.label}</span>
+              </Link>
             ))}
           </div>
         )}

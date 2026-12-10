@@ -2,22 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { 
-  Heart, 
-  Search, 
-  Zap, 
-  Briefcase, 
-  Activity, 
-  Image as ImageIcon, 
-  FileText, 
-  Calculator, 
-  ShieldCheck,
-  Sparkles
-} from 'lucide-react';
+import { usePathname } from 'next/navigation';
+import { Heart, Search, Sparkles } from 'lucide-react';
 import BrandLogo from './BrandLogo';
 import CommandPalette from './CommandPalette';
+import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
 
 export default function Navbar() {
+  const pathname = usePathname();
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [shortcutKey, setShortcutKey] = useState<string>('⌘K');
 
@@ -38,63 +30,13 @@ export default function Navbar() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
-  const handleNavClick = () => {
-    if (typeof window !== 'undefined' && window.location.pathname === '/') {
-      setTimeout(() => {
-        document.getElementById('tools')?.scrollIntoView({ behavior: 'smooth' });
-      }, 50);
-    }
-  };
-
   const navCategories = [
     {
-      id: 'all',
+      href: '/',
       label: 'All Tools',
       icon: <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />,
-      activeClass: 'text-indigo-700 bg-indigo-50/70 hover:bg-indigo-100',
     },
-    {
-      id: 'daily',
-      label: 'Daily Essentials',
-      icon: <Zap className="w-3.5 h-3.5 text-amber-500 fill-amber-500/20 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'business',
-      label: 'Business & Local',
-      icon: <Briefcase className="w-3.5 h-3.5 text-indigo-500 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'health',
-      label: 'Health & BMI',
-      icon: <Activity className="w-3.5 h-3.5 text-emerald-500 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'media',
-      label: 'Image & Video',
-      icon: <ImageIcon className="w-3.5 h-3.5 text-sky-500 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'pdf',
-      label: 'PDF Utilities',
-      icon: <FileText className="w-3.5 h-3.5 text-rose-500 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'calculator',
-      label: 'Finance & Calc',
-      icon: <Calculator className="w-3.5 h-3.5 text-emerald-600 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
-    {
-      id: 'security',
-      label: 'Security & Dev',
-      icon: <ShieldCheck className="w-3.5 h-3.5 text-purple-500 shrink-0" />,
-      activeClass: 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100',
-    },
+    ...CATEGORY_NAV_ITEMS,
   ];
 
   return (
@@ -147,21 +89,27 @@ export default function Navbar() {
           </div>
 
           {/* Secondary Streamlined Category Bar with Crisp Vector Icons */}
-          <div className="border-t border-slate-100 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar scroll-smooth text-xs font-semibold whitespace-nowrap">
+          <div className="border-t border-slate-100 py-2.5 flex items-center gap-1 overflow-x-auto no-scrollbar scroll-smooth text-xs font-semibold whitespace-nowrap">
             <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mr-1 shrink-0">
               Categories:
             </span>
-            {navCategories.map((cat) => (
-              <Link 
-                key={cat.id}
-                href={`/?category=${cat.id}#tools`}
-                onClick={handleNavClick}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg transition-colors shrink-0 ${cat.activeClass}`}
-              >
-                {cat.icon}
-                <span>{cat.label}</span>
-              </Link>
-            ))}
+            {navCategories.map((cat) => {
+              const isActive = pathname === cat.href;
+              return (
+                <Link
+                  key={cat.href}
+                  href={cat.href}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors shrink-0 ${
+                    isActive
+                      ? 'text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100'
+                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {cat.icon}
+                  <span>{cat.label}</span>
+                </Link>
+              );
+            })}
           </div>
         </div>
       </header>

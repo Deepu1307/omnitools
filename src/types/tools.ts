@@ -741,6 +741,46 @@ export interface CategoryHub {
 
 export const CATEGORY_HUBS: CategoryHub[] = [
   {
+    slug: 'daily-essentials',
+    title: 'Daily Essentials & Utility Suite',
+    description: 'Fast everyday browser tools: QR generator, Aadhaar print, passport photo maker, word counter, OCR extractor, age & date math, and unit converter.',
+    filter: (t) =>
+      Boolean(t.badge?.toLowerCase().includes('daily')) ||
+      t.category === 'text' ||
+      [
+        'aadhaar-id-card-printer',
+        'passport-photo-maker',
+        'pdf-to-jpg',
+        'unlock-pdf',
+        'gst-calculator',
+        'sip-calculator',
+        'income-tax-calculator',
+        'percentage-calculator',
+        'whiteboard',
+        'ocr-text-extractor',
+        'compress-pdf',
+        'doc-scanner',
+        'qr-code-generator',
+        'password-generator',
+        'age-calculator',
+        'unit-converter',
+        'diff-checker',
+        'word-counter',
+      ].includes(t.id),
+  },
+  {
+    slug: 'business-tools',
+    title: 'Small Business & Freelance Tools',
+    description: 'Create PDF invoices, generate WhatsApp chat links, track billable hours, and compute profit margins & GST locally with zero signups.',
+    filter: (t) => t.category === 'business' || t.id === 'gst-calculator',
+  },
+  {
+    slug: 'health-fitness',
+    title: 'Health, BMI & Calorie Calculators',
+    description: 'Calculate Body Mass Index (BMI), daily calorie needs (TDEE), and ideal body weight targets privately in kg/lbs and cm/ft.',
+    filter: (t) => t.category === 'health',
+  },
+  {
     slug: 'pdf-tools',
     title: 'Free Private PDF Utilities',
     description: 'Convert JPG to PDF, PDF to JPG, merge, split, compress under 100KB/200KB, unlock password PDFs, rotate, watermark, and e-sign locally.',
