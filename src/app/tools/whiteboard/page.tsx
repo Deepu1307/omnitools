@@ -60,6 +60,10 @@ import {
   AlignRight,
   AlignStartVertical,
   AlignCenterVertical,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignCenterHorizontal,
+  AlignEndHorizontal,
   Pointer,
   X,
 } from 'lucide-react';
@@ -114,7 +118,7 @@ const FILL_SWATCHES = [
 
 const STORAGE_KEY = 'localkit_whiteboard_scene_v2';
 
-type HandleCorner = 'nw' | 'ne' | 'sw' | 'se' | null;
+type HandleCorner = 'nw' | 'ne' | 'sw' | 'se' | 'p1' | 'p2' | null;
 
 interface LaserPoint {
   x: number;
@@ -127,6 +131,7 @@ export default function WhiteboardPage() {
   const containerRef = useRef<HTMLDivElement>(null);
   const jsonInputRef = useRef<HTMLInputElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const [storageHydrated, setStorageHydrated] = useState(false);
 
   // Workspace UI states
   const [isMaximized, setIsMaximized] = useState(false);
@@ -207,14 +212,16 @@ export default function WhiteboardPage() {
         if (parsed.canvasBg) setCanvasBg(parsed.canvasBg);
       }
     } catch {}
+    setStorageHydrated(true);
   }, []);
 
-  // Auto-save scene
+  // Auto-save scene only after storageHydrated state commits with loaded elements
   useEffect(() => {
+    if (!storageHydrated) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ elements, canvasBg }));
     } catch {}
-  }, [elements, canvasBg]);
+  }, [elements, canvasBg, storageHydrated]);
 
   // Laser animation loop
   useEffect(() => {
@@ -309,22 +316,27 @@ export default function WhiteboardPage() {
     commitHistory(next);
   };
 
-  const handleAlignSelected = (mode: 'left' | 'centerX' | 'top') => {
+  const handleAlignSelected = (mode: 'left' | 'centerX' | 'right' | 'top' | 'centerY' | 'bottom') => {
     if (selectedIds.length < 2) return;
     const idSet = new Set(selectedIds);
     const targets = elements.filter((e) => idSet.has(e.id));
     const boundsList = targets.map((t) => ({ id: t.id, b: normalizeBounds(t) }));
     const minX = Math.min(...boundsList.map((x) => x.b.x));
-    const minY = Math.min(...boundsList.map((x) => x.b.y));
     const maxRight = Math.max(...boundsList.map((x) => x.b.x + x.b.width));
+    const minY = Math.min(...boundsList.map((x) => x.b.y));
+    const maxBottom = Math.max(...boundsList.map((x) => x.b.y + x.b.height));
     const centerX = (minX + maxRight) / 2;
+    const centerY = (minY + maxBottom) / 2;
 
     const next = elements.map((el) => {
       if (!idSet.has(el.id)) return el;
       const b = normalizeBounds(el);
       if (mode === 'left') return moveElement(el, minX - b.x, 0);
       if (mode === 'centerX') return moveElement(el, centerX - (b.x + b.width / 2), 0);
-      return moveElement(el, 0, minY - b.y);
+      if (mode === 'right') return moveElement(el, maxRight - (b.x + b.width), 0);
+      if (mode === 'top') return moveElement(el, 0, minY - b.y);
+      if (mode === 'centerY') return moveElement(el, 0, centerY - (b.y + b.height / 2));
+      return moveElement(el, 0, maxBottom - (b.y + b.height));
     });
     commitHistory(next);
   };
@@ -435,7 +447,12 @@ export default function WhiteboardPage() {
       }
 
       if (e.code === 'Space') {
+        e.preventDefault();
+        if (e.target instanceof HTMLElement && e.target.tagName === 'BUTTON') {
+          e.target.blur();
+        }
         interactionRef.current.spaceHeld = true;
+        return;
       }
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
@@ -658,9 +675,14 @@ export default function WhiteboardPage() {
 
   const detectResizeHandle = (wx: number, wy: number, el: SceneElement): HandleCorner => {
     if (el.type === 'pen' || el.type === 'chalk' || el.type === 'highlighter') return null;
+    const r = 11 / zoom;
+    if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
+      if (Math.hypot(wx - el.points[0].x, wy - el.points[0].y) <= r) return 'p1';
+      if (Math.hypot(wx - el.points[1].x, wy - el.points[1].y) <= r) return 'p2';
+      return null;
+    }
     const b = normalizeBounds(el);
     const pad = 6;
-    const r = 10 / zoom;
     const corners: Array<{ id: HandleCorner; x: number; y: number }> = [
       { id: 'nw', x: b.x - pad, y: b.y - pad },
       { id: 'ne', x: b.x + b.width + pad, y: b.y - pad },
@@ -1013,7 +1035,9 @@ export default function WhiteboardPage() {
       if ((orig.type === 'line' || orig.type === 'arrow' || orig.type === 'double_arrow') && orig.points && orig.points.length >= 2) {
         const [p1, p2] = orig.points;
         const nextPts =
-          state.handle === 'nw' || state.handle === 'sw' ? [{ x: wx, y: wy }, p2] : [p1, { x: wx, y: wy }];
+          state.handle === 'p1' || state.handle === 'nw' || state.handle === 'sw'
+            ? [{ x: wx, y: wy }, p2]
+            : [p1, { x: wx, y: wy }];
         setElements((prev) => prev.map((el) => (el.id === orig.id ? { ...el, points: nextPts } : el)));
         return;
       }
@@ -1222,7 +1246,7 @@ export default function WhiteboardPage() {
     const container = containerRef.current;
     const width = container?.clientWidth || 1000;
     const height = container?.clientHeight || 620;
-    const svgText = exportElementsToSvg(elements, canvasBg, width, height);
+    const svgText = exportElementsToSvg(elements, canvasBg, width, height, pan, zoom);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -1353,7 +1377,11 @@ export default function WhiteboardPage() {
           <div className="relative">
             <button
               type="button"
-              onClick={() => setShowTemplates((v) => !v)}
+              onClick={() => {
+                setShowTemplates((v) => !v);
+                setShowMoreShapes(false);
+                setShowIconPicker(false);
+              }}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold shadow-2xs transition-colors cursor-pointer"
             >
               <LayoutTemplate className="w-3.5 h-3.5 text-amber-600" />
@@ -1530,6 +1558,7 @@ export default function WhiteboardPage() {
               onClick={() => {
                 setShowMoreShapes((v) => !v);
                 setShowIconPicker(false);
+                setShowTemplates(false);
               }}
               title="More Shapes (Frame, Callout, Star, Hex, Triangle)"
               className={`px-2 py-1.5 rounded-lg flex items-center gap-1 text-xs font-bold cursor-pointer ${
@@ -1560,6 +1589,7 @@ export default function WhiteboardPage() {
               onClick={() => {
                 setShowIconPicker((v) => !v);
                 setShowMoreShapes(false);
+                setShowTemplates(false);
               }}
               title="24+ Architecture & Flow Icons"
               className={`px-2.5 py-1.5 rounded-lg flex items-center gap-1 text-xs font-bold cursor-pointer ${
@@ -1653,13 +1683,14 @@ export default function WhiteboardPage() {
 
         {/* CONTEXTUAL STYLE & TEXT/FONT BAR */}
         <div
-          className={`px-3 py-2 border-b flex flex-wrap items-center justify-between gap-2.5 text-xs transition-colors shrink-0 ${
+          className={`px-3 py-2 border-b flex flex-col gap-2 text-xs transition-colors shrink-0 ${
             isDarkBoard
               ? 'bg-slate-900/75 border-slate-800 text-slate-300'
               : 'bg-white border-slate-100 text-slate-600'
           }`}
         >
-          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+          {/* Row 1: Stroke, Fill, Dash Style, Width & Opacity */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {/* Stroke Colors */}
             <div className="flex flex-wrap items-center gap-1">
               <span className="text-[10px] font-bold uppercase opacity-60 mr-0.5">Stroke:</span>
@@ -1724,7 +1755,7 @@ export default function WhiteboardPage() {
               ))}
             </div>
 
-            {/* Stroke Style & Width & Opacity */}
+            {/* Stroke Style, Width & Opacity */}
             <div className="flex flex-wrap items-center gap-1.5">
               {(['solid', 'dashed', 'dotted'] as const).map((st) => (
                 <button
@@ -1734,7 +1765,7 @@ export default function WhiteboardPage() {
                     setStrokeStyle(st);
                     if (selectedIds.length > 0) updateSelectedStyle({ strokeStyle: st });
                   }}
-                  className={`px-2 py-0.5 rounded text-[11px] font-bold capitalize border cursor-pointer ${
+                  className={`px-2 h-6 rounded text-[11px] font-bold capitalize border cursor-pointer ${
                     activeStrokeStyle === st
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : isDarkBoard
@@ -1757,9 +1788,10 @@ export default function WhiteboardPage() {
                     setStrokeWidth(val);
                     if (selectedIds.length > 0) updateSelectedStyle({ strokeWidth: val });
                   }}
+                  title="Stroke Width"
                   className="w-14 accent-indigo-600 cursor-pointer"
                 />
-                <span className="font-mono text-[11px] font-bold w-6">{activeStrokeWidth}px</span>
+                <span className="font-mono text-[11px] font-bold w-7">{activeStrokeWidth}px</span>
               </div>
               <div className="flex items-center gap-1">
                 <span className="text-[10px] font-bold uppercase opacity-60">α:</span>
@@ -1777,12 +1809,15 @@ export default function WhiteboardPage() {
                   title="Opacity"
                   className="w-12 accent-indigo-600 cursor-pointer"
                 />
+                <span className="font-mono text-[11px] font-bold w-8">{Math.round(activeOpacity * 100)}%</span>
               </div>
             </div>
+          </div>
 
-            {/* TEXT & FONT STYLING CONTROLS */}
-            <div className={`flex flex-wrap items-center gap-1.5 pl-0 sm:pl-2 sm:border-l ${isDarkBoard ? 'border-slate-700' : 'border-slate-200'}`}>
-              <span className="text-[10px] font-bold uppercase opacity-60">Font:</span>
+          {/* Row 2: Text Typography Controls (left) & Selection Actions (right — zero layout shift) */}
+          <div className={`flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t min-h-[34px] ${isDarkBoard ? 'border-slate-800/80' : 'border-slate-100'}`}>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[10px] font-bold uppercase opacity-60 mr-0.5">Font:</span>
               <select
                 value={activeFontFamily}
                 onChange={(e) => {
@@ -1791,7 +1826,7 @@ export default function WhiteboardPage() {
                   if (selectedIds.length > 0) updateSelectedStyle({ fontFamily: val });
                 }}
                 aria-label="Font Family"
-                className={`px-2 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                className={`h-7 px-2 rounded-lg border text-[11px] font-bold cursor-pointer ${
                   isDarkBoard ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'
                 }`}
               >
@@ -1810,7 +1845,7 @@ export default function WhiteboardPage() {
                   if (selectedIds.length > 0) updateSelectedStyle({ fontSize: val });
                 }}
                 aria-label="Font Size"
-                className={`px-1.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                className={`h-7 px-1.5 rounded-lg border text-[11px] font-bold cursor-pointer ${
                   isDarkBoard ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-slate-50 border-slate-200 text-slate-700'
                 }`}
               >
@@ -1829,12 +1864,12 @@ export default function WhiteboardPage() {
                   if (selectedIds.length > 0) updateSelectedStyle({ fontWeight: next });
                 }}
                 title="Bold Text"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
+                className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${
                   activeFontWeight === 'bold'
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : isDarkBoard
-                    ? 'border-slate-700 text-slate-300'
-                    : 'border-slate-200 text-slate-600'
+                    ? 'bg-slate-800 border-slate-700 text-slate-300'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
                 }`}
               >
                 <Bold className="w-3.5 h-3.5" />
@@ -1848,18 +1883,18 @@ export default function WhiteboardPage() {
                   if (selectedIds.length > 0) updateSelectedStyle({ fontStyle: next });
                 }}
                 title="Italic Text"
-                className={`p-1.5 rounded-lg border cursor-pointer ${
+                className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${
                   activeFontStyle === 'italic'
                     ? 'bg-indigo-600 text-white border-indigo-600'
                     : isDarkBoard
-                    ? 'border-slate-700 text-slate-300'
-                    : 'border-slate-200 text-slate-600'
+                    ? 'bg-slate-800 border-slate-700 text-slate-300'
+                    : 'bg-slate-50 border-slate-200 text-slate-600'
                 }`}
               >
                 <Italic className="w-3.5 h-3.5" />
               </button>
 
-              <div className="inline-flex rounded-lg border overflow-hidden border-slate-200 dark:border-slate-700">
+              <div className={`inline-flex h-7 rounded-lg border overflow-hidden ${isDarkBoard ? 'border-slate-700' : 'border-slate-200'}`}>
                 {(
                   [
                     { id: 'left', icon: <AlignLeft className="w-3.5 h-3.5" /> },
@@ -1875,7 +1910,7 @@ export default function WhiteboardPage() {
                       if (selectedIds.length > 0) updateSelectedStyle({ textAlign: a.id });
                     }}
                     title={`Align ${a.id}`}
-                    className={`p-1.5 cursor-pointer ${
+                    className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${
                       activeTextAlign === a.id
                         ? 'bg-indigo-600 text-white'
                         : isDarkBoard
@@ -1888,82 +1923,118 @@ export default function WhiteboardPage() {
                 ))}
               </div>
             </div>
-          </div>
 
-          {/* Selection Actions */}
-          {selectedIds.length > 0 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              {selectedIds.length > 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => handleAlignSelected('left')}
-                    title="Align Left Edges"
-                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                  >
-                    <AlignStartVertical className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleAlignSelected('centerX')}
-                    title="Align Horizontal Centers"
-                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                  >
-                    <AlignCenterVertical className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-              {primarySelected &&
-                primarySelected.type !== 'pen' &&
-                primarySelected.type !== 'chalk' &&
-                primarySelected.type !== 'highlighter' &&
-                primarySelected.type !== 'image' && (
-                  <button
-                    type="button"
-                    onClick={() => startEditingElement(primarySelected)}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
-                  >
-                    Edit Text
-                  </button>
+            {/* Selection Actions */}
+            {selectedIds.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {selectedIds.length > 1 && (
+                  <div className={`inline-flex h-7 rounded-lg border overflow-hidden ${isDarkBoard ? 'border-slate-700' : 'border-slate-200'}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('left')}
+                      title="Align Left Edges"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignStartVertical className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('centerX')}
+                      title="Align Horizontal Centers"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignCenterVertical className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('right')}
+                      title="Align Right Edges"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignEndVertical className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('top')}
+                      title="Align Top Edges"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer border-l ${isDarkBoard ? 'border-slate-700 bg-slate-800 hover:bg-slate-700' : 'border-slate-200 bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignStartHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('centerY')}
+                      title="Align Vertical Centers"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignCenterHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAlignSelected('bottom')}
+                      title="Align Bottom Edges"
+                      className={`w-7 h-full inline-flex items-center justify-center cursor-pointer ${isDarkBoard ? 'bg-slate-800 hover:bg-slate-700' : 'bg-slate-50 hover:bg-slate-100'}`}
+                    >
+                      <AlignEndHorizontal className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 )}
-              <button
-                type="button"
-                onClick={handleDuplicateSelected}
-                title="Duplicate (Ctrl+D)"
-                className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-              >
-                <Copy className="w-3.5 h-3.5" />
-              </button>
-              {selectedIds.length === 1 && (
-                <>
-                  <button
-                    type="button"
-                    onClick={handleBringForward}
-                    title="Bring Forward"
-                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                  >
-                    <ArrowUp className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSendBackward}
-                    title="Send Backward"
-                    className={`p-1.5 rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
-                  >
-                    <ArrowDown className="w-3.5 h-3.5" />
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={handleDeleteSelected}
-                title="Delete Selected (Del)"
-                className="p-1.5 rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 cursor-pointer"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          )}
+                {primarySelected &&
+                  primarySelected.type !== 'pen' &&
+                  primarySelected.type !== 'chalk' &&
+                  primarySelected.type !== 'highlighter' &&
+                  primarySelected.type !== 'image' && (
+                    <button
+                      type="button"
+                      onClick={() => startEditingElement(primarySelected)}
+                      className="h-7 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                    >
+                      Edit Text
+                    </button>
+                  )}
+                <button
+                  type="button"
+                  onClick={handleDuplicateSelected}
+                  title="Duplicate (Ctrl+D)"
+                  className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                </button>
+                {selectedIds.length === 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleBringForward}
+                      title="Bring Forward"
+                      className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                    >
+                      <ArrowUp className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSendBackward}
+                      title="Send Backward"
+                      className={`h-7 w-7 inline-flex items-center justify-center rounded-lg border cursor-pointer ${isDarkBoard ? 'border-slate-700 hover:bg-slate-800' : 'border-slate-200 hover:bg-slate-100'}`}
+                    >
+                      <ArrowDown className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDeleteSelected}
+                  title="Delete Selected (Del)"
+                  className="h-7 w-7 inline-flex items-center justify-center rounded-lg bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <span className="hidden lg:inline text-[11px] opacity-55">
+                Double-click any shape or arrow to edit label • Drag box to multi-select
+              </span>
+            )}
+          </div>
         </div>
 
         {/* POPOVER: MORE SHAPES */}
@@ -2139,35 +2210,43 @@ export default function WhiteboardPage() {
           </div>
 
           {/* Inline Text / Label Editor Overlay */}
-          {editingId && editingScreenBounds && editingEl && (
-            <textarea
-              ref={textAreaRef}
-              value={editingText}
-              onChange={(e) => setEditingText(e.target.value)}
-              onBlur={commitInlineText}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  commitInlineText();
-                } else if (e.key === 'Escape') {
-                  setEditingId(null);
-                }
-              }}
-              style={{
-                left: Math.max(8, editingScreenBounds.x * zoom + pan.x),
-                top: Math.max(8, editingScreenBounds.y * zoom + pan.y),
-                width: Math.max(130, editingScreenBounds.width * zoom),
-                height: Math.max(50, editingScreenBounds.height * zoom),
-                fontFamily: FONT_FAMILY_MAP[editingEl.fontFamily || fontFamily]?.css,
-                fontSize: `${Math.max(12, Math.round((editingEl.fontSize || fontSize) * zoom))}px`,
-                fontWeight: (editingEl.fontWeight || fontWeight) === 'bold' ? 700 : 500,
-                fontStyle: editingEl.fontStyle || fontStyle,
-                textAlign: editingEl.textAlign || textAlign,
-              }}
-              className="absolute z-30 p-2 rounded-lg border-2 border-indigo-500 bg-white/95 text-slate-900 shadow-lg focus:outline-none resize-none"
-              placeholder="Enter label..."
-            />
-          )}
+          {editingId && editingScreenBounds && editingEl && (() => {
+            const cw = containerRef.current?.clientWidth || 800;
+            const ch = containerRef.current?.clientHeight || 540;
+            const edW = Math.min(cw - 16, Math.max(140, editingScreenBounds.width * zoom));
+            const edH = Math.max(54, editingScreenBounds.height * zoom);
+            const edX = Math.max(8, Math.min(cw - edW - 8, editingScreenBounds.x * zoom + pan.x));
+            const edY = Math.max(8, Math.min(ch - edH - 8, editingScreenBounds.y * zoom + pan.y));
+            return (
+              <textarea
+                ref={textAreaRef}
+                value={editingText}
+                onChange={(e) => setEditingText(e.target.value)}
+                onBlur={commitInlineText}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    commitInlineText();
+                  } else if (e.key === 'Escape') {
+                    setEditingId(null);
+                  }
+                }}
+                style={{
+                  left: edX,
+                  top: edY,
+                  width: edW,
+                  height: edH,
+                  fontFamily: FONT_FAMILY_MAP[editingEl.fontFamily || fontFamily]?.css,
+                  fontSize: `${Math.max(12, Math.round((editingEl.fontSize || fontSize) * zoom))}px`,
+                  fontWeight: (editingEl.fontWeight || fontWeight) === 'bold' ? 700 : 500,
+                  fontStyle: editingEl.fontStyle || fontStyle,
+                  textAlign: editingEl.textAlign || textAlign,
+                }}
+                className="absolute z-30 p-2 rounded-lg border-2 border-indigo-500 bg-white/95 text-slate-900 shadow-lg focus:outline-none resize-none"
+                placeholder="Enter label..."
+              />
+            );
+          })()}
 
           {/* Onboarding Hint */}
           {elements.length === 0 && !draftElement && (

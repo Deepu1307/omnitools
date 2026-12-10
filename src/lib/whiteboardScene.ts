@@ -798,7 +798,8 @@ export function drawElement(
     ctx.lineTo(b.x, b.y + b.height - ry);
     ctx.ellipse(cx, b.y + b.height - ry, rx, ry, 0, Math.PI, 0, true);
     ctx.lineTo(b.x + b.width, b.y + ry);
-    ctx.ellipse(cx, b.y + ry, rx, ry, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, b.y + ry, rx, ry, 0, 0, Math.PI, true);
+    ctx.closePath();
     if (hasFill) {
       ctx.fillStyle = el.fillColor;
       ctx.fill();
@@ -944,6 +945,27 @@ export function drawSelectionOverlay(ctx: CanvasRenderingContext2D, el: SceneEle
   ctx.save();
   ctx.strokeStyle = '#6366f1';
   ctx.lineWidth = 1.5;
+
+  if ((el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2) {
+    const [p1, p2] = el.points;
+    if (showHandles) {
+      ctx.fillStyle = '#ffffff';
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 2;
+      for (const pt of [p1, p2]) {
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+    } else {
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
+    }
+    ctx.restore();
+    return;
+  }
+
   ctx.setLineDash([5, 4]);
   ctx.strokeRect(b.x - pad, b.y - pad, b.width + pad * 2, b.height + pad * 2);
 
@@ -1028,12 +1050,24 @@ export function drawBoardBackground(
   }
 }
 
-export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, width: number, height: number): string {
+export function exportElementsToSvg(
+  elements: SceneElement[],
+  bg: CanvasBg,
+  width: number,
+  height: number,
+  pan: Point = { x: 0, y: 0 },
+  zoom = 1
+): string {
   const style = getBgStyle(bg);
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-  const itemsSvg = elements
+  const ordered = [
+    ...elements.filter((e) => e.type === 'frame'),
+    ...elements.filter((e) => e.type !== 'frame'),
+  ];
+
+  const itemsSvg = ordered
     .map((el) => {
       const b = normalizeBounds(el);
       const dash =
@@ -1069,10 +1103,23 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
       } else if (el.type === 'image' && el.imageDataUrl) {
         body = `<image href="${el.imageDataUrl}" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" />`;
       } else if (el.type === 'frame') {
-        body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="10" fill="${fill}" ${common} />`;
-      } else if (el.type === 'rectangle' || el.type === 'rounded_rect' || el.type === 'callout') {
-        const r = el.type === 'rounded_rect' || el.type === 'callout' ? 14 : 3;
+        const label = esc(el.text || 'Frame / Zone');
+        const pillW = Math.min(b.width, Math.max(96, label.length * 8 + 20));
+        body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="10" fill="${fill}" ${common} />`
+          + `<rect x="${b.x}" y="${b.y - 24}" width="${pillW}" height="22" rx="6" fill="${el.strokeColor}" />`
+          + `<text x="${b.x + 10}" y="${b.y - 13}" fill="#ffffff" font-family="${svgFont}" font-size="12" font-weight="700" dominant-baseline="middle">${label}</text>`;
+      } else if (el.type === 'rectangle' || el.type === 'rounded_rect') {
+        const r = el.type === 'rounded_rect' ? 14 : 3;
         body = `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="${r}" fill="${fill}" ${common} />`;
+      } else if (el.type === 'callout') {
+        const tailH = Math.min(18, Math.max(10, b.height * 0.22));
+        const bodyH = Math.max(16, b.height - tailH);
+        const r = Math.min(12, b.width / 4, bodyH / 3);
+        const tx2 = b.x + Math.min(b.width - r, Math.max(46, b.width * 0.34));
+        const tipX = b.x + Math.max(16, b.width * 0.16);
+        const tx1 = b.x + Math.max(24, b.width * 0.24);
+        const d = `M${b.x + r},${b.y} L${b.x + b.width - r},${b.y} Q${b.x + b.width},${b.y} ${b.x + b.width},${b.y + r} L${b.x + b.width},${b.y + bodyH - r} Q${b.x + b.width},${b.y + bodyH} ${b.x + b.width - r},${b.y + bodyH} L${tx2},${b.y + bodyH} L${tipX},${b.y + b.height} L${tx1},${b.y + bodyH} L${b.x + r},${b.y + bodyH} Q${b.x},${b.y + bodyH} ${b.x},${b.y + bodyH - r} L${b.x},${b.y + r} Q${b.x},${b.y} ${b.x + r},${b.y} Z`;
+        body = `<path d="${d}" fill="${fill}" ${common} />`;
       } else if (el.type === 'circle') {
         body = `<ellipse cx="${b.x + b.width / 2}" cy="${b.y + b.height / 2}" rx="${b.width / 2}" ry="${b.height / 2}" fill="${fill}" ${common} />`;
       } else if (el.type === 'diamond') {
@@ -1120,13 +1167,35 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
         body = `${fill !== 'none' ? `<rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" rx="12" fill="${fill}" />` : ''}<g transform="translate(${ox},${oy}) scale(${scale})" fill="none" stroke="${el.strokeColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${iconMarkup}</g>`;
       }
 
-      if (el.text || el.type === 'text' || el.type === 'sticky') {
-        const txt = esc(el.text || (el.type === 'sticky' ? 'Sticky Note' : 'Text'));
+      if (el.type !== 'frame' && (el.text || el.type === 'text' || el.type === 'sticky')) {
+        const rawText = el.text || (el.type === 'sticky' ? 'Sticky Note' : 'Text');
+        const lines = rawText.split('\n');
+        const fs = el.fontSize || 14;
+        const lh = fs * 1.3;
         const textColor = resolveLabelColor(el, style.isDark);
-        const ty = el.type === 'icon' ? b.y + b.height - 12 : el.type === 'frame' ? b.y - 12 : b.y + b.height / 2;
-        const tx = el.type === 'frame' ? b.x + 12 : b.x + b.width / 2;
-        const anchor = el.type === 'frame' ? 'start' : el.textAlign === 'left' ? 'start' : el.textAlign === 'right' ? 'end' : 'middle';
-        body += `<text x="${tx}" y="${ty}" fill="${textColor}" font-family="${svgFont}" font-size="${el.fontSize || 14}" font-weight="${svgWeight}"${svgItalic} text-anchor="${anchor}" dominant-baseline="middle">${txt}</text>`;
+        const isLine = (el.type === 'line' || el.type === 'arrow' || el.type === 'double_arrow') && el.points && el.points.length >= 2;
+        const baseCy = isLine
+          ? (el.points![0].y + el.points![1].y) / 2 - 14
+          : el.type === 'icon'
+          ? b.y + b.height - 12
+          : el.type === 'callout'
+          ? b.y + b.height * 0.4
+          : el.type === 'cylinder'
+          ? b.y + b.height * 0.56
+          : b.y + b.height / 2;
+        const tx = isLine
+          ? (el.points![0].x + el.points![1].x) / 2
+          : el.textAlign === 'left'
+          ? b.x + 12
+          : el.textAlign === 'right'
+          ? b.x + b.width - 12
+          : b.x + b.width / 2;
+        const anchor = isLine ? 'middle' : el.textAlign === 'left' ? 'start' : el.textAlign === 'right' ? 'end' : 'middle';
+        const startY = baseCy - ((lines.length - 1) * lh) / 2;
+        const spans = lines
+          .map((line, i) => `<tspan x="${tx}" y="${(startY + i * lh).toFixed(1)}">${esc(line)}</tspan>`)
+          .join('');
+        body += `<text fill="${textColor}" font-family="${svgFont}" font-size="${fs}" font-weight="${svgWeight}"${svgItalic} text-anchor="${anchor}" dominant-baseline="middle">${spans}</text>`;
       }
 
       return body;
@@ -1135,7 +1204,9 @@ export function exportElementsToSvg(elements: SceneElement[], bg: CanvasBg, widt
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
   <rect width="100%" height="100%" fill="${style.fill}" />
+  <g transform="translate(${pan.x.toFixed(2)}, ${pan.y.toFixed(2)}) scale(${zoom.toFixed(4)})">
   ${itemsSvg}
+  </g>
 </svg>`;
 }
 
