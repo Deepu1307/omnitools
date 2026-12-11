@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 import { 
   Crop, 
   Upload, 
@@ -13,7 +14,8 @@ import {
   Check, 
   Maximize2,
   Sliders,
-  RefreshCw
+  RefreshCw,
+  Eye
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
@@ -40,12 +42,15 @@ export default function ImageCropperPage() {
   const [cropXPercent, setCropXPercent] = useState<number>(10);
   const [cropYPercent, setCropYPercent] = useState<number>(10);
   const [croppedOutputUrl, setCroppedOutputUrl] = useState<string | null>(null);
+  const [filenameBase, setFilenameBase] = useState<string>('localkit-cropped');
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = (file: File) => {
     if (!file.type.startsWith('image/')) return;
     setImageFile(file);
+    setFilenameBase(`${file.name.replace(/\.[^.]+$/, '') || 'image'}-cropped`);
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
     generateCrop(url, selectedPreset, 80, 10, 10);
@@ -245,16 +250,53 @@ export default function ImageCropperPage() {
             </div>
 
             {croppedOutputUrl && (
-              <a
-                href={croppedOutputUrl}
-                download={`omnitools-cropped-${selectedPreset.id.replace(':', '-')}.png`}
-                className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Cropped Photo</span>
-              </a>
+              <div className="space-y-2.5 pt-2 border-t border-slate-100">
+                <FilenameInput
+                  value={filenameBase}
+                  onChange={setFilenameBase}
+                  extension="png"
+                  label="Output Filename"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-700 font-bold text-xs transition-colors"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview</span>
+                  </button>
+                  <a
+                    href={croppedOutputUrl}
+                    download={`${filenameBase.trim() || 'localkit-cropped'}.png`}
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-md transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
+              </div>
             )}
           </div>
+
+          <OutputPreviewModal
+            isOpen={isPreviewModalOpen}
+            onClose={() => setIsPreviewModalOpen(false)}
+            title="Cropped Image Preview"
+            mediaType="image"
+            previewUrl={croppedOutputUrl}
+            filename={filenameBase}
+            extension="png"
+            onFilenameChange={setFilenameBase}
+            onDownload={() => {
+              if (!croppedOutputUrl) return;
+              const a = document.createElement('a');
+              a.href = croppedOutputUrl;
+              a.download = `${filenameBase.trim() || 'localkit-cropped'}.png`;
+              a.click();
+            }}
+            details={`Preset: ${selectedPreset.name}`}
+          />
 
           {/* Live Cropped Result Preview */}
           <div className="lg:col-span-2 bg-slate-100 rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-center min-h-[460px] overflow-hidden">

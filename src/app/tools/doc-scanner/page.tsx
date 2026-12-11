@@ -14,10 +14,12 @@ import {
   FileText, 
   Sliders, 
   CheckCircle2,
-  Camera
+  Camera,
+  Eye
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 type FilterMode = 'bw' | 'grayscale' | 'enhanced' | 'original';
 
@@ -31,12 +33,18 @@ export default function DocScannerPage() {
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [outputImageUrl, setOutputImageUrl] = useState<string | null>(null);
   const [isExportingPdf, setIsExportingPdf] = useState<boolean>(false);
+  const [customFilename, setCustomFilename] = useState<string>('scanned-document');
+  const [modalOpen, setModalOpen] = useState<boolean>(false);
+  const [modalMediaType, setModalMediaType] = useState<'image' | 'pdf'>('image');
+  const [modalUrl, setModalUrl] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFileUpload = (file: File) => {
     if (!file.type.startsWith('image/')) return;
     setImageFile(file);
+    const base = file.name.replace(/\.[^/.]+$/, '');
+    setCustomFilename(`scanned-${base || 'document'}`);
     const url = URL.createObjectURL(file);
     setPreviewUrl(url);
     processFilter(url, filterMode, contrast, brightness, 0);
@@ -125,36 +133,66 @@ export default function DocScannerPage() {
     processFilter(previewUrl, filterMode, contrast, brightness, newRot);
   };
 
-  const handleDownloadPdf = async () => {
+  const buildPdfUrl = async () => {
+    if (!outputImageUrl) return null;
+    const res = await fetch(outputImageUrl);
+    const imgBytes = await res.arrayBuffer();
+    const pdfDoc = await PDFDocument.create();
+
+    const img = await pdfDoc.embedPng(imgBytes);
+    const page = pdfDoc.addPage([img.width, img.height]);
+    page.drawImage(img, {
+      x: 0,
+      y: 0,
+      width: img.width,
+      height: img.height,
+    });
+
+    const pdfBytes = await pdfDoc.save();
+    const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
+    return URL.createObjectURL(blob);
+  };
+
+  const handlePreviewPdf = async () => {
     if (!outputImageUrl) return;
     setIsExportingPdf(true);
     try {
-      const res = await fetch(outputImageUrl);
-      const imgBytes = await res.arrayBuffer();
-      const pdfDoc = await PDFDocument.create();
+      const url = await buildPdfUrl();
+      if (url) {
+        setModalMediaType('pdf');
+        setModalUrl(url);
+        setModalOpen(true);
+      }
+    } catch {
+      alert('Failed to preview PDF document.');
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
 
-      const img = await pdfDoc.embedPng(imgBytes);
-      const page = pdfDoc.addPage([img.width, img.height]);
-      page.drawImage(img, {
-        x: 0,
-        y: 0,
-        width: img.width,
-        height: img.height,
-      });
-
-      const pdfBytes = await pdfDoc.save();
-      const blob = new Blob([pdfBytes as any], { type: 'application/pdf' });
-      const url = URL.createObjectURL(blob);
-
+  const handleDownloadPdf = async (existingUrl?: string | null) => {
+    if (!outputImageUrl) return;
+    setIsExportingPdf(true);
+    try {
+      const url = existingUrl || (await buildPdfUrl());
+      if (!url) return;
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'scanned-document.pdf';
+      a.download = `${(customFilename || 'scanned-document').trim()}.pdf`;
       a.click();
     } catch (e) {
       alert('Failed to generate PDF document.');
     } finally {
       setIsExportingPdf(false);
     }
+  };
+
+  const handleDownloadPng = () => {
+    if (!outputImageUrl) return;
+    const a = document.createElement('a');
+    a.href = outputImageUrl;
+    a.download = `${(customFilename || 'scanned-document').trim()}.png`;
+    a.click();
   };
 
   return (
@@ -293,28 +331,78 @@ export default function DocScannerPage() {
             </div>
 
             {/* Export Actions */}
-            <div className="pt-2 space-y-2">
+            <div className="pt-2 space-y-2.5">
+              <FilenameInput
+                value={customFilename}
+                onChange={setCustomFilename}
+                extension="pdf / png"
+                label="Output Filename"
+              />
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={handlePreviewPdf}
+                  disabled={isExportingPdf || !outputImageUrl}
+                  className="py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>Preview PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!outputImageUrl) return;
+                    setModalMediaType('image');
+                    setModalUrl(outputImageUrl);
+                    setModalOpen(true);
+                  }}
+                  disabled={!outputImageUrl}
+                  className="py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-800 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                >
+                  <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                  <span>Preview PNG</span>
+                </button>
+              </div>
+
               <button
-                onClick={handleDownloadPdf}
-                disabled={isExportingPdf}
+                type="button"
+                onClick={() => handleDownloadPdf()}
+                disabled={isExportingPdf || !outputImageUrl}
                 className="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-md transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
               >
                 <FileText className="w-4 h-4 text-emerald-400" />
-                <span>{isExportingPdf ? 'Exporting PDF...' : 'Download as Scanned PDF'}</span>
+                <span>{isExportingPdf ? 'Exporting PDF...' : 'Download Scanned PDF'}</span>
               </button>
 
               {outputImageUrl && (
-                <a
-                  href={outputImageUrl}
-                  download="scanned-document.png"
+                <button
+                  type="button"
+                  onClick={handleDownloadPng}
                   className="w-full py-2.5 rounded-xl border border-slate-300 hover:bg-slate-50 text-slate-700 font-bold text-xs transition-colors flex items-center justify-center gap-2"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download Clean PNG</span>
-                </a>
+                </button>
               )}
             </div>
           </div>
+
+          <OutputPreviewModal
+            isOpen={modalOpen}
+            onClose={() => setModalOpen(false)}
+            title={modalMediaType === 'pdf' ? 'Scanned PDF Preview' : 'Scanned PNG Preview'}
+            mediaType={modalMediaType}
+            previewUrl={modalUrl}
+            filename={customFilename}
+            extension={modalMediaType === 'pdf' ? 'pdf' : 'png'}
+            onFilenameChange={setCustomFilename}
+            onDownload={() => {
+              if (modalMediaType === 'pdf') handleDownloadPdf(modalUrl);
+              else handleDownloadPng();
+              setModalOpen(false);
+            }}
+          />
 
           {/* Document Preview */}
           <div className="lg:col-span-2 bg-slate-100 rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-center min-h-[460px] overflow-hidden">

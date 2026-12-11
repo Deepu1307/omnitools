@@ -3,12 +3,13 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
-import { ArrowLeft, Upload, Lock, Unlock, Download, ShieldCheck, Loader2, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Upload, Lock, Unlock, Download, ShieldCheck, Loader2, CheckCircle2, Eye } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import { ensurePdfJs } from '@/lib/pdfjsLoader';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 import ToolFaqSection from '@/components/ToolFaqSection';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 const FAQS = [
   {
@@ -29,6 +30,8 @@ export default function UnlockPdfPage() {
   const [error, setError] = useState('');
   const [unlockedUrl, setUnlockedUrl] = useState<string | null>(null);
   const [unlockedPages, setUnlockedPages] = useState(0);
+  const [customFilename, setCustomFilename] = useState('unlocked-document');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file?: File) => {
@@ -38,6 +41,7 @@ export default function UnlockPdfPage() {
       return;
     }
     setPdfFile(file);
+    setCustomFilename(`unlocked-${file.name.replace(/\.pdf$/i, '') || 'document'}`);
     setError('');
     setUnlockedUrl(null);
     setStatus('');
@@ -151,21 +155,59 @@ export default function UnlockPdfPage() {
         )}
 
         {unlockedUrl && (
-          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
-              <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <span>Unlocked {unlockedPages} page{unlockedPages === 1 ? '' : 's'} with password removed!</span>
+          <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 space-y-3">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-emerald-800">
+                <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
+                <span>Unlocked {unlockedPages} page{unlockedPages === 1 ? '' : 's'} with password removed!</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 hover:bg-emerald-100 text-slate-800 text-xs font-bold shrink-0"
+                >
+                  <Eye className="w-4 h-4 text-indigo-600" />
+                  <span>Preview PDF</span>
+                </button>
+                <a
+                  href={unlockedUrl}
+                  download={`${(customFilename || 'unlocked-document').trim()}.pdf`}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Unlocked PDF</span>
+                </a>
+              </div>
             </div>
-            <a
-              href={unlockedUrl}
-              download={`unlocked-${pdfFile?.name || 'document.pdf'}`}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download Unlocked PDF</span>
-            </a>
+            <FilenameInput
+              value={customFilename}
+              onChange={setCustomFilename}
+              extension="pdf"
+              label="Output Unlocked PDF Filename"
+            />
           </div>
         )}
+
+      <OutputPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Unlocked PDF Preview"
+        mediaType="pdf"
+        previewUrl={unlockedUrl}
+        filename={customFilename}
+        extension="pdf"
+        onFilenameChange={setCustomFilename}
+        onDownload={() => {
+          if (!unlockedUrl) return;
+          const a = document.createElement('a');
+          a.href = unlockedUrl;
+          a.download = `${(customFilename || 'unlocked-document').trim()}.pdf`;
+          a.click();
+          setPreviewOpen(false);
+        }}
+        details={`${unlockedPages} page${unlockedPages === 1 ? '' : 's'} unlocked`}
+      />
 
         <div className="flex items-center gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />

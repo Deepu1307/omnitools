@@ -17,10 +17,12 @@ import {
   CheckCircle2, 
   RefreshCw,
   Plus,
-  Settings2
+  Settings2,
+  Eye
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 interface ImageItem {
   id: string;
@@ -39,6 +41,8 @@ export default function JpgToPdfPage() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [customFilename, setCustomFilename] = useState('localkit-images-to-pdf');
+  const [previewOpen, setPreviewOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleFiles = (files: FileList | File[]) => {
@@ -497,19 +501,35 @@ export default function JpgToPdfPage() {
 
               {/* Download Ready Section */}
               {downloadUrl && (
-                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-center animate-fade-in">
-                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-800 mb-2">
+                <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-3 animate-fade-in">
+                  <div className="flex items-center justify-center gap-1.5 text-xs font-bold text-emerald-800">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     <span>Your PDF is ready!</span>
                   </div>
-                  <a
-                    href={downloadUrl}
-                    download="OmniTools-Converted-Images.pdf"
-                    className="inline-flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition-all"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Download PDF Document</span>
-                  </a>
+                  <FilenameInput
+                    value={customFilename}
+                    onChange={setCustomFilename}
+                    extension="pdf"
+                    label="Output PDF Filename"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewOpen(true)}
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs text-slate-800 bg-white border border-emerald-300 hover:bg-emerald-100 transition-all"
+                    >
+                      <Eye className="w-4 h-4 text-indigo-600" />
+                      <span>Preview</span>
+                    </button>
+                    <a
+                      href={downloadUrl}
+                      download={`${(customFilename || 'localkit-images-to-pdf').trim()}.pdf`}
+                      className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 shadow-md shadow-emerald-600/20 transition-all"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download PDF</span>
+                    </a>
+                  </div>
                 </div>
               )}
             </div>
@@ -518,6 +538,26 @@ export default function JpgToPdfPage() {
           <AdBanner slot="sidebar" />
         </div>
       </div>
+
+      <OutputPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Converted PDF Preview"
+        mediaType="pdf"
+        previewUrl={downloadUrl}
+        filename={customFilename}
+        extension="pdf"
+        onFilenameChange={setCustomFilename}
+        onDownload={() => {
+          if (!downloadUrl) return;
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = `${(customFilename || 'localkit-images-to-pdf').trim()}.pdf`;
+          a.click();
+          setPreviewOpen(false);
+        }}
+        details={`${images.length} image page${images.length === 1 ? '' : 's'}`}
+      />
     </div>
   );
 }

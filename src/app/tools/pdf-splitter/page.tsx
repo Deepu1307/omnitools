@@ -12,10 +12,12 @@ import {
   Sparkles, 
   CheckCircle, 
   Layers,
-  FileCheck
+  FileCheck,
+  Eye
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 export default function PdfSplitterPage() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -25,6 +27,8 @@ export default function PdfSplitterPage() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [customFilename, setCustomFilename] = useState<string>('extracted-document');
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -36,6 +40,7 @@ export default function PdfSplitterPage() {
 
     setErrorMessage('');
     setPdfFile(file);
+    setCustomFilename(`extracted-${file.name.replace(/\.pdf$/i, '') || 'document'}`);
     setIsProcessing(true);
     setStatusMessage('Reading PDF structure...');
 
@@ -214,19 +219,55 @@ export default function PdfSplitterPage() {
           )}
 
           {downloadUrl && (
-            <div className="pt-2">
-              <a
-                href={downloadUrl}
-                download={`extracted-${pdfFile.name}`}
-                className="w-full inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Extracted PDF</span>
-              </a>
+            <div className="pt-2 space-y-3">
+              <FilenameInput
+                value={customFilename}
+                onChange={setCustomFilename}
+                extension="pdf"
+                label="Output Extracted PDF Filename"
+              />
+              <div className="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-sm transition-colors"
+                >
+                  <Eye className="w-4 h-4 text-indigo-600" />
+                  <span>Preview PDF</span>
+                </button>
+                <a
+                  href={downloadUrl}
+                  download={`${(customFilename || 'extracted-document').trim()}.pdf`}
+                  className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm shadow-md transition-colors"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Extracted PDF</span>
+                </a>
+              </div>
             </div>
           )}
         </div>
       )}
+
+      <OutputPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Extracted PDF Preview"
+        mediaType="pdf"
+        previewUrl={downloadUrl}
+        filename={customFilename}
+        extension="pdf"
+        onFilenameChange={setCustomFilename}
+        onDownload={() => {
+          if (!downloadUrl) return;
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = `${(customFilename || 'extracted-document').trim()}.pdf`;
+          a.click();
+          setPreviewOpen(false);
+        }}
+        details={`Pages: ${rangeInput}`}
+      />
 
       <AdBanner slot="in-tool" />
     </div>

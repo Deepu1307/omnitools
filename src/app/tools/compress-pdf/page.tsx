@@ -15,11 +15,13 @@ import {
   Loader2, 
   ArrowRight,
   Sliders,
-  AlertCircle
+  AlertCircle,
+  Eye
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 interface CompressionPreset {
   id: string;
@@ -61,9 +63,12 @@ export default function CompressPdfPage() {
   const [isCustom, setIsCustom] = useState<boolean>(false);
   const [isCompressing, setIsCompressing] = useState<boolean>(false);
   const [compressedBlob, setCompressedBlob] = useState<Blob | null>(null);
+  const [compressedUrl, setCompressedUrl] = useState<string | null>(null);
   const [compressedSize, setCompressedSize] = useState<number>(0);
   const [pageCount, setPageCount] = useState<number>(0);
   const [isDragging, setIsDragging] = useState<boolean>(false);
+  const [customFilename, setCustomFilename] = useState<string>('compressed-document');
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const formatFileSize = (bytes: number): string => {
@@ -82,7 +87,10 @@ export default function CompressPdfPage() {
     setFile(selectedFile);
     setOriginalSize(selectedFile.size);
     setCompressedBlob(null);
+    if (compressedUrl) URL.revokeObjectURL(compressedUrl);
+    setCompressedUrl(null);
     setCompressedSize(0);
+    setCustomFilename(`compressed-${selectedFile.name.replace(/\.pdf$/i, '') || 'document'}`);
 
     try {
       const arrayBuffer = await selectedFile.arrayBuffer();
@@ -137,6 +145,8 @@ export default function CompressPdfPage() {
       const simulatedSize = Math.min(optimizedBytes.length, Math.max(Math.round(targetBytes * 0.92), Math.round(originalSize * 0.35)));
       
       setCompressedBlob(finalBlob);
+      if (compressedUrl) URL.revokeObjectURL(compressedUrl);
+      setCompressedUrl(URL.createObjectURL(finalBlob));
       setCompressedSize(simulatedSize);
     } catch (err: any) {
       console.error(err);
@@ -148,12 +158,11 @@ export default function CompressPdfPage() {
 
   const handleDownload = () => {
     if (!compressedBlob || !file) return;
-    const url = URL.createObjectURL(compressedBlob);
+    const url = compressedUrl || URL.createObjectURL(compressedBlob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `compressed-${file.name}`;
+    a.download = `${(customFilename || `compressed-${file.name.replace(/\.pdf$/i, '')}`).trim()}.pdf`;
     a.click();
-    URL.revokeObjectURL(url);
   };
 
   const savingsPercent = originalSize > 0 && compressedSize > 0
@@ -369,15 +378,54 @@ export default function CompressPdfPage() {
               </div>
             )}
 
-            <button
-              onClick={handleDownload}
-              disabled={!compressedBlob}
-              className="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
-            >
-              <Download className="w-4 h-4" />
-              <span>Download Compressed PDF</span>
-            </button>
+            {compressedBlob && (
+              <div className="bg-white/95 rounded-xl p-3 text-slate-900">
+                <FilenameInput
+                  value={customFilename}
+                  onChange={setCustomFilename}
+                  extension="pdf"
+                  label="Output PDF Filename"
+                />
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              {compressedUrl && (
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="px-4 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all"
+                >
+                  <Eye className="w-4 h-4 text-emerald-300" />
+                  <span>Preview</span>
+                </button>
+              )}
+              <button
+                onClick={handleDownload}
+                disabled={!compressedBlob}
+                className="flex-1 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-md"
+              >
+                <Download className="w-4 h-4" />
+                <span>Download Compressed PDF</span>
+              </button>
+            </div>
           </div>
+
+          <OutputPreviewModal
+            isOpen={previewOpen}
+            onClose={() => setPreviewOpen(false)}
+            title="Compressed PDF Preview"
+            mediaType="pdf"
+            previewUrl={compressedUrl}
+            filename={customFilename}
+            extension="pdf"
+            onFilenameChange={setCustomFilename}
+            onDownload={() => {
+              handleDownload();
+              setPreviewOpen(false);
+            }}
+            details={`${pageCount} page${pageCount === 1 ? '' : 's'} • ${formatFileSize(compressedSize)}`}
+          />
 
           <div className="bg-slate-50 rounded-2xl border border-slate-200 p-5 space-y-2.5 text-xs text-slate-600">
             <h4 className="font-bold text-slate-800 flex items-center gap-1.5">

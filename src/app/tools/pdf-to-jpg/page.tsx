@@ -3,11 +3,12 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
-import { ArrowLeft, Upload, Download, FileImage, Loader2, Sparkles, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Upload, Download, FileImage, Loader2, Sparkles, ShieldCheck, CheckCircle2, Eye } from 'lucide-react';
 import { ensurePdfJs } from '@/lib/pdfjsLoader';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 import ToolFaqSection from '@/components/ToolFaqSection';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 interface RenderedPage {
   pageNumber: number;
@@ -37,6 +38,9 @@ export default function PdfToJpgPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [progress, setProgress] = useState('');
   const [error, setError] = useState('');
+  const [customBaseName, setCustomBaseName] = useState('document');
+  const [previewPage, setPreviewPage] = useState<RenderedPage | null>(null);
+  const [modalFilename, setModalFilename] = useState('document-page-1');
   const inputRef = useRef<HTMLInputElement>(null);
 
   const ext = format === 'image/png' ? 'png' : format === 'image/webp' ? 'webp' : 'jpg';
@@ -94,14 +98,15 @@ export default function PdfToJpgPage() {
       return;
     }
     setPdfFile(file);
+    setCustomBaseName(file.name.replace(/\.pdf$/i, '') || 'document');
     convertPdf(file);
   };
 
-  const downloadPage = (p: RenderedPage) => {
-    const baseName = (pdfFile?.name || 'document').replace(/\.pdf$/i, '');
+  const downloadPage = (p: RenderedPage, overrideName?: string) => {
+    const base = (customBaseName || 'document').trim();
     const a = document.createElement('a');
     a.href = p.dataUrl;
-    a.download = `${baseName}-page-${p.pageNumber}.${ext}`;
+    a.download = `${overrideName ? overrideName.trim() : `${base}-page-${p.pageNumber}`}.${ext}`;
     a.click();
   };
 
@@ -221,19 +226,29 @@ export default function PdfToJpgPage() {
 
         {pages.length > 0 && (
           <div className="space-y-4 pt-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-end justify-between gap-3">
               <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>Rendered {pages.length} high-resolution {ext.toUpperCase()} image{pages.length === 1 ? '' : 's'}</span>
               </div>
-              <button
-                type="button"
-                onClick={downloadAllPages}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Download All ({pages.length})</span>
-              </button>
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="w-48">
+                  <FilenameInput
+                    value={customBaseName}
+                    onChange={setCustomBaseName}
+                    extension={`-page-N.${ext}`}
+                    label="Base Filename"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={downloadAllPages}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>Download All ({pages.length})</span>
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -246,20 +261,52 @@ export default function PdfToJpgPage() {
                       <p className="font-bold text-slate-900">Page {p.pageNumber}</p>
                       <p className="text-[11px] text-slate-500">{p.width}×{p.height} • ~{p.sizeKb} KB</p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => downloadPage(p)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Save</span>
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewPage(p);
+                          setModalFilename(`${(customBaseName || 'document').trim()}-page-${p.pageNumber}`);
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-bold cursor-pointer"
+                        title="Preview full resolution"
+                      >
+                        <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadPage(p)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Save</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
             </div>
           </div>
         )}
+
+      <OutputPreviewModal
+        isOpen={Boolean(previewPage)}
+        onClose={() => setPreviewPage(null)}
+        title={previewPage ? `Page ${previewPage.pageNumber} Preview` : 'Page Preview'}
+        mediaType="image"
+        previewUrl={previewPage?.dataUrl || null}
+        filename={modalFilename}
+        extension={ext}
+        onFilenameChange={setModalFilename}
+        onDownload={() => {
+          if (previewPage) {
+            downloadPage(previewPage, modalFilename);
+            setPreviewPage(null);
+          }
+        }}
+        details={previewPage ? `${previewPage.width}×${previewPage.height}px • ~${previewPage.sizeKb} KB` : undefined}
+        transparentGrid={false}
+      />
 
         <div className="flex items-center gap-2 text-xs text-slate-500 pt-2 border-t border-slate-100">
           <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />

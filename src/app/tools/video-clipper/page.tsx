@@ -14,9 +14,11 @@ import {
   Pause, 
   Scissors,
   RotateCcw,
-  Film
+  Film,
+  Eye
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 export default function VideoClipperPage() {
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -29,6 +31,8 @@ export default function VideoClipperPage() {
   const [clippedBlobUrl, setClippedBlobUrl] = useState<string | null>(null);
   const [exportProgress, setExportProgress] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [customFilename, setCustomFilename] = useState<string>('localkit-clipped');
+  const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -40,6 +44,8 @@ export default function VideoClipperPage() {
     }
     setErrorMessage(null);
     setVideoFile(file);
+    const base = file.name.replace(/\.[^/.]+$/, '');
+    setCustomFilename(`${base || 'video'}-clipped`);
     const url = URL.createObjectURL(file);
     setVideoUrl(url);
     setClippedBlobUrl(null);
@@ -281,24 +287,62 @@ export default function VideoClipperPage() {
             </div>
 
             {clippedBlobUrl && (
-              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between">
-                <div>
-                  <h5 className="font-bold text-emerald-900 text-sm">Clip Ready!</h5>
-                  <p className="text-xs text-emerald-700">Exported without watermarks directly from your browser.</p>
+              <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h5 className="font-bold text-emerald-900 text-sm">Clip Ready!</h5>
+                    <p className="text-xs text-emerald-700">Exported without watermarks directly from your browser.</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewModalOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-emerald-300 hover:bg-emerald-100 text-emerald-900 rounded-lg text-xs font-bold transition-colors"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>Preview Clip</span>
+                    </button>
+                    <a
+                      href={clippedBlobUrl}
+                      download={`${(customFilename || 'localkit-clipped').trim()}.webm`}
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow transition-colors"
+                    >
+                      <Download className="w-4 h-4" />
+                      <span>Download WebM</span>
+                    </a>
+                  </div>
                 </div>
-                <a
-                  href={clippedBlobUrl}
-                  download="omnitools-clipped.webm"
-                  className="inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-bold shadow transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download WebM</span>
-                </a>
+                <FilenameInput
+                  value={customFilename}
+                  onChange={setCustomFilename}
+                  extension="webm"
+                  label="Output Clip Filename"
+                />
               </div>
             )}
           </div>
         </div>
       )}
+
+      <OutputPreviewModal
+        isOpen={previewModalOpen}
+        onClose={() => setPreviewModalOpen(false)}
+        title="Clipped Video Preview"
+        mediaType="video"
+        previewUrl={clippedBlobUrl}
+        filename={customFilename}
+        extension="webm"
+        onFilenameChange={setCustomFilename}
+        onDownload={() => {
+          if (!clippedBlobUrl) return;
+          const a = document.createElement('a');
+          a.href = clippedBlobUrl;
+          a.download = `${(customFilename || 'localkit-clipped').trim()}.webm`;
+          a.click();
+          setPreviewModalOpen(false);
+        }}
+        details={`${(endTime - startTime).toFixed(1)}s clip • WebM`}
+      />
 
       <AdBanner slot="in-tool" />
     </div>

@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 import QRCode from 'qrcode';
 import { 
   QrCode, 
@@ -15,14 +16,17 @@ import {
   Wifi, 
   Globe, 
   Type, 
-  Sliders 
+  Sliders,
+  Eye
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
 export default function QrCodeGeneratorPage() {
   const [qrType, setQrType] = useState<'url' | 'wifi' | 'text'>('url');
-  const [urlInput, setUrlInput] = useState<string>('https://omnitools.io');
-  const [textInput, setTextInput] = useState<string>('Hello from OmniTools!');
+  const [urlInput, setUrlInput] = useState<string>('https://localkit.online');
+  const [textInput, setTextInput] = useState<string>('Hello from LocalKit!');
+  const [filenameBase, setFilenameBase] = useState<string>('localkit-qrcode');
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
   
   // WiFi fields
   const [wifiSsid, setWifiSsid] = useState<string>('MyHomeWiFi');
@@ -260,17 +264,33 @@ export default function QrCodeGeneratorPage() {
             </div>
           </div>
 
-          <div className="space-y-2 mt-6">
+          <div className="space-y-2.5 mt-6 text-left">
             {dataUrl && (
               <>
-                <a
-                  href={dataUrl}
-                  download="omnitools-qrcode.png"
-                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download PNG (High-Res)</span>
-                </a>
+                <FilenameInput
+                  value={filenameBase}
+                  onChange={setFilenameBase}
+                  extension="png"
+                  label="QR Filename"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-xs transition-colors"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview</span>
+                  </button>
+                  <a
+                    href={dataUrl}
+                    download={`${filenameBase.trim() || 'localkit-qrcode'}.png`}
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
 
                 <button
                   onClick={handleCopyImage}
@@ -284,6 +304,25 @@ export default function QrCodeGeneratorPage() {
           </div>
         </div>
       </div>
+
+      <OutputPreviewModal
+        isOpen={isPreviewModalOpen}
+        onClose={() => setIsPreviewModalOpen(false)}
+        title="QR Code High-Res Preview"
+        mediaType="image"
+        previewUrl={dataUrl || null}
+        filename={filenameBase}
+        extension="png"
+        onFilenameChange={setFilenameBase}
+        onDownload={() => {
+          if (!dataUrl) return;
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = `${filenameBase.trim() || 'localkit-qrcode'}.png`;
+          a.click();
+        }}
+        details={`${qrSize} × ${qrSize} px PNG`}
+      />
 
       <AdBanner slot="in-tool" className="mt-8" />
     </div>

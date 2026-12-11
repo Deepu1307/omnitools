@@ -3,10 +3,11 @@
 import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
-import { ArrowLeft, Upload, Download, ImageIcon, Trash2, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Upload, Download, ImageIcon, Trash2, ShieldCheck, Eye } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 import ToolFaqSection from '@/components/ToolFaqSection';
+import OutputPreviewModal from '@/components/OutputPreviewModal';
 
 interface ConvertedItem {
   id: string;
@@ -34,6 +35,7 @@ export default function ImageConverterPage() {
   const [quality, setQuality] = useState<number>(92);
   const [items, setItems] = useState<ConvertedItem[]>([]);
   const [sourceFiles, setSourceFiles] = useState<File[]>([]);
+  const [previewItem, setPreviewItem] = useState<{ item: ConvertedItem; name: string } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const ext = targetFormat === 'image/png' ? 'png' : targetFormat === 'image/webp' ? 'webp' : 'jpg';
@@ -86,8 +88,8 @@ export default function ImageConverterPage() {
     processFiles(next);
   };
 
-  const downloadItem = (it: ConvertedItem) => {
-    const base = it.originalName.replace(/\.[^.]+$/, '');
+  const downloadItem = (it: ConvertedItem, customBase?: string) => {
+    const base = (customBase || it.originalName.replace(/\.[^.]+$/, '')).trim() || 'converted';
     const a = document.createElement('a');
     a.href = it.convertedUrl;
     a.download = `${base}.${ext}`;
@@ -221,13 +223,29 @@ export default function ImageConverterPage() {
                         {it.originalSizeKb} KB → <strong className="text-emerald-700">{it.convertedSizeKb} KB</strong>
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => downloadItem(it)}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold shrink-0 cursor-pointer"
-                    >
-                      .{ext.toUpperCase()}
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setPreviewItem({
+                            item: it,
+                            name: it.originalName.replace(/\.[^.]+$/, '') || 'converted',
+                          })
+                        }
+                        className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 cursor-pointer"
+                        title="Preview & rename before download"
+                        aria-label="Preview and rename"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => downloadItem(it)}
+                        className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer"
+                      >
+                        .{ext.toUpperCase()}
+                      </button>
+                    </div>
                   </div>
                 </div>
               ))}
@@ -240,6 +258,28 @@ export default function ImageConverterPage() {
           <span>Photos are converted using native Canvas APIs locally — never uploaded.</span>
         </div>
       </div>
+
+      <OutputPreviewModal
+        isOpen={Boolean(previewItem)}
+        onClose={() => setPreviewItem(null)}
+        title="Converted Image Preview"
+        mediaType="image"
+        previewUrl={previewItem?.item.convertedUrl || null}
+        filename={previewItem?.name || 'converted'}
+        extension={ext}
+        onFilenameChange={(next) =>
+          setPreviewItem((prev) => (prev ? { ...prev, name: next } : null))
+        }
+        onDownload={() => {
+          if (previewItem) downloadItem(previewItem.item, previewItem.name);
+        }}
+        details={
+          previewItem
+            ? `${previewItem.item.width} × ${previewItem.item.height} px • ${previewItem.item.convertedSizeKb} KB`
+            : undefined
+        }
+        transparentGrid={ext !== 'jpg'}
+      />
 
       <ToolFaqSection faqs={FAQS} />
       <AdBanner slot="bottom-content" className="mt-8" />

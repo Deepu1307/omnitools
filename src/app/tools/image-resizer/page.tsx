@@ -4,6 +4,7 @@ import React, { useState, useRef } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 import { 
   Upload, 
   ArrowLeft, 
@@ -13,7 +14,8 @@ import {
   Lock, 
   Unlock, 
   Sparkles,
-  RefreshCw 
+  RefreshCw,
+  Eye
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
@@ -35,6 +37,8 @@ export default function ImageResizerPage() {
   const [outputSize, setOutputSize] = useState<number>(0);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [filenameBase, setFilenameBase] = useState<string>('localkit-resized');
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -46,6 +50,7 @@ export default function ImageResizerPage() {
 
     setErrorMessage('');
     setImageFile(file);
+    setFilenameBase(`${file.name.replace(/\.[^.]+$/, '') || 'image'}-resized`);
     setOriginalSize(file.size);
 
     const objectUrl = URL.createObjectURL(file);
@@ -344,16 +349,52 @@ export default function ImageResizerPage() {
               )}
 
               {outputUrl && (
-                <a
-                  href={outputUrl}
-                  download={`omnitools-resized.${format.replace('image/', '')}`}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-colors"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>Download Image</span>
-                </a>
+                <div className="flex flex-wrap items-end gap-2 w-full sm:w-auto">
+                  <FilenameInput
+                    value={filenameBase}
+                    onChange={setFilenameBase}
+                    extension={format.replace('image/', '')}
+                    label="Output Filename"
+                    className="w-full sm:w-48"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewModalOpen(true)}
+                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-bold text-xs transition-colors"
+                  >
+                    <Eye className="w-4 h-4" />
+                    <span>Preview</span>
+                  </button>
+                  <a
+                    href={outputUrl}
+                    download={`${filenameBase.trim() || 'localkit-resized'}.${format.replace('image/', '')}`}
+                    className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-md transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download</span>
+                  </a>
+                </div>
               )}
             </div>
+
+            <OutputPreviewModal
+              isOpen={isPreviewModalOpen}
+              onClose={() => setIsPreviewModalOpen(false)}
+              title="Resized Image Preview"
+              mediaType="image"
+              previewUrl={outputUrl}
+              filename={filenameBase}
+              extension={format.replace('image/', '')}
+              onFilenameChange={setFilenameBase}
+              onDownload={() => {
+                if (!outputUrl) return;
+                const a = document.createElement('a');
+                a.href = outputUrl;
+                a.download = `${filenameBase.trim() || 'localkit-resized'}.${format.replace('image/', '')}`;
+                a.click();
+              }}
+              details={`${targetWidth} × ${targetHeight} px • ${formatFileSize(outputSize)}`}
+            />
 
             {/* Visual Canvas Preview */}
             <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-center min-h-[360px] overflow-hidden">

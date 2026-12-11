@@ -14,10 +14,12 @@ import {
   ArrowUp, 
   ArrowDown, 
   FileCheck,
-  CheckCircle2
+  CheckCircle2,
+  Eye
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 
 interface UploadedPdfItem {
   id: string;
@@ -31,6 +33,8 @@ export default function PdfMergerPage() {
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
   const [status, setStatus] = useState<string>('');
   const [errorMessage, setErrorMessage] = useState<string>('');
+  const [customFilename, setCustomFilename] = useState<string>('localkit-merged');
+  const [previewOpen, setPreviewOpen] = useState<boolean>(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -230,28 +234,69 @@ export default function PdfMergerPage() {
             </div>
           )}
 
-          <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t border-slate-100">
-            <button
-              onClick={handleMerge}
-              disabled={isProcessing || pdfItems.length < 2}
-              className="flex-1 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition-colors disabled:opacity-50"
-            >
-              {isProcessing ? 'Merging...' : `Merge ${pdfItems.length} PDF Files Now`}
-            </button>
-
+          <div className="pt-4 border-t border-slate-100 space-y-3">
             {downloadUrl && (
-              <a
-                href={downloadUrl}
-                download="omnitools-merged.pdf"
-                className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow transition-colors"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download Merged PDF</span>
-              </a>
+              <FilenameInput
+                value={customFilename}
+                onChange={setCustomFilename}
+                extension="pdf"
+                label="Output Merged PDF Filename"
+              />
             )}
+
+            <div className="flex flex-col sm:flex-row gap-3">
+              <button
+                onClick={handleMerge}
+                disabled={isProcessing || pdfItems.length < 2}
+                className="flex-1 py-3.5 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition-colors disabled:opacity-50"
+              >
+                {isProcessing ? 'Merging...' : `Merge ${pdfItems.length} PDF Files Now`}
+              </button>
+
+              {downloadUrl && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs sm:text-sm transition-colors"
+                  >
+                    <Eye className="w-4 h-4 text-indigo-600" />
+                    <span>Preview PDF</span>
+                  </button>
+                  <a
+                    href={downloadUrl}
+                    download={`${(customFilename || 'localkit-merged').trim()}.pdf`}
+                    className="flex-1 inline-flex items-center justify-center gap-2 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs sm:text-sm shadow transition-colors"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>Download Merged PDF</span>
+                  </a>
+                </>
+              )}
+            </div>
           </div>
         </div>
       )}
+
+      <OutputPreviewModal
+        isOpen={previewOpen}
+        onClose={() => setPreviewOpen(false)}
+        title="Merged PDF Preview"
+        mediaType="pdf"
+        previewUrl={downloadUrl}
+        filename={customFilename}
+        extension="pdf"
+        onFilenameChange={setCustomFilename}
+        onDownload={() => {
+          if (!downloadUrl) return;
+          const a = document.createElement('a');
+          a.href = downloadUrl;
+          a.download = `${(customFilename || 'localkit-merged').trim()}.pdf`;
+          a.click();
+          setPreviewOpen(false);
+        }}
+        details={`${pdfItems.reduce((acc, i) => acc + i.pageCount, 0)} pages combined`}
+      />
 
       <AdBanner slot="in-tool" />
     </div>

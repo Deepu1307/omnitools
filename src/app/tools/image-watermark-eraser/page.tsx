@@ -20,6 +20,7 @@ import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
 import ToolFaqSection from '@/components/ToolFaqSection';
 import AdBanner from '@/components/AdBanner';
+import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 import { applyMagicErase, buildSampleTestImage, EraserMode } from '@/lib/imageInpaint';
 
 const ERASER_FAQS = [
@@ -59,6 +60,8 @@ export default function ImageWatermarkEraserPage() {
   const [dragActive, setDragActive] = useState(false);
   const [fileName, setFileName] = useState('cleaned-image');
   const [loadVersion, setLoadVersion] = useState(0);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [modalPreviewUrl, setModalPreviewUrl] = useState<string | null>(null);
 
   const workCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const maskCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -344,14 +347,22 @@ export default function ImageWatermarkEraserPage() {
     clearMaskCanvas(imgDims.w, imgDims.h);
   };
 
+  const exportExt = exportFormat === 'image/jpeg' ? 'jpg' : exportFormat === 'image/webp' ? 'webp' : 'png';
+
+  const handleOpenPreview = () => {
+    const canvas = workCanvasRef.current;
+    if (!canvas) return;
+    setModalPreviewUrl(canvas.toDataURL(exportFormat, 0.95));
+    setPreviewOpen(true);
+  };
+
   const handleDownload = () => {
     const canvas = workCanvasRef.current;
     if (!canvas) return;
-    const ext = exportFormat === 'image/jpeg' ? 'jpg' : exportFormat === 'image/webp' ? 'webp' : 'png';
     const url = canvas.toDataURL(exportFormat, 0.95);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${fileName}.${ext}`;
+    a.download = `${(fileName || 'cleaned-image').trim()}.${exportExt}`;
     a.click();
   };
 
@@ -625,17 +636,38 @@ export default function ImageWatermarkEraserPage() {
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={exportFormat}
-                onChange={(e) => setExportFormat(e.target.value as 'image/png' | 'image/jpeg' | 'image/webp')}
-                aria-label="Export image format"
-                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+            <div className="flex flex-wrap items-end gap-2.5 w-full lg:w-auto">
+              <div className="w-44">
+                <FilenameInput
+                  value={fileName}
+                  onChange={setFileName}
+                  extension={exportExt}
+                  label="Filename"
+                />
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                  Format
+                </label>
+                <select
+                  value={exportFormat}
+                  onChange={(e) => setExportFormat(e.target.value as 'image/png' | 'image/jpeg' | 'image/webp')}
+                  aria-label="Export image format"
+                  className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                >
+                  <option value="image/png">PNG (Lossless)</option>
+                  <option value="image/jpeg">JPG (Smallest)</option>
+                  <option value="image/webp">WebP (Modern)</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={handleOpenPreview}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold transition-colors"
               >
-                <option value="image/png">PNG (Lossless)</option>
-                <option value="image/jpeg">JPG (Smallest)</option>
-                <option value="image/webp">WebP (Modern)</option>
-              </select>
+                <Eye className="w-4 h-4 text-indigo-600" />
+                <span>Preview</span>
+              </button>
               <button
                 type="button"
                 onClick={handleDownload}
@@ -646,6 +678,22 @@ export default function ImageWatermarkEraserPage() {
               </button>
             </div>
           </div>
+
+          <OutputPreviewModal
+            isOpen={previewOpen}
+            onClose={() => setPreviewOpen(false)}
+            title="Cleaned Image Preview"
+            mediaType="image"
+            previewUrl={modalPreviewUrl}
+            filename={fileName}
+            extension={exportExt}
+            onFilenameChange={setFileName}
+            onDownload={() => {
+              handleDownload();
+              setPreviewOpen(false);
+            }}
+            details={`${imgDims.w}×${imgDims.h}px • ${exportExt.toUpperCase()}`}
+          />
 
           <div className="rounded-2xl bg-slate-50 border border-slate-200 p-4 flex items-start gap-3 text-xs text-slate-600">
             <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
