@@ -1,56 +1,27 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'OCR Document & Image Text Scanner',
-  description: 'Extract text from scanned contracts, screenshots, photos, and book pages using client-side AI OCR. Export to TXT or searchable PDF with zero server uploads.',
+const OCR_TEXT_EXTRACTOR_SEO: ToolSeoConfig = {
+  slug: "ocr-text-extractor",
+  title: "OCR Document & Image Text Scanner",
+  description: "Extract text from scanned contracts, screenshots, photos, and book pages using client-side AI OCR. Export to TXT or searchable PDF with zero server uploads.",
   keywords: ["ocr text extractor","image to text","extract text from photo","client-side ocr","scanned document to text","free ocr online"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/ocr-text-extractor',
+  applicationCategory: "UtilitiesApplication",
+  priceCurrency: 'INR',
+  faqs: [
+  {
+    "q": "How does OCR Document & Image Text Scanner protect my privacy?",
+    "a": "OCR Document & Image Text Scanner processes all files and inputs 100% locally inside your web browser. Nothing is uploaded, stored, or shared with external servers."
   },
-  openGraph: {
-    title: 'OCR Document & Image Text Scanner | LocalKit.online',
-    description: 'Extract text from scanned contracts, screenshots, photos, and book pages using client-side AI OCR. Export to TXT or searchable PDF with zero server uploads.',
-    url: 'https://localkit.online/tools/ocr-text-extractor',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'OCR Document & Image Text Scanner' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'OCR Document & Image Text Scanner | LocalKit.online',
-    description: 'Extract text from scanned contracts, screenshots, photos, and book pages using client-side AI OCR. Export to TXT or searchable PDF with zero server uploads.',
-    images: ['/twitter-image.png'],
-  },
+  {
+    "q": "Is OCR Document & Image Text Scanner completely free with no watermarks or limits?",
+    "a": "Yes. You can use OCR Document & Image Text Scanner free on mobile and desktop with instant previews, custom filenames, and zero signup walls."
+  }
+],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'OCR Document & Image Text Scanner',
-  url: 'https://localkit.online/tools/ocr-text-extractor',
-  description: 'Extract text from scanned contracts, screenshots, photos, and book pages using client-side AI OCR. Export to TXT or searchable PDF with zero server uploads.',
-  applicationCategory: 'pdfApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(OCR_TEXT_EXTRACTOR_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={OCR_TEXT_EXTRACTOR_SEO}>{children}</ToolSeoLayout>;
 }

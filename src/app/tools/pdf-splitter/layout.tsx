@@ -1,56 +1,27 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'PDF Splitter & Page Extractor',
-  description: 'Extract specific pages or split PDF documents into smaller files directly on your device. Fast, safe, and private.',
+const PDF_SPLITTER_SEO: ToolSeoConfig = {
+  slug: "pdf-splitter",
+  title: "PDF Splitter & Page Extractor",
+  description: "Extract specific pages or split PDF documents into smaller files directly on your device. Fast, safe, and private.",
   keywords: ["split pdf","extract pdf pages","separate pdf pages","cut pdf online"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/pdf-splitter',
+  applicationCategory: "UtilitiesApplication",
+  priceCurrency: 'INR',
+  faqs: [
+  {
+    "q": "How do I extract specific pages from a PDF without uploading it?",
+    "a": "Drop your PDF, type page ranges like 1-3 or 2, 5, 8, click Extract Pages, preview the output, and save directly inside your browser."
   },
-  openGraph: {
-    title: 'PDF Splitter & Page Extractor | LocalKit.online',
-    description: 'Extract specific pages or split PDF documents into smaller files directly on your device. Fast, safe, and private.',
-    url: 'https://localkit.online/tools/pdf-splitter',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'PDF Splitter & Page Extractor' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'PDF Splitter & Page Extractor | LocalKit.online',
-    description: 'Extract specific pages or split PDF documents into smaller files directly on your device. Fast, safe, and private.',
-    images: ['/twitter-image.png'],
-  },
+  {
+    "q": "Is splitting a PDF on LocalKit safe for confidential bank or ID files?",
+    "a": "Yes. Page extraction uses client-side PDF-lib entirely in device memory, so zero bytes ever leave your computer or phone."
+  }
+],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'PDF Splitter & Page Extractor',
-  url: 'https://localkit.online/tools/pdf-splitter',
-  description: 'Extract specific pages or split PDF documents into smaller files directly on your device. Fast, safe, and private.',
-  applicationCategory: 'pdfApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(PDF_SPLITTER_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={PDF_SPLITTER_SEO}>{children}</ToolSeoLayout>;
 }

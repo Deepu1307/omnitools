@@ -50,6 +50,59 @@ export default function DocScannerPage() {
     processFilter(url, filterMode, contrast, brightness, 0);
   };
 
+  const handleLoadSampleReceipt = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 760;
+    canvas.height = 980;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      // Simulate shadowed desk + slightly warm paper
+      const desk = ctx.createLinearGradient(0, 0, 760, 980);
+      desk.addColorStop(0, '#cbd5e1');
+      desk.addColorStop(1, '#94a3b8');
+      ctx.fillStyle = desk;
+      ctx.fillRect(0, 0, 760, 980);
+
+      // Paper background with subtle lighting gradient
+      const paper = ctx.createLinearGradient(70, 60, 690, 920);
+      paper.addColorStop(0, '#f8fafc');
+      paper.addColorStop(0.55, '#f1f5f9');
+      paper.addColorStop(1, '#cbd5e1');
+      ctx.fillStyle = paper;
+      ctx.fillRect(70, 60, 620, 860);
+
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 28px sans-serif';
+      ctx.fillText('LOCALKIT CLINIC & LAB RECEIPT', 115, 140);
+      ctx.font = '18px monospace';
+      ctx.fillStyle = '#334155';
+      ctx.fillText('Receipt No : LK-2026-8419', 115, 200);
+      ctx.fillText('Date       : 11 Dec 2026', 115, 232);
+      ctx.fillText('Patient    : Priya Sharma', 115, 264);
+      ctx.fillRect(115, 290, 530, 2);
+      ctx.fillText('Complete Blood Count (CBC)       ₹450.00', 115, 340);
+      ctx.fillText('Lipid Profile Panel              ₹790.00', 115, 380);
+      ctx.fillText('Thyroid TSH + T3 + T4            ₹650.00', 115, 420);
+      ctx.fillRect(115, 455, 530, 2);
+      ctx.font = 'bold 22px monospace';
+      ctx.fillText('TOTAL PAID (UPI)               ₹1,890.00', 115, 505);
+      ctx.font = '16px sans-serif';
+      ctx.fillStyle = '#475569';
+      ctx.fillText('Authorized Signature & Clinic Stamp', 115, 620);
+      ctx.strokeStyle = '#4f46e5';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(115, 650, 220, 70);
+      ctx.fillStyle = '#4f46e5';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.fillText('VERIFIED PAID', 152, 692);
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], 'sample-clinic-receipt.png', { type: 'image/png' });
+      handleFileUpload(file);
+    }, 'image/png');
+  };
+
   const processFilter = (
     srcUrl = previewUrl,
     mode = filterMode,
@@ -233,9 +286,22 @@ export default function DocScannerPage() {
           </div>
           <h3 className="font-bold text-lg text-slate-800">Upload or Capture Document Photo</h3>
           <p className="text-xs text-slate-400 mt-1.5">Take a photo of paper, receipt, book page, or handwritten notes</p>
-          <button className="mt-5 px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors shadow">
+          <button type="button" className="mt-5 px-5 py-2.5 rounded-xl text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-500 transition-colors shadow">
             Browse Document Photo
           </button>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLoadSampleReceipt();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Try Sample Receipt Scan</span>
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">

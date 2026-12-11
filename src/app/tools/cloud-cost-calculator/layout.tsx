@@ -3,9 +3,9 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const CLOUD_SEO: ToolSeoConfig = {
   slug: 'cloud-cost-calculator',
-  title: 'Cloud Storage, Egress & Logging Pricing Calculator',
+  title: 'Cloud Storage, Egress & Logging Pricing Calculator (S3 vs R2 vs GCS)',
   description:
-    'Calculate cloud costs across AWS S3, Google Cloud Storage, Azure Blob, Cloudflare R2, and Backblaze B2—including storage, egress bandwidth, API ops, and cloud logging pricing.',
+    'Compare AWS S3, Cloudflare R2 ($0 egress), Google Cloud Storage, Azure Blob & Backblaze B2 costs — including egress bandwidth, API operations, and cloud logging pricing.',
   keywords: [
     'storage cost calculator',
     'cloud logging pricing',
@@ -13,6 +13,7 @@ const CLOUD_SEO: ToolSeoConfig = {
     'cloud cost calculator',
     's3 egress cost calculator',
     'cloudflare r2 vs s3',
+    'cloud object storage pricing',
     'gcp storage pricing',
   ],
   applicationCategory: 'FinanceApplication',

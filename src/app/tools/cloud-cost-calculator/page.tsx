@@ -527,6 +527,66 @@ export default function CloudCostCalculatorPage() {
         </div>
       </div>
 
+      {/* Crawlable Reference Pricing Matrix for Object Storage & Cloud Logging */}
+      <section className="mt-10 bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-sm">
+        <h2 className="text-lg font-extrabold text-slate-900 mb-1">
+          2026 Reference Rates: Object Storage, Egress &amp; Cloud Logging Pricing
+        </h2>
+        <p className="text-xs text-slate-500 mb-4">
+          Quick baseline rates per GB used in the formula above: Total = (Storage × Rate) + (Egress × Rate) + API Requests + Cloud Logging Ingestion/Retention.
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-500 uppercase text-[10px]">
+                <th className="py-2.5 pr-4">Cloud Provider</th>
+                <th className="py-2.5 px-3">Storage ($/GB/mo)</th>
+                <th className="py-2.5 px-3">Outbound Egress ($/GB)</th>
+                <th className="py-2.5 px-3">PUT / GET Requests</th>
+                <th className="py-2.5 pl-3">Logging Ingestion</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tr>
+                <td className="py-2.5 pr-4 font-bold text-slate-900">Cloudflare R2</td>
+                <td className="py-2.5 px-3">$0.015</td>
+                <td className="py-2.5 px-3 font-bold text-emerald-700">$0.00 (Free)</td>
+                <td className="py-2.5 px-3">$4.50 / $0.36 per 1M</td>
+                <td className="py-2.5 pl-3">R2 Bucket Archive</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-bold text-slate-900">Backblaze B2</td>
+                <td className="py-2.5 px-3">$0.006</td>
+                <td className="py-2.5 px-3">Free 3× storage, then $0.01</td>
+                <td className="py-2.5 px-3">Low API tier</td>
+                <td className="py-2.5 pl-3">Low-cost archive</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-bold text-slate-900">AWS S3 + CloudWatch</td>
+                <td className="py-2.5 px-3">$0.023</td>
+                <td className="py-2.5 px-3">$0.09 (100 GB free)</td>
+                <td className="py-2.5 px-3">$0.005/1K PUT · $0.0004/1K GET</td>
+                <td className="py-2.5 pl-3">$0.50/GB + $0.03/GB/mo</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-bold text-slate-900">Google Cloud Storage + Logging</td>
+                <td className="py-2.5 px-3">$0.020</td>
+                <td className="py-2.5 px-3">$0.12 (Tiered Americas/EU)</td>
+                <td className="py-2.5 px-3">Class A $0.005 · Class B $0.0004</td>
+                <td className="py-2.5 pl-3">$0.50/GB (50 GB free)</td>
+              </tr>
+              <tr>
+                <td className="py-2.5 pr-4 font-bold text-slate-900">Azure Blob + Monitor</td>
+                <td className="py-2.5 px-3">$0.0184</td>
+                <td className="py-2.5 px-3">$0.087 (100 GB free)</td>
+                <td className="py-2.5 px-3">$0.0055 / $0.0004</td>
+                <td className="py-2.5 pl-3">$2.30/GB Analytics</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <ToolFaqSection faqs={CLOUD_FAQS} />
       <AdBanner slot="in-tool" className="mt-8" />
     </div>

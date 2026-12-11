@@ -188,6 +188,21 @@ export default function AgeCalculatorPage() {
     });
 
     const earthYears = totalDays / 365.2425;
+    const hijriYearsApprox = (totalDays / 354.367).toFixed(1);
+    let hijriDobFormatted = '';
+    try {
+      hijriDobFormatted = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      }).format(birth);
+    } catch {
+      hijriDobFormatted = `${hijriYearsApprox} Hijri yrs`;
+    }
+
+    const eighteenthDate = new Date(birth.getFullYear() + 18, birth.getMonth(), birth.getDate());
+    const todayMid = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+    const daysToEighteen = Math.ceil((eighteenthDate.getTime() - todayMid.getTime()) / 86400000);
 
     return {
       years: cal.years,
@@ -201,6 +216,14 @@ export default function AgeCalculatorPage() {
       birthDayOfWeek,
       daysUntilNextBday,
       zodiac,
+      hijriYearsApprox,
+      hijriDobFormatted,
+      daysToEighteen,
+      eighteenthDateFormatted: eighteenthDate.toLocaleDateString('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }),
       tenThousandDaysFormatted: formatMilestone(10000),
       twentyThousandDaysFormatted: formatMilestone(20000),
       billionSecondsDate,
@@ -436,9 +459,19 @@ export default function AgeCalculatorPage() {
                 <Award className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-bold text-slate-900 text-sm">Life Day & Second Milestones</h4>
-                <p className="text-xs text-slate-600 mt-1">10,000 Days: <strong>{stats.tenThousandDaysFormatted}</strong></p>
-                <p className="text-xs text-slate-600 mt-0.5">20,000 Days: <strong>{stats.twentyThousandDaysFormatted}</strong></p>
+                <h4 className="font-bold text-slate-900 text-sm">Life Day, Hijri &amp; 18th Milestones</h4>
+                <p className="text-xs text-slate-600 mt-1">
+                  Hijri Birth Date: <strong>{stats.hijriDobFormatted}</strong> ({stats.hijriYearsApprox} lunar yrs)
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  18th Birthday:{' '}
+                  <strong>
+                    {stats.daysToEighteen > 0
+                      ? `${stats.eighteenthDateFormatted} (${stats.daysToEighteen.toLocaleString()} days left)`
+                      : `${stats.eighteenthDateFormatted} (Reached)`}
+                  </strong>
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5">10,000 Days: <strong>{stats.tenThousandDaysFormatted}</strong></p>
                 <p className="text-xs text-slate-600 mt-0.5">1 Billion Secs: <strong>{stats.billionSecondsDate}</strong></p>
               </div>
             </div>

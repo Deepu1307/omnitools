@@ -1,56 +1,27 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'Social Media Image & Canvas Cropper',
-  description: 'Crop images to exact social aspect ratios: 1:1 (Instagram), 9:16 (Stories/Reels), 16:9 (YouTube), and custom freeform.',
+const IMAGE_CROPPER_SEO: ToolSeoConfig = {
+  slug: "image-cropper",
+  title: "Social Media Image & Canvas Cropper",
+  description: "Crop images to exact social aspect ratios: 1:1 (Instagram), 9:16 (Stories/Reels), 16:9 (YouTube), and custom freeform.",
   keywords: ["image cropper","crop photo for instagram","youtube thumbnail cropper","aspect ratio cutter"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/image-cropper',
+  applicationCategory: "MultimediaApplication",
+  priceCurrency: 'INR',
+  faqs: [
+  {
+    "q": "How does Social Media Image & Canvas Cropper protect my privacy?",
+    "a": "Social Media Image & Canvas Cropper processes all files and inputs 100% locally inside your web browser. Nothing is uploaded, stored, or shared with external servers."
   },
-  openGraph: {
-    title: 'Social Media Image & Canvas Cropper | LocalKit.online',
-    description: 'Crop images to exact social aspect ratios: 1:1 (Instagram), 9:16 (Stories/Reels), 16:9 (YouTube), and custom freeform.',
-    url: 'https://localkit.online/tools/image-cropper',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Social Media Image & Canvas Cropper' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Social Media Image & Canvas Cropper | LocalKit.online',
-    description: 'Crop images to exact social aspect ratios: 1:1 (Instagram), 9:16 (Stories/Reels), 16:9 (YouTube), and custom freeform.',
-    images: ['/twitter-image.png'],
-  },
+  {
+    "q": "Is Social Media Image & Canvas Cropper completely free with no watermarks or limits?",
+    "a": "Yes. You can use Social Media Image & Canvas Cropper free on mobile and desktop with instant previews, custom filenames, and zero signup walls."
+  }
+],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'Social Media Image & Canvas Cropper',
-  url: 'https://localkit.online/tools/image-cropper',
-  description: 'Crop images to exact social aspect ratios: 1:1 (Instagram), 9:16 (Stories/Reels), 16:9 (YouTube), and custom freeform.',
-  applicationCategory: 'mediaApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(IMAGE_CROPPER_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={IMAGE_CROPPER_SEO}>{children}</ToolSeoLayout>;
 }

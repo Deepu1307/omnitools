@@ -89,17 +89,19 @@ export default function ImageResizerPage() {
     q = quality,
     fmt = format
   ) => {
-    if (!previewUrl) return;
+    if (!imgSrc && !previewUrl) return;
     setIsProcessing(true);
 
-    const img = imgSrc || new Image();
-    img.onload = () => {
+    const runRender = (img: HTMLImageElement) => {
       const canvas = document.createElement('canvas');
       canvas.width = Math.max(1, w);
       canvas.height = Math.max(1, h);
 
       const ctx = canvas.getContext('2d');
-      if (!ctx) return;
+      if (!ctx) {
+        setIsProcessing(false);
+        return;
+      }
 
       // Better image smoothing
       ctx.imageSmoothingEnabled = true;
@@ -127,9 +129,60 @@ export default function ImageResizerPage() {
       );
     };
 
-    if (!imgSrc) {
+    if (imgSrc && imgSrc.complete) {
+      runRender(imgSrc);
+      return;
+    }
+
+    const img = imgSrc || new Image();
+    img.onload = () => runRender(img);
+    if (!imgSrc && previewUrl) {
       img.src = previewUrl;
     }
+  };
+
+  const handleLoadSamplePhoto = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1600;
+    canvas.height = 1200;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const sky = ctx.createLinearGradient(0, 0, 0, 750);
+      sky.addColorStop(0, '#1d4ed8');
+      sky.addColorStop(0.6, '#38bdf8');
+      sky.addColorStop(1, '#fef08a');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, 1600, 1200);
+
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(1220, 270, 95, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#334155';
+      ctx.beginPath();
+      ctx.moveTo(0, 820);
+      ctx.lineTo(380, 420);
+      ctx.lineTo(780, 790);
+      ctx.lineTo(1160, 390);
+      ctx.lineTo(1600, 810);
+      ctx.lineTo(1600, 1200);
+      ctx.lineTo(0, 1200);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = '#065f46';
+      ctx.fillRect(0, 800, 1600, 400);
+
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.font = 'bold 42px sans-serif';
+      ctx.fillText('LOCALKIT SAMPLE 1600x1200 PHOTO', 90, 1080);
+    }
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const file = new File([blob], 'sample-landscape-photo.png', { type: 'image/png' });
+      handleFileUpload(file);
+    }, 'image/png');
   };
 
   const formatFileSize = (bytes: number) => {
@@ -188,9 +241,22 @@ export default function ImageResizerPage() {
           </div>
           <h3 className="font-bold text-lg text-slate-800">Select or Drop Your Image Here</h3>
           <p className="text-xs text-slate-400 mt-1.5">Supports PNG, JPG, and WebP up to 50MB</p>
-          <button className="mt-5 px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow">
+          <button type="button" className="mt-5 px-5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-500 transition-colors shadow">
             Browse Image
           </button>
+          <div className="mt-3">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleLoadSamplePhoto();
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
+              <span>Try Sample 1600×1200 Photo</span>
+            </button>
+          </div>
         </div>
       )}
 

@@ -17,7 +17,19 @@ import {
 } from 'lucide-react';
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
+import ToolFaqSection from '@/components/ToolFaqSection';
 import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
+
+const PDF_SPLIT_FAQS = [
+  {
+    q: 'How do I extract specific pages from a PDF without uploading it?',
+    a: 'Drop your PDF, type page ranges like 1-3 or 2, 5, 8, click Extract Pages, preview the output, and save directly inside your browser.',
+  },
+  {
+    q: 'Is splitting a PDF on LocalKit safe for confidential bank or ID files?',
+    a: 'Yes. Page extraction uses client-side PDF-lib entirely in device memory, so zero bytes ever leave your computer or phone.',
+  },
+];
 
 export default function PdfSplitterPage() {
   const [pdfFile, setPdfFile] = useState<File | null>(null);
@@ -269,7 +281,8 @@ export default function PdfSplitterPage() {
         details={`Pages: ${rangeInput}`}
       />
 
-      <AdBanner slot="in-tool" />
+      <ToolFaqSection faqs={PDF_SPLIT_FAQS} />
+      <AdBanner slot="in-tool" className="mt-8" />
     </div>
   );
 }

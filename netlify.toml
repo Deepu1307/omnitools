@@ -4,3 +4,59 @@
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"
+
+[[redirects]]
+  from = "/"
+  query = { category = "daily" }
+  to = "/category/daily-essentials"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "business" }
+  to = "/category/business-tools"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "health" }
+  to = "/category/health-fitness"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "media" }
+  to = "/category/image-media-tools"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "pdf" }
+  to = "/category/pdf-tools"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "calculator" }
+  to = "/category/finance-calculators"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "security" }
+  to = "/category/developer-security-tools"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/"
+  query = { category = "developer" }
+  to = "/category/developer-security-tools"
+  status = 301
+  force = true

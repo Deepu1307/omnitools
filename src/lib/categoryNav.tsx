@@ -68,3 +68,14 @@ export const CATEGORY_NAV_ITEMS: CategoryNavItem[] = [
     icon: <Flag className="w-3.5 h-3.5 text-orange-500 shrink-0" />,
   },
 ];
+
+export const LEGACY_CATEGORY_TO_HUB: Record<string, string> = {
+  daily: '/category/daily-essentials',
+  business: '/category/business-tools',
+  health: '/category/health-fitness',
+  media: '/category/image-media-tools',
+  pdf: '/category/pdf-tools',
+  calculator: '/category/finance-calculators',
+  security: '/category/developer-security-tools',
+  developer: '/category/developer-security-tools',
+};

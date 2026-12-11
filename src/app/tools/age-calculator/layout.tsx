@@ -3,24 +3,29 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const AGE_SEO: ToolSeoConfig = {
   slug: 'age-calculator',
-  title: 'Exact Age Calculator — Age by Date of Birth & Birthday Countdown',
+  title: 'Age Calculator by Date of Birth — Exact Years, Hijri & Countdown',
   description:
-    'Calculate your exact chronological age in years, months, days, live seconds, compare two birthdates, check 10,000-day milestones, and save family birthday countdowns privately.',
+    'Calculate exact chronological & Hijri lunar age in years, months, days, and live seconds. Compare two birthdates, track 18th birthday & 10,000-day milestones privately.',
   keywords: [
     'age calculator',
     'date of birth calculator',
     'exact age calculator',
+    'hijri age calculator',
     'how old am i',
     'days until birthday',
     'age difference calculator',
     'life milestones',
   ],
   applicationCategory: 'UtilitiesApplication',
-  priceCurrency: 'USD',
+  priceCurrency: 'INR',
   faqs: [
     {
       q: 'How is exact chronological age calculated across leap years?',
       a: 'Exact age counts full calendar years and months from your date of birth to the target date, automatically accounting for 28-, 29-, 30-, and 31-day months as well as February 29 leap years.',
+    },
+    {
+      q: 'Does this calculator show my Islamic Hijri age alongside Gregorian age?',
+      a: 'Yes. It converts your Gregorian birth date to the Islamic Umm al-Qura calendar and estimates your lunar Hijri age in years automatically inside your browser.',
     },
     {
       q: 'Can I compare the age gap between two people?',

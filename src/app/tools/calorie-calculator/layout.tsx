@@ -1,56 +1,27 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'Daily Calorie & TDEE Macro Calculator',
-  description: 'Calculate your Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE). Get custom calorie and protein targets for weight loss or muscle gain.',
+const CALORIE_CALCULATOR_SEO: ToolSeoConfig = {
+  slug: "calorie-calculator",
+  title: "Daily Calorie & TDEE Macro Calculator",
+  description: "Calculate your Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE). Get custom calorie and protein targets for weight loss or muscle gain.",
   keywords: ["calorie calculator","tdee calculator","bmr calculator","macros calculator","calories to lose weight"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/calorie-calculator',
+  applicationCategory: "HealthApplication",
+  priceCurrency: 'INR',
+  faqs: [
+  {
+    "q": "How does Daily Calorie & TDEE Macro Calculator protect my privacy?",
+    "a": "Daily Calorie & TDEE Macro Calculator processes all files and inputs 100% locally inside your web browser. Nothing is uploaded, stored, or shared with external servers."
   },
-  openGraph: {
-    title: 'Daily Calorie & TDEE Macro Calculator | LocalKit.online',
-    description: 'Calculate your Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE). Get custom calorie and protein targets for weight loss or muscle gain.',
-    url: 'https://localkit.online/tools/calorie-calculator',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Daily Calorie & TDEE Macro Calculator' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Daily Calorie & TDEE Macro Calculator | LocalKit.online',
-    description: 'Calculate your Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE). Get custom calorie and protein targets for weight loss or muscle gain.',
-    images: ['/twitter-image.png'],
-  },
+  {
+    "q": "Is Daily Calorie & TDEE Macro Calculator completely free with no watermarks or limits?",
+    "a": "Yes. You can use Daily Calorie & TDEE Macro Calculator free on mobile and desktop with instant previews, custom filenames, and zero signup walls."
+  }
+],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'Daily Calorie & TDEE Macro Calculator',
-  url: 'https://localkit.online/tools/calorie-calculator',
-  description: 'Calculate your Basal Metabolic Rate (BMR) and Total Daily Energy Expenditure (TDEE). Get custom calorie and protein targets for weight loss or muscle gain.',
-  applicationCategory: 'healthApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(CALORIE_CALCULATOR_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={CALORIE_CALCULATOR_SEO}>{children}</ToolSeoLayout>;
 }

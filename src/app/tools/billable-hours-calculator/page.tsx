@@ -219,14 +219,50 @@ export default function BillableHoursCalculatorPage() {
       <div className="mb-6 print:hidden">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 mb-3">
           <Receipt className="w-3.5 h-3.5" />
-          <span>Live Work Timer • 1 / 6 / 15-Min Increments • Retainer & Tax</span>
+          <span>Live Work Timer • 1 / 6 / 15-Min Increments • Retainer &amp; Tax</span>
         </div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Billable Hours, Timer & Fee Calculator
+          Billable Hours, Timer &amp; Increment Chart Calculator
         </h1>
         <p className="text-sm text-slate-500 mt-1">
           Track active sessions live, round by 6-minute (0.1 hr) legal or 15-minute consulting increments, save client sheets locally, and export CSV or PDF statements.
         </p>
+        <div className="flex flex-wrap gap-2 mt-3">
+          <button
+            type="button"
+            onClick={() => {
+              setClientName('Legal Advisory Matter #104');
+              setIncrementMins(6);
+              setHourlyRate(3500);
+              setRetainerPaid(5000);
+              setTaxPercent(18);
+              setItems([
+                { id: 'l1', description: 'Contract Review & Redlines', hours: 1, minutes: 24 },
+                { id: 'l2', description: 'Client Strategy Call', hours: 0, minutes: 18 },
+              ]);
+            }}
+            className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold transition-colors"
+          >
+            Legal 6-Min Preset
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setClientName('Product Sprint Consulting');
+              setIncrementMins(15);
+              setHourlyRate(2000);
+              setRetainerPaid(0);
+              setTaxPercent(18);
+              setItems([
+                { id: 'c1', description: 'UI Architecture & Workshop', hours: 2, minutes: 30 },
+                { id: 'c2', description: 'QA & Performance Review', hours: 1, minutes: 15 },
+              ]);
+            }}
+            className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold transition-colors"
+          >
+            Consulting 15-Min Preset
+          </button>
+        </div>
       </div>
 
       {/* Live Work Session Stopwatch */}
@@ -580,6 +616,35 @@ export default function BillableHoursCalculatorPage() {
           </div>
         </div>
       </div>
+
+      {/* Crawlable 6-Minute (0.1 hr) Legal Billable Hours Chart */}
+      <section className="mt-10 bg-white rounded-3xl border border-slate-200 p-5 sm:p-8 shadow-sm print:hidden">
+        <h2 className="text-lg font-extrabold text-slate-900 mb-1">
+          6-Minute (0.1 Hour) Legal Billable Hours Conversion Chart
+        </h2>
+        <p className="text-xs text-slate-500 mb-4">
+          Standard Tenth-of-an-Hour reference used by law firms, consultants, and freelancers to convert exact worked minutes into decimal billable hours.
+        </p>
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+          {[
+            { mins: '1 – 6 min', dec: '0.1 hr' },
+            { mins: '7 – 12 min', dec: '0.2 hr' },
+            { mins: '13 – 18 min', dec: '0.3 hr' },
+            { mins: '19 – 24 min', dec: '0.4 hr' },
+            { mins: '25 – 30 min', dec: '0.5 hr' },
+            { mins: '31 – 36 min', dec: '0.6 hr' },
+            { mins: '37 – 42 min', dec: '0.7 hr' },
+            { mins: '43 – 48 min', dec: '0.8 hr' },
+            { mins: '49 – 54 min', dec: '0.9 hr' },
+            { mins: '55 – 60 min', dec: '1.0 hr' },
+          ].map((row) => (
+            <div key={row.dec} className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
+              <span className="font-medium text-slate-600">{row.mins}</span>
+              <span className="font-extrabold font-mono text-indigo-700">{row.dec}</span>
+            </div>
+          ))}
+        </div>
+      </section>
 
       <ToolFaqSection faqs={BILLABLE_FAQS} />
       <div className="mt-8 print:hidden">

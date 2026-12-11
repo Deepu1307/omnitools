@@ -3,15 +3,16 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const BILLABLE_SEO: ToolSeoConfig = {
   slug: 'billable-hours-calculator',
-  title: 'Billable Hours Calculator — Legal 6-Min Increments & Live Timer',
+  title: 'Billable Hours Calculator & 6-Minute Increment Chart',
   description:
-    'Track billable hours with a live work timer, round by 6-minute (0.1 hr) legal or 15-minute consulting increments, apply retainers & GST/tax, and export CSV or PDF fee statements.',
+    'Free billable hours calculator with live timer, 6-minute (0.1 hr) legal & 15-minute consulting increment chart, retainer balance, GST/tax, and CSV/PDF export.',
   keywords: [
     'billable hours calculator',
-    'time billing calculator',
-    'lawyer fee calculator',
+    'billable hour calculator',
+    'calculate billable hours',
+    'billable hours chart',
     '6 minute billing increment chart',
-    'attorney billing increments',
+    'lawyer fee calculator',
     'consultant time tracker',
   ],
   applicationCategory: 'BusinessApplication',

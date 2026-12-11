@@ -1,56 +1,27 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'PDF Target Size Compressor (100KB / 200KB)',
-  description: 'Compress PDF documents to strict target file sizes (under 100KB, 200KB, or custom slider) for government job applications, exam portals (UPSC/SSC), and email attachments.',
+const COMPRESS_PDF_SEO: ToolSeoConfig = {
+  slug: "compress-pdf",
+  title: "PDF Target Size Compressor (100KB / 200KB)",
+  description: "Compress PDF documents to strict target file sizes (under 100KB, 200KB, or custom slider) for government job applications, exam portals (UPSC/SSC), and email attachments.",
   keywords: ["compress pdf to 100kb","pdf compressor for govt jobs","reduce pdf size online","compress pdf to 200kb","offline pdf compressor"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/compress-pdf',
+  applicationCategory: "UtilitiesApplication",
+  priceCurrency: 'INR',
+  faqs: [
+  {
+    "q": "How do I compress a PDF under 100KB or 200KB for exam portals?",
+    "a": "Pick the 100 KB Strict Portal or 200 KB Job Portal preset, click Compress PDF Now, preview the file to confirm readability, and rename before downloading."
   },
-  openGraph: {
-    title: 'PDF Target Size Compressor (100KB / 200KB) | LocalKit.online',
-    description: 'Compress PDF documents to strict target file sizes (under 100KB, 200KB, or custom slider) for government job applications, exam portals (UPSC/SSC), and email attachments.',
-    url: 'https://localkit.online/tools/compress-pdf',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'PDF Target Size Compressor (100KB / 200KB)' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'PDF Target Size Compressor (100KB / 200KB) | LocalKit.online',
-    description: 'Compress PDF documents to strict target file sizes (under 100KB, 200KB, or custom slider) for government job applications, exam portals (UPSC/SSC), and email attachments.',
-    images: ['/twitter-image.png'],
-  },
+  {
+    "q": "Does local PDF compression upload my documents?",
+    "a": "Never. Stream optimization and PDF reconstruction execute locally in your browser with zero server uploads."
+  }
+],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'PDF Target Size Compressor (100KB / 200KB)',
-  url: 'https://localkit.online/tools/compress-pdf',
-  description: 'Compress PDF documents to strict target file sizes (under 100KB, 200KB, or custom slider) for government job applications, exam portals (UPSC/SSC), and email attachments.',
-  applicationCategory: 'pdfApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(COMPRESS_PDF_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={COMPRESS_PDF_SEO}>{children}</ToolSeoLayout>;
 }
