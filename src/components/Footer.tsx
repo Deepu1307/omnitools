@@ -33,9 +33,9 @@ export default function Footer() {
 
       if (res.ok && data.success) {
         setStatus('success');
-        setFeedbackMessage(data.message || 'Thank you! You are on the OmniTools VIP update list.');
+        setFeedbackMessage(data.message || 'Thank you! You are on the LocalKit.online update list.');
         try {
-          localStorage.setItem('omnitools_subscribed_email', email);
+          localStorage.setItem('localkit_subscribed_email', email);
         } catch (_) {}
         setEmail('');
       } else {
@@ -223,6 +223,9 @@ export default function Footer() {
             </a>
             <Link href="/about" className="hover:underline hover:text-slate-600 transition-colors">
               About
+            </Link>
+            <Link href="/feedback" className="hover:underline text-indigo-600 font-semibold transition-colors">
+              Feedback &amp; Report Bug
             </Link>
             <Link href="/privacy" className="hover:underline hover:text-slate-600 transition-colors">
               Privacy Policy

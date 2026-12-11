@@ -634,6 +634,33 @@ export default function HomeClient() {
         </div>
       </section>
 
+      {/* Feedback & Tool Request Strip */}
+      <section className="mt-12 rounded-2xl border border-indigo-200/80 bg-gradient-to-r from-indigo-50 via-white to-sky-50 p-6 sm:p-7 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">Built With User Input</span>
+          <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">
+            Missing a tool or spotted a bug?
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600">
+            Suggest a new browser utility, ask for extra export options, or report a bug directly to our team.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5 shrink-0">
+          <Link
+            href="/feedback?type=new-tool"
+            className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors"
+          >
+            Request a Tool
+          </Link>
+          <Link
+            href="/feedback?type=bug"
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-bold transition-colors"
+          >
+            Report Bug / Feedback
+          </Link>
+        </div>
+      </section>
+
       {/* Mid-Page Monetization Banner */}
       <AdBanner slot="footer-banner" className="mt-14" />
 

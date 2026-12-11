@@ -18,6 +18,7 @@ import {
   Clock,
   HeartHandshake,
   Share2,
+  Bug,
 } from 'lucide-react';
 import { TOOLS, Tool, CATEGORY_HUBS, PROFESSIONS } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
@@ -371,6 +372,15 @@ export default function ToolEngagementBar() {
               <Star className={`w-3.5 h-3.5 ${isPinned ? 'fill-amber-500 text-amber-500' : 'text-amber-500'}`} />
               <span>{isPinned ? 'Pinned' : 'Save'}</span>
             </button>
+
+            <Link
+              href={`/feedback?tool=${currentTool.slug}&type=bug`}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-rose-50 border border-slate-300 hover:border-rose-300 text-slate-700 hover:text-rose-700 text-xs font-bold transition-colors"
+              title="Report a bug or suggest a feature for this tool"
+            >
+              <Bug className="w-3.5 h-3.5 text-rose-500" />
+              <span>Report Bug / Feedback</span>
+            </Link>
           </div>
         </div>
 
