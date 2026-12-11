@@ -509,15 +509,23 @@ function HomeContent() {
           </div>
         )}
 
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
           <h2 className="text-xl font-bold text-slate-900">
             {viewMode === 'professions'
               ? (selectedProfession === 'all' ? 'All Professional Tool Suites' : `${activeProfessionMeta?.emoji} ${activeProfessionMeta?.name} Suite`)
               : (selectedCategory === 'all' ? 'All Free Tools' : `${categories.find(c => c.id === selectedCategory)?.label}`)}
           </h2>
-          <span className="text-xs font-semibold text-slate-400">
-            Showing {filteredTools.length} tool{filteredTools.length === 1 ? '' : 's'}
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold text-slate-400">
+              Showing {filteredTools.length} tool{filteredTools.length === 1 ? '' : 's'}
+            </span>
+            <Link
+              href="/tools"
+              className="text-xs font-bold text-indigo-600 hover:text-indigo-800 hover:underline transition-colors"
+            >
+              Open Full Directory →
+            </Link>
+          </div>
         </div>
 
         {filteredTools.length === 0 ? (

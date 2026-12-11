@@ -12,7 +12,9 @@ import {
   Mail,
   QrCode,
   Star,
+  ArrowLeft,
   ArrowRight,
+  ChevronRight,
   Clock,
   HeartHandshake,
   Share2,
@@ -102,6 +104,10 @@ export default function ToolEngagementBar() {
         saveOrigin(`/category/${slug}`, `Back to ${label}`);
         return;
       }
+      if (path === '/tools') {
+        saveOrigin('/tools', 'Back to All Tools');
+        return;
+      }
       if (path === '/') {
         const params = new URLSearchParams(window.location.search);
         const profId = params.get('profession');
@@ -112,7 +118,7 @@ export default function ToolEngagementBar() {
         } else if (catId === 'popular') {
           saveOrigin('/?category=popular', 'Back to Popular Tools');
         } else {
-          saveOrigin('/', 'Back to All Tools');
+          saveOrigin('/tools', 'Back to All Tools');
         }
       }
     };
@@ -202,8 +208,79 @@ export default function ToolEngagementBar() {
     .filter((t): t is Tool => Boolean(t))
     .slice(0, 5);
 
+  const primaryHub =
+    CATEGORY_HUBS.find((h) => h.slug !== 'daily-essentials' && h.slug !== 'india-tools' && h.filter(currentTool)) ||
+    CATEGORY_HUBS.find((h) => h.filter(currentTool));
+  const primaryHubNav = CATEGORY_NAV_ITEMS.find((n) => n.slug === primaryHub?.slug);
+
+  const hubPool = primaryHub ? TOOLS.filter(primaryHub.filter) : TOOLS;
+  const idxInPool = hubPool.findIndex((t) => t.slug === currentTool.slug);
+  const prevTool = idxInPool >= 0 && hubPool.length > 1 ? hubPool[(idxInPool - 1 + hubPool.length) % hubPool.length] : null;
+  const nextTool = idxInPool >= 0 && hubPool.length > 1 ? hubPool[(idxInPool + 1) % hubPool.length] : null;
+
   return (
     <section className="max-w-5xl mx-auto px-4 sm:px-6 mt-10 mb-4 space-y-6 print:hidden">
+      {/* Breadcrumb + Previous / Next Tool Quick Navigation */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+          <Link href="/" className="hover:text-indigo-600 font-semibold transition-colors">
+            Home
+          </Link>
+          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <Link href="/tools" className="hover:text-indigo-600 font-semibold transition-colors">
+            All Tools
+          </Link>
+          {primaryHub && (
+            <>
+              <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+              <Link href={`/category/${primaryHub.slug}`} className="hover:text-indigo-600 font-semibold transition-colors">
+                {primaryHubNav?.label || primaryHub.title}
+              </Link>
+            </>
+          )}
+          <ChevronRight className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+          <span className="font-bold text-slate-800 truncate">{currentTool.name}</span>
+        </nav>
+
+        {(prevTool || nextTool) && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+            {prevTool ? (
+              <Link
+                href={`/tools/${prevTool.slug}`}
+                className="group p-3 rounded-xl border border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center gap-3 min-w-0"
+              >
+                <ArrowLeft className="w-4 h-4 text-indigo-600 shrink-0 group-hover:-translate-x-0.5 transition-transform" />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Previous in {primaryHubNav?.label || 'Tools'}
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 group-hover:text-indigo-700 truncate block">
+                    {prevTool.name}
+                  </span>
+                </div>
+              </Link>
+            ) : <div />}
+
+            {nextTool && (
+              <Link
+                href={`/tools/${nextTool.slug}`}
+                className="group p-3 rounded-xl border border-slate-200/90 hover:border-indigo-300 hover:bg-indigo-50/40 transition-all flex items-center justify-end gap-3 text-right min-w-0"
+              >
+                <div className="min-w-0 flex-1">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                    Next in {primaryHubNav?.label || 'Tools'}
+                  </span>
+                  <span className="text-xs font-bold text-slate-800 group-hover:text-indigo-700 truncate block">
+                    {nextTool.name}
+                  </span>
+                </div>
+                <ArrowRight className="w-4 h-4 text-indigo-600 shrink-0 group-hover:translate-x-0.5 transition-transform" />
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Share With Family & Relatives Card */}
       <div className="bg-gradient-to-br from-indigo-50/90 via-white to-emerald-50/60 border border-indigo-200/80 rounded-3xl p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col gap-4">
@@ -352,7 +429,7 @@ export default function ToolEngagementBar() {
         <div>
           <div className="flex items-center justify-between mb-3">
             <h3 className="text-sm font-extrabold text-slate-900">Helpful Related Tools to Try Next</h3>
-            <Link href="/" className="text-xs font-bold text-indigo-600 hover:underline">
+            <Link href="/tools" className="text-xs font-bold text-indigo-600 hover:underline">
               Browse all {TOOLS.length} tools →
             </Link>
           </div>

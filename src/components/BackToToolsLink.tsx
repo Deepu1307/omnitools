@@ -11,7 +11,7 @@ export interface BackOrigin {
 }
 
 const DEFAULT_ORIGIN: BackOrigin = {
-  href: '/',
+  href: '/tools',
   label: 'Back to All Tools',
 };
 

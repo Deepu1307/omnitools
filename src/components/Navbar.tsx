@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Heart, Search, Sparkles } from 'lucide-react';
@@ -12,6 +12,11 @@ export default function Navbar() {
   const pathname = usePathname();
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [shortcutKey, setShortcutKey] = useState<string>('⌘K');
+  const activeCatRef = useRef<HTMLAnchorElement | null>(null);
+
+  useEffect(() => {
+    activeCatRef.current?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  }, [pathname]);
 
   // Detect OS for shortcut key display and listen for Cmd+K / Ctrl+K
   useEffect(() => {
@@ -46,7 +51,7 @@ export default function Navbar() {
 
   const navCategories = [
     {
-      href: '/',
+      href: '/tools',
       label: 'All Tools',
       icon: <Sparkles className="w-3.5 h-3.5 text-indigo-600 shrink-0" />,
     },
@@ -108,15 +113,19 @@ export default function Navbar() {
               Categories:
             </span>
             {navCategories.map((cat) => {
-              const isActive = pathname === cat.href;
+              const isActive =
+                cat.href === '/tools'
+                  ? pathname === '/tools'
+                  : pathname === cat.href;
               return (
                 <Link
                   key={cat.href}
+                  ref={isActive ? activeCatRef : undefined}
                   href={cat.href}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors shrink-0 ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                     isActive
-                      ? 'text-indigo-700 bg-indigo-50/80 hover:bg-indigo-100'
-                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100'
+                      ? 'text-indigo-700 bg-indigo-50/90 border border-indigo-200 hover:bg-indigo-100'
+                      : 'text-slate-600 hover:text-indigo-600 hover:bg-slate-100 border border-transparent'
                   }`}
                 >
                   {cat.icon}
