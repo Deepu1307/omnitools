@@ -3,11 +3,11 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const QR_CODE_GENERATOR_SEO: ToolSeoConfig = {
   slug: "qr-code-generator",
-  title: "Custom QR Code Studio",
-  description: "Create high-resolution custom QR codes for websites, WiFi networks, vCards, and text. Download as PNG or SVG.",
-  keywords: ["qr code generator","free qr code","wifi qr code","custom color qr code","svg qr code"],
-  applicationCategory: "consumerApplication",
-  priceCurrency: 'INR',
+  title: "Custom QR Code Studio — URL, WiFi, vCard & Batch ZIP",
+  description: "Create high-resolution custom QR codes for websites, WiFi networks (with hidden SSID support), vCard digital business cards, and Batch ZIP downloads as PNG or SVG.",
+  keywords: ["qr code generator","wifi qr code","vcard qr code generator","batch qr code zip","svg qr code maker"],
+  applicationCategory: "UtilitiesApplication",
+  priceCurrency: 'USD',
   faqs: [
   {
     "q": "How does Custom QR Code Studio protect my privacy?",

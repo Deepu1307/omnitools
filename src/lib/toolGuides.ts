@@ -345,6 +345,57 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['video-clipper', 'image-resizer', 'compress-image-to-kb'],
   },
+  'exif-cleaner': {
+    summary:
+      'Inspect hidden EXIF, XMP, camera serial/model details, timestamps, and exact GPS latitude/longitude coordinates embedded in photos, then strip 100% of metadata losslessly inside your browser before posting or sharing.',
+    steps: [
+      'Drop one or multiple JPEG, PNG, or WebP photos—or load the sample iPhone GPS test photo.',
+      'Review detected GPS coordinates, camera make/model, and software headers.',
+      'Download individual cleaned files or export all scrubbed photos together as a ZIP archive.',
+    ],
+    examples: [
+      {
+        title: 'Safe Marketplace, Real Estate & Social Sharing',
+        detail:
+          'Prevent strangers from reading your home GPS coordinates from phone photos uploaded to classifieds or forums.',
+      },
+    ],
+    relatedSlugs: ['heic-converter', 'compress-image-to-kb', 'background-remover'],
+  },
+  'heic-converter': {
+    summary:
+      'Convert Apple iPhone and iPad .HEIC / .HEIF images into universal JPG, PNG, or compressed WebP files directly in browser memory—with adjustable quality, output renaming, preview modal, and batch ZIP download.',
+    steps: [
+      'Pick JPG, PNG, or WebP as your target output format and set optional quality.',
+      'Select or drop single or multiple .heic / .heif photos onto the converter.',
+      'Inspect converted images in Preview, customize names, or download all at once in a ZIP.',
+    ],
+    examples: [
+      {
+        title: 'Upload iPhone Photos Anywhere',
+        detail:
+          'Bypass unsupported .heic upload errors on government forms, Windows PCs, CMS dashboards, and web portals safely offline.',
+      },
+    ],
+    relatedSlugs: ['exif-cleaner', 'compress-image-to-kb', 'image-resizer'],
+  },
+  'video-to-gif': {
+    summary:
+      'Turn MP4 and WebM screen recordings or clips into looping GIF89a animations locally in your browser—choose 8–15 FPS, 320–640 px width, trim start/end points, and export without watermarks.',
+    steps: [
+      'Select or drop an MP4/WebM video (or click Generate Sample GIF to test output).',
+      'Adjust Start and End seconds, frame rate (8–15 FPS), and output width.',
+      'Convert locally, preview the looping animation, rename, and save your GIF.',
+    ],
+    examples: [
+      {
+        title: 'GitHub PR Demos, Slack Clips & Social Previews',
+        detail:
+          'Share smooth UI walkthrough GIFs without external cloud video-conversion upload delays or branding stamps.',
+      },
+    ],
+    relatedSlugs: ['video-clipper', 'audio-cutter', 'compress-image-to-kb'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

@@ -4,18 +4,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
-import { 
-  Video, 
-  Upload, 
-  ArrowLeft, 
-  Download, 
-  Sparkles, 
-  Play, 
-  Pause, 
+import {
+  Video,
+  Upload,
+  Download,
+  Play,
+  Pause,
   Scissors,
-  RotateCcw,
   Film,
-  Eye
+  Eye,
+  VolumeX,
+  Music,
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
@@ -33,6 +32,9 @@ export default function VideoClipperPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [customFilename, setCustomFilename] = useState<string>('localkit-clipped');
   const [previewModalOpen, setPreviewModalOpen] = useState<boolean>(false);
+  const [muteOutput, setMuteOutput] = useState<boolean>(false);
+  const [extractedAudioUrl, setExtractedAudioUrl] = useState<string | null>(null);
+  const [isExtractingAudio, setIsExtractingAudio] = useState<boolean>(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -91,7 +93,9 @@ export default function VideoClipperPage() {
 
     video.currentTime = startTime;
 
-    const stream = (video as any).captureStream ? (video as any).captureStream() : (video as any).mozCaptureStream?.();
+    const stream: MediaStream | null = (video as any).captureStream
+      ? (video as any).captureStream()
+      : (video as any).mozCaptureStream?.() || null;
 
     if (!stream) {
       setErrorMessage('Your browser does not support in-browser media recording.');
@@ -99,7 +103,8 @@ export default function VideoClipperPage() {
       return;
     }
 
-    const mediaRecorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+    const recordStream = muteOutput ? new MediaStream(stream.getVideoTracks()) : stream;
+    const mediaRecorder = new MediaRecorder(recordStream, { mimeType: 'video/webm' });
     const chunks: Blob[] = [];
 
     mediaRecorder.ondataavailable = (e) => {
@@ -133,6 +138,50 @@ export default function VideoClipperPage() {
     const secs = Math.floor(sec % 60);
     const ms = Math.floor((sec % 1) * 10);
     return `${mins}:${secs < 10 ? '0' : ''}${secs}.${ms}`;
+  };
+
+  const handleExtractAudioWav = async () => {
+    if (!videoFile) return;
+    setIsExtractingAudio(true);
+    setErrorMessage(null);
+    try {
+      const ab = await videoFile.arrayBuffer();
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const ctx = new Ctx();
+      const decoded = await ctx.decodeAudioData(ab.slice(0));
+      const sr = decoded.sampleRate;
+      const s0 = Math.max(0, Math.floor(startTime * sr));
+      const s1 = Math.min(decoded.length, Math.max(s0 + sr * 0.2, Math.floor(endTime * sr)));
+      const frames = Math.max(1, s1 - s0);
+      const chCount = decoded.numberOfChannels;
+      const bytesPerSample = 2;
+      const blockAlign = chCount * bytesPerSample;
+      const dataSize = frames * blockAlign;
+      const wavAb = new ArrayBuffer(44 + dataSize);
+      const v = new DataView(wavAb);
+      const wStr = (off: number, s: string) => {
+        for (let i = 0; i < s.length; i++) v.setUint8(off + i, s.charCodeAt(i));
+      };
+      wStr(0, 'RIFF'); v.setUint32(4, 36 + dataSize, true); wStr(8, 'WAVE');
+      wStr(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+      v.setUint16(22, chCount, true); v.setUint32(24, sr, true);
+      v.setUint32(28, sr * blockAlign, true); v.setUint16(32, blockAlign, true);
+      v.setUint16(34, 16, true); wStr(36, 'data'); v.setUint32(40, dataSize, true);
+      let off = 44;
+      for (let i = s0; i < s1; i++) {
+        for (let ch = 0; ch < chCount; ch++) {
+          const sample = Math.max(-1, Math.min(1, decoded.getChannelData(ch)[i]));
+          v.setInt16(off, sample < 0 ? sample * 0x8000 : sample * 0x7fff, true);
+          off += 2;
+        }
+      }
+      if (extractedAudioUrl) URL.revokeObjectURL(extractedAudioUrl);
+      setExtractedAudioUrl(URL.createObjectURL(new Blob([wavAb], { type: 'audio/wav' })));
+    } catch {
+      setErrorMessage('Could not decode audio track from this video container in your browser.');
+    } finally {
+      setIsExtractingAudio(false);
+    }
   };
 
   return (
@@ -266,8 +315,19 @@ export default function VideoClipperPage() {
               </div>
             )}
 
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer pt-1">
+              <input
+                type="checkbox"
+                checked={muteOutput}
+                onChange={(e) => setMuteOutput(e.target.checked)}
+                className="accent-purple-600"
+              />
+              <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+              <span>Mute audio track in exported clip</span>
+            </label>
+
             {/* Action buttons */}
-            <div className="flex flex-col sm:flex-row gap-3 pt-4">
+            <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button
                 onClick={handlePlayPreviewRange}
                 className="flex-1 py-3 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center justify-center gap-2 transition-colors"
@@ -282,9 +342,36 @@ export default function VideoClipperPage() {
                 className="flex-1 py-3 rounded-xl text-xs font-bold bg-purple-600 hover:bg-purple-500 text-white flex items-center justify-center gap-2 transition-colors shadow disabled:opacity-50"
               >
                 <Scissors className="w-4 h-4" />
-                <span>{isExporting ? `Trimming Clip (${exportProgress}%)...` : 'Export Clipped Video'}</span>
+                <span>{isExporting ? `Trimming Clip (${exportProgress}%)...` : muteOutput ? 'Export Muted Clip' : 'Export Clipped Video'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExtractAudioWav}
+                disabled={isExtractingAudio}
+                className="flex-1 py-3 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+              >
+                <Music className="w-4 h-4 text-emerald-400" />
+                <span>{isExtractingAudio ? 'Extracting...' : 'Extract Audio (WAV)'}</span>
               </button>
             </div>
+
+            {extractedAudioUrl && (
+              <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-xl flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h5 className="font-bold text-indigo-950 text-xs">Extracted Audio Track Ready (.WAV)</h5>
+                  <audio controls src={extractedAudioUrl} className="mt-1.5 h-8 max-w-full" />
+                </div>
+                <a
+                  href={extractedAudioUrl}
+                  download={`${(customFilename || 'localkit-audio').trim()}.wav`}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-bold shadow"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Download Audio WAV</span>
+                </a>
+              </div>
+            )}
 
             {clippedBlobUrl && (
               <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl space-y-3">
