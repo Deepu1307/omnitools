@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import BackToToolsLink from '@/components/BackToToolsLink';
 import {
   ArrowLeft,
   Plus,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import ToolFaqSection from '@/components/ToolFaqSection';
+import ShareToolButton from '@/components/ShareToolButton';
 
 const CURRENCIES = [
   { symbol: '₹', code: 'INR', label: 'INR (₹)' },
@@ -209,13 +211,10 @@ export default function BillableHoursCalculatorPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors print:hidden"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to All Tools</span>
-      </Link>
+      <div className="flex items-center justify-between gap-2 mb-6 print:hidden">
+        <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors" />
+        <ShareToolButton toolName="Billable Hours & Legal Fee Calculator" slug="billable-hours-calculator" />
+      </div>
 
       <div className="mb-6 print:hidden">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200/80 mb-3">

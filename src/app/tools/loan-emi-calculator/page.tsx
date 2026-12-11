@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
+import BackToToolsLink from '@/components/BackToToolsLink';
 import {
   ArrowLeft,
   Landmark,
@@ -382,13 +383,7 @@ export default function LoanEmiCalculatorPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
-      <Link
-        href="/"
-        className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-5 transition-colors"
-      >
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to All Tools</span>
-      </Link>
+      <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-5 transition-colors" />
 
       {/* Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">

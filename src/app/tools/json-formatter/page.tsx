@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
+import BackToToolsLink from '@/components/BackToToolsLink';
 import { ArrowLeft, Code2, Copy, Check, Download, Minimize2, Sparkles } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
@@ -145,10 +146,7 @@ export default function JsonFormatterPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
       <div className="flex items-center justify-between gap-2 mb-6">
-        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors">
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Tools</span>
-        </Link>
+        <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors" />
         <ShareToolButton toolName="JSON Formatter & CSV Converter" slug="json-formatter" />
       </div>
 

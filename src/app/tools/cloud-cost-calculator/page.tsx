@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import BackToToolsLink from '@/components/BackToToolsLink';
 import {
   Cloud,
   ArrowLeft,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import ToolFaqSection from '@/components/ToolFaqSection';
+import ShareToolButton from '@/components/ShareToolButton';
 
 const CURRENCY_RATES: Record<string, { symbol: string; rate: number; label: string }> = {
   INR: { symbol: '₹', rate: 86.5, label: 'INR (₹)' },
@@ -229,10 +231,10 @@ export default function CloudCostCalculatorPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors">
-        <ArrowLeft className="w-4 h-4" />
-        <span>Back to All Tools</span>
-      </Link>
+      <div className="flex items-center justify-between gap-2 mb-6">
+        <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors" />
+        <ShareToolButton toolName="Cloud Storage, Egress & Logging Calculator" slug="cloud-cost-calculator" />
+      </div>
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>

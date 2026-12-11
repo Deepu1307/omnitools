@@ -3,6 +3,7 @@ import './globals.css';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import PWAProvider from '@/components/PWAProvider';
+import ToolEngagementBar from '@/components/ToolEngagementBar';
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -174,6 +175,7 @@ export default function RootLayout({
         <Navbar />
         <main className="flex-1">
           {children}
+          <ToolEngagementBar />
         </main>
         <Footer />
         <PWAProvider />

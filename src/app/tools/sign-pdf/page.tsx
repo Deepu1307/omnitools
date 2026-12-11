@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import BackToToolsLink from '@/components/BackToToolsLink';
 import { 
   ArrowLeft, 
   Upload, 
@@ -734,13 +735,7 @@ export default function SignPdfPage() {
 
       {/* Top Navigation */}
       <div className="flex items-center justify-between mb-6">
-        <Link 
-          href="/" 
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          <span>Back to All Tools</span>
-        </Link>
+        <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors" />
         <div className="flex items-center gap-2">
           {(pdfFiles.length > 0 || strokeHistory.length > 0 || typedName || uploadedSigUrl) && (
             <button
