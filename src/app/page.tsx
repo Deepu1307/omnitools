@@ -45,7 +45,8 @@ import {
   Minimize2,
   ScanText,
   CreditCard,
-  Landmark
+  Landmark,
+  Eraser
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
@@ -179,6 +180,7 @@ function HomeContent() {
       case 'LockIcon': return <Lock className="w-6 h-6 text-rose-600" />;
       case 'CalculatorIcon': return <Calculator className="w-6 h-6 text-emerald-600" />;
       case 'SparklesIcon': return <Sparkles className="w-6 h-6 text-indigo-600" />;
+      case 'EraserIcon': return <Eraser className="w-6 h-6 text-rose-600" />;
       default: return <Sparkles className="w-6 h-6 text-indigo-500" />;
     }
   };

@@ -730,6 +730,18 @@ export const TOOLS: Tool[] = [
     isPopular: false,
     badge: 'Web Design',
   },
+  {
+    id: 'image-watermark-eraser',
+    name: 'Magic Eraser & Mark / Signature Remover',
+    slug: 'image-watermark-eraser',
+    category: 'media',
+    professions: ['designers', 'beauticians', 'real-estate', 'lawyers', 'teachers'],
+    description: 'Erase unwanted objects, visible AI corner badges, timestamps, stamps, and handwritten signatures from your photos or scanned documents locally.',
+    keywords: ['magic eraser online free', 'remove corner logo from image', 'signature remover from document', 'remove stamp from paper', 'object remover browser'],
+    icon: 'EraserIcon',
+    isPopular: true,
+    badge: 'Photo & Docs',
+  },
 ];
 
 export interface CategoryHub {
@@ -750,6 +762,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
       [
         'aadhaar-id-card-printer',
         'passport-photo-maker',
+        'image-watermark-eraser',
         'pdf-to-jpg',
         'unlock-pdf',
         'gst-calculator',
