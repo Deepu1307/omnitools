@@ -105,9 +105,6 @@ export const metadata: Metadata = {
     images: ['/twitter-image.png'],
     creator: '@deepukumar',
   },
-  verification: {
-    google: 'google7f7afc212b1ad572.html',
-  },
 };
 
 const jsonLd = {
@@ -134,8 +131,14 @@ const jsonLd = {
     {
       '@type': 'Organization',
       '@id': 'https://localkit.online/#organization',
-      name: 'LocalKit',
+      name: 'LocalKit.online',
+      alternateName: 'LocalKit',
       url: 'https://localkit.online',
+      founder: {
+        '@type': 'Person',
+        name: 'Deepu Kumar',
+        url: 'https://deepukumar.netlify.app/',
+      },
       logo: {
         '@type': 'ImageObject',
         url: 'https://localkit.online/icons/icon-512.png',

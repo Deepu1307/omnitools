@@ -54,12 +54,14 @@ import { FAVORITES_EVENT, readFavoriteIds, toggleFavoriteId, clearAllFavorites }
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 
-const INDIA_KIT_ITEMS = [
-  { href: '/tools/aadhaar-id-card-printer', label: 'Aadhaar Print A4 (CR80)' },
-  { href: '/tools/passport-photo-maker', label: 'Passport Photo 3.5×4.5 cm' },
-  { href: '/tools/compress-pdf', label: 'Compress PDF <100KB' },
-  { href: '/tools/unlock-pdf', label: 'Unlock e-Aadhaar PDF' },
-  { href: '/tools/doc-scanner', label: 'Scan Document to PDF' },
+const POPULAR_WORKFLOW_ITEMS = [
+  { href: '/tools/age-calculator', label: 'Age & Countdown Calculator' },
+  { href: '/tools/billable-hours-calculator', label: 'Billable Hours (6-Min Chart)' },
+  { href: '/tools/cloud-cost-calculator', label: 'Cloud S3 vs R2 Cost Estimator' },
+  { href: '/tools/loan-emi-calculator', label: 'Loan, EMI & Refinance' },
+  { href: '/tools/passport-photo-maker', label: 'Passport Photo Maker (US / EU / IN)' },
+  { href: '/tools/background-remover', label: 'Background Remover & Crop' },
+  { href: '/tools/invoice-generator', label: 'Tax Invoice & POS Bill Studio' },
 ];
 
 export default function HomeClient() {
@@ -80,8 +82,13 @@ export default function HomeClient() {
     window.addEventListener(FAVORITES_EVENT, syncFavs);
 
     const params = new URLSearchParams(window.location.search);
+    const qParam = params.get('q');
     const prof = params.get('profession');
     const cat = params.get('category');
+
+    if (qParam) {
+      setSearchQuery(qParam);
+    }
 
     if (cat && LEGACY_CATEGORY_TO_HUB[cat]) {
       router.replace(LEGACY_CATEGORY_TO_HUB[cat]);
@@ -396,31 +403,31 @@ export default function HomeClient() {
       {/* Top Monetization / Partner Banner */}
       <AdBanner slot="top-banner" />
 
-      {/* India Citizen & Exam Quick Workflow Bar */}
+      {/* Global High-Demand Quick Workflows Bar */}
       {searchQuery === '' && selectedCategory === 'all' && selectedProfession === 'all' && (
-        <section className="mt-8 p-4 rounded-2xl bg-gradient-to-r from-orange-50 via-white to-emerald-50 border border-orange-200/70 shadow-2xs">
+        <section className="mt-8 p-4 rounded-2xl bg-gradient-to-r from-indigo-50 via-white to-sky-50 border border-indigo-200/70 shadow-2xs">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs font-extrabold uppercase tracking-wider text-orange-700">
-                India Citizen, Exam &amp; ID Print Kit
+              <span className="text-xs font-extrabold uppercase tracking-wider text-indigo-700">
+                Top Private Workflows Worldwide
               </span>
               <span className="hidden sm:inline text-[11px] text-slate-500">
-                Ready for UPSC / SSC / PAN / Passport forms
+                Instant in-browser execution • Global currencies &amp; paper standards
               </span>
             </div>
             <Link
-              href="/category/india-tools"
-              className="text-xs font-bold text-orange-700 hover:text-orange-900 hover:underline"
+              href="/tools"
+              className="text-xs font-bold text-indigo-700 hover:text-indigo-900 hover:underline"
             >
-              View India Suite →
+              Browse All {TOOLS.length} Tools →
             </Link>
           </div>
           <div className="flex flex-wrap gap-2">
-            {INDIA_KIT_ITEMS.map((item) => (
+            {POPULAR_WORKFLOW_ITEMS.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 hover:border-orange-300 hover:text-orange-800 text-xs font-bold text-slate-700 shadow-2xs transition-colors"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200/90 hover:border-indigo-300 hover:text-indigo-700 text-xs font-bold text-slate-700 shadow-2xs transition-colors"
               >
                 <span>{item.label}</span>
                 <ArrowRight className="w-3 h-3 text-slate-400" />

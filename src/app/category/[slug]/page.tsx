@@ -43,6 +43,30 @@ export default function CategoryHubPage({ params }: { params: { slug: string } }
     description: hub.description,
     url: `https://localkit.online/category/${hub.slug}`,
     numberOfItems: matchingTools.length,
+    mainEntity: {
+      '@type': 'ItemList',
+      itemListElement: matchingTools.map((t, idx) => ({
+        '@type': 'ListItem',
+        position: idx + 1,
+        name: t.name,
+        url: `https://localkit.online/tools/${t.slug}`,
+      })),
+    },
+  };
+
+  const breadcrumbJsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://localkit.online' },
+      { '@type': 'ListItem', position: 2, name: 'All Tools', item: 'https://localkit.online/tools' },
+      {
+        '@type': 'ListItem',
+        position: 3,
+        name: hub.title,
+        item: `https://localkit.online/category/${hub.slug}`,
+      },
+    ],
   };
 
   return (
@@ -50,6 +74,10 @@ export default function CategoryHubPage({ params }: { params: { slug: string } }
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
       />
 
       <CategorySwitcherPills activeSlug={hub.slug} />

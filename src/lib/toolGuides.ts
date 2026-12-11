@@ -1,0 +1,250 @@
+import { TOOLS, type Tool } from '@/types/tools';
+
+export interface ToolGuideContent {
+  summary: string;
+  steps: string[];
+  examples: { title: string; detail: string }[];
+  relatedSlugs: string[];
+}
+
+export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
+  'age-calculator': {
+    summary:
+      'Use LocalKit.online Age Calculator to check your exact chronological age in years, months, days, weeks, hours, and live seconds from any date of birth. Includes a live birthday countdown, Islamic Hijri birth date & lunar age conversion, 18th/21st adulthood milestones, 10,000-day & 1-billion-second trackers, and an Age Gap Comparison mode—running 100% privately in your browser for US, UK, EU, Middle East, and global users.',
+    steps: [
+      'Select your Date of Birth (DOB) in the calendar picker or enter YYYY-MM-DD directly.',
+      'Leave "Calculate Age As Of" on today or select a custom future/past date for official age cutoff verification.',
+      'View exact chronological age, Hijri lunar age, total days/weeks/minutes lived, and zodiac/milestone dates.',
+      'Switch to Compare Two Ages to measure the exact age gap between two people or save recurring birthday countdowns locally.',
+    ],
+    examples: [
+      {
+        title: 'Official Cutoff, School Admission & Eligibility Dates',
+        detail:
+          'Set any custom "As Of" target date to compute exact chronological age down to calendar leap days for school enrollment, insurance applications, pension eligibility, or visa forms.',
+      },
+      {
+        title: 'Gregorian, Hijri Lunar & Milestone Calculators Combined',
+        detail:
+          'Automatically converts birth dates into the Umm al-Qura Hijri calendar alongside 10,000-day, 20,000-day, and 1-billion-second milestones.',
+      },
+    ],
+    relatedSlugs: ['date-calculator', 'bmi-calculator', 'calorie-calculator'],
+  },
+  'cloud-cost-calculator': {
+    summary:
+      'Compare cloud object storage, outbound internet egress bandwidth, API request operations (PUT/GET), and cloud logging ingestion costs side by side across Cloudflare R2 ($0 egress), Backblaze B2, AWS S3 & CloudWatch Logs, Google Cloud Storage & Cloud Logging, and Azure Blob & Monitor—in USD, EUR, GBP, CAD, AUD, or INR.',
+    steps: [
+      'Select a workload preset (SaaS Startup, Media / CDN App, AI / ML Dataset, Log Archive) or drag sliders for Storage TB and Egress TB.',
+      'Adjust monthly PUT/GET API operations plus Cloud Logging Ingestion (GB/mo) and Log Retention Days.',
+      'Compare ranked monthly, 1-year, and 3-year totals across providers to spot bandwidth savings immediately.',
+      'Save scenarios locally in your browser or copy a formatted Markdown cost breakdown for architecture proposals.',
+    ],
+    examples: [
+      {
+        title: 'Zero-Egress Savings for SaaS & Video/Media Apps',
+        detail:
+          'High-traffic apps storing 10 TB and serving 35 TB outbound traffic pay steep egress fees on AWS S3 ($0.09/GB) and GCS ($0.12/GB), whereas Cloudflare R2 bills $0.00 for outbound internet egress.',
+      },
+      {
+        title: 'Cloud Logging Ingestion vs Long-Term Archive',
+        detail:
+          'Compare managed log ingestion ($0.50+/GB in CloudWatch or Google Cloud Logging) against compressed object storage archiving over 30 to 365 days.',
+      },
+    ],
+    relatedSlugs: ['json-to-types', 'billable-hours-calculator', 'profit-margin-calculator'],
+  },
+  'billable-hours-calculator': {
+    summary:
+      'Calculate accurate attorney, consultant, agency, and freelancer billing using a live session stopwatch, selectable 1-minute exact, 6-minute (0.1 hour) legal, or 15-minute consulting rounding increments, sales tax / VAT / GST, upfront retainer balances, and instant CSV/PDF fee slip export in USD, GBP, EUR, CAD, AUD, or INR.',
+    steps: [
+      'Load a quick preset (Legal 6-Min or Consulting 15-Min) or enter your client name, currency, and hourly rate.',
+      'Track active tasks with the live work timer or add itemized tasks manually in hours and minutes.',
+      'Apply optional Tax % and subtract any advance retainer paid to compute net balance due or remaining credit.',
+      'Export itemized CSV timesheets or print/save a client-ready PDF statement directly inside your browser.',
+    ],
+    examples: [
+      {
+        title: 'Standard 6-Minute (0.1 hr) Attorney Increment Chart',
+        detail:
+          'Intervals of 1–6 minutes bill at 0.1 hr, 7–12 minutes at 0.2 hr, 25–30 minutes at 0.5 hr, and 55–60 minutes at 1.0 hr using the conversion chart directly below the calculator.',
+      },
+      {
+        title: 'Retainer Drawdown & Multi-Currency Invoicing',
+        detail:
+          'Supports USD, GBP, EUR, CAD, AUD, JPY, CHF, AED, SAR, and INR with zero client data ever leaving your browser.',
+      },
+    ],
+    relatedSlugs: ['invoice-generator', 'profit-margin-calculator', 'loan-emi-calculator'],
+  },
+  'loan-emi-calculator': {
+    summary:
+      'Model mortgages, auto loans, personal loans, student loans, and Loan-to-Loan balance transfer refinancing across USD, EUR, GBP, CAD, AUD, and INR. Calculate monthly EMI/payments, extra annual or monthly prepayments, interest saved, breakeven months after refinancing fees, and export full yearly/monthly CSV amortization schedules.',
+    steps: [
+      'Choose a quick preset (Home Mortgage, Auto Loan, Personal, Education) and pick your preferred currency.',
+      'Enter Principal, Annual Interest Rate (%), and Tenure in Years or Months.',
+      'Enable Advanced Mode for monthly extra prepayments, annual lump sums, and processing fees, or switch to Loan-to-Loan Refinance Comparison.',
+      'Inspect the principal-vs-interest breakdown chart and download the full amortization table as CSV.',
+    ],
+    examples: [
+      {
+        title: 'Mortgage & Loan Refinance Breakeven Analysis',
+        detail:
+          'Compare Loan A against a lower-rate Loan B side-by-side—factoring in closing/refinance fees—to see exact monthly savings and which month you break even.',
+      },
+      {
+        title: 'Prepayment Impact on Total Interest',
+        detail:
+          'Adding even one extra monthly payment per year can shave 3–5 years off a 20–30 year home loan and save tens of thousands in interest.',
+      },
+    ],
+    relatedSlugs: ['compound-interest-calculator', 'profit-margin-calculator', 'billable-hours-calculator'],
+  },
+  'passport-photo-maker': {
+    summary:
+      'Create official US Passport & Green Card (2 × 2 inch), UK / Schengen / EU (35 × 45 mm), Canada, India Passport/PAN/OCI, Stamp/Exam size, or custom millimeter/pixel portrait photos at 150, 300, or 600 DPI and arrange print-ready 4×6, 5×7, A4, A5, or US Letter sheets privately in your browser.',
+    steps: [
+      'Pick an official country preset (US 2×2 in, UK/Schengen 35×45 mm, India/PAN, Stamp) or enter Custom Size in mm or px at 150/300/600 DPI.',
+      'Upload a portrait photo, align eyes/chin using the Head Alignment Guide, straighten tilt, and refine lighting with Auto Studio Enhance.',
+      'Select paper size (4×6, 5×7, A4, A5, US Letter), tap Max Fit or set exact copies, and adjust cut lines & gap spacing.',
+      'Check Preview Sheet or Preview Single, rename your filename, and download print-ready PNG/JPG or print directly.',
+    ],
+    examples: [
+      {
+        title: 'Official International Print Dimensions @ 300 DPI',
+        detail:
+          'US / OCI Visa 2×2 in outputs at 600 × 600 px (1200 × 1200 px at 600 DPI); UK / EU / Schengen / India 35 × 45 mm outputs at 413 × 531 px (300 DPI).',
+      },
+      {
+        title: 'Save Money Printing 4×6 or Letter Sheets at Any Store',
+        detail:
+          'Pack 6–8 photos on a standard 4×6 photo sheet or 30+ on A4/Letter to print at pharmacy kiosks or home printers for pennies.',
+      },
+    ],
+    relatedSlugs: ['background-remover', 'image-resizer', 'image-cropper'],
+  },
+  'background-remover': {
+    summary:
+      'Remove backgrounds cleanly from portraits, passport photos, e-commerce products, and signatures directly inside your browser. Includes 1-click Auto-Crop Card detection for desk shots, Redmean perceptual Edge-Barrier flood-fill that protects hair & white shirts, multi-sample color removal, halo de-fringe, and manual Erase/Restore touch-up brushes.',
+    steps: [
+      'Upload any JPG, PNG, or WebP photo—for photos clicked on a table, click Auto-Crop Card & Remove BG in one click.',
+      'Or clip tight using 1. Crop / Clip, then click background areas with 2. Pick BG Color (Shift+Click adds multiple samples).',
+      'Adjust Color Tolerance, Edge Barrier, Trim Print Border, and Protect Shirt / Subject toggles.',
+      'Choose a Transparent, White, Sky Blue, or custom backdrop, preview your cutout, rename, and download.',
+    ],
+    examples: [
+      {
+        title: 'Protects White Shirts, Hair & Fine Product Details',
+        detail:
+          'Sobel gradient Edge Barriers stop background flood-fill at clothing collars and seams while interior hole protection heals enclosed highlights.',
+      },
+      {
+        title: 'E-Commerce Listings & Passport Backdrops',
+        detail:
+          'Swap cluttered backgrounds to pure #FFFFFF white or transparent PNG for Amazon, Shopify, LinkedIn, or visa portals with zero uploads.',
+      },
+    ],
+    relatedSlugs: ['passport-photo-maker', 'image-watermark-eraser', 'image-resizer'],
+  },
+  'invoice-generator': {
+    summary:
+      'Create tax-compliant commercial invoices, proforma quotes, service bills, and POS receipts with locally saved Business & Client profiles, custom company logo, 10 global paper sizes (A4, US Letter, US Legal, A3, A5, B5, Half Letter, Executive, 80mm & 58mm thermal POS) plus Custom mm/in dimensions, Cash/Card/Bank/UPI/Credit Debt (Partial & Full Settlement), payment QR codes, and vector PDF preview.',
+    steps: [
+      'Enter or load your saved Business Profile (company name, Tax ID/VAT/EIN/GSTIN, address, logo, bank/payment details, and theme accent).',
+      'Pick any paper size—US Letter, A4, 80mm/58mm POS Roll, or Custom mm/in—and Portrait or Landscape orientation.',
+      'Add itemized services/products with units, HSN/SKU codes, % or fixed discounts, tax labels (VAT/Sales Tax/GST), shipping, and prior balance dues.',
+      'Mark Full Payment, Partial, or Credit/Debt (Cash, Card, Bank, UPI, Split), click Preview PDF, rename the file, and download or print.',
+    ],
+    examples: [
+      {
+        title: 'Global Currency & Tax Flexibility',
+        detail:
+          'Switch instantly between USD ($), EUR (€), GBP (£), CAD, AUD, AED, SAR, SGD, JPY, and INR while customizing any tax label (VAT, Sales Tax, HST, GST).',
+      },
+      {
+        title: 'Partial Deposits, Cash & Credit Ledger Tracking',
+        detail:
+          'Record partial payments or previous customer balances cleanly with PAID, PARTIAL, UNPAID, OVERDUE, or CREDIT / DEBT status stamps.',
+      },
+    ],
+    relatedSlugs: ['billable-hours-calculator', 'profit-margin-calculator', 'qr-code-generator'],
+  },
+  'pdf-splitter': {
+    summary:
+      'Extract selected pages or split large PDF files into smaller documents 100% locally using client-side PDF-lib—ideal for separating contracts, invoices, statements, and multi-page scans without cloud uploads.',
+    steps: [
+      'Upload or drag & drop your PDF file directly in the browser.',
+      'Specify page ranges (such as 1-3, 5, 8-10) to keep.',
+      'Click Extract Pages, inspect the output inside Preview PDF, rename your filename, and download.',
+    ],
+    examples: [
+      {
+        title: 'Confidential Financial & Legal Page Extraction',
+        detail:
+          'Share only signature pages or individual statement months cleanly without exposing private documents to remote PDF servers.',
+      },
+    ],
+    relatedSlugs: ['pdf-merger', 'compress-pdf', 'unlock-pdf'],
+  },
+  'compress-pdf': {
+    summary:
+      'Reduce PDF file sizes cleanly in your browser to satisfy strict 100 KB, 200 KB, or 500 KB upload limits on job portals, government applications, visa forms, and email attachments—with instant PDF preview and file renaming.',
+    steps: [
+      'Select or drop your PDF document (never uploaded to any server).',
+      'Pick <100 KB, <200 KB, <500 KB, or set a custom KB target.',
+      'Click Compress PDF Now, inspect readability in Preview, rename, and save.',
+    ],
+    examples: [
+      {
+        title: 'Zero Privacy Exposure for Scanned IDs & Resumes',
+        detail:
+          'All optimization runs inside browser memory so passports, resumes, tax filings, and contracts remain strictly on your device.',
+      },
+    ],
+    relatedSlugs: ['pdf-splitter', 'doc-scanner', 'jpg-to-pdf'],
+  },
+};
+
+export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {
+  guide: ToolGuideContent;
+  relatedTools: Tool[];
+} {
+  if (tool && CURATED_TOOL_GUIDES[tool.slug]) {
+    const g = CURATED_TOOL_GUIDES[tool.slug];
+    const relatedTools = g.relatedSlugs
+      .map((slug) => TOOLS.find((t) => t.slug === slug))
+      .filter((t): t is Tool => Boolean(t));
+    return { guide: g, relatedTools };
+  }
+
+  const name = tool?.name || titleFallback;
+  const desc = tool?.description || `Fast, 100% private client-side ${name} inside your browser.`;
+  const kws = tool?.keywords?.slice(0, 4) || [];
+  const siblings = tool
+    ? TOOLS.filter((t) => t.category === tool.category && t.slug !== tool.slug).slice(0, 3)
+    : TOOLS.slice(0, 3);
+
+  return {
+    guide: {
+      summary: `${name} on LocalKit.online executes 100% inside your web browser with zero server uploads, no watermarks, and no signup walls. Built for worldwide desktop and mobile workflows${kws.length ? ` including ${kws.join(', ')}` : ''}.`,
+      steps: [
+        `Open ${name} and select or drop your file or input—or try a built-in sample where supported.`,
+        'Adjust options such as units, currency, format, quality, or sizing live.',
+        'Check your result immediately on screen or in the Output Preview modal.',
+        'Rename your output file if exporting and download cleanly in one click.',
+      ],
+      examples: [
+        {
+          title: 'Private Browser Execution Worldwide',
+          detail: `${desc} Files and inputs stay strictly in your device RAM.`,
+        },
+        {
+          title: 'Mobile-First & Offline PWA Ready',
+          detail: 'Responsive across 375px phones, tablets, and desktops with offline support once loaded.',
+        },
+      ],
+      relatedSlugs: siblings.map((s) => s.slug),
+    },
+    relatedTools: siblings,
+  };
+}

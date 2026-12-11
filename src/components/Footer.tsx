@@ -221,6 +221,9 @@ export default function Footer() {
             >
               <span>Buy Me a Coffee ☕</span>
             </a>
+            <Link href="/about" className="hover:underline hover:text-slate-600 transition-colors">
+              About
+            </Link>
             <Link href="/privacy" className="hover:underline hover:text-slate-600 transition-colors">
               Privacy Policy
             </Link>
