@@ -1,56 +1,40 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'Exact Age & Milestone Calculator',
-  description: 'Calculate your exact age in years, months, days, hours, and minutes. Track upcoming birthdays and life milestones.',
-  keywords: ["age calculator","date of birth calculator","how old am i","days until birthday","life milestones"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/age-calculator',
-  },
-  openGraph: {
-    title: 'Exact Age & Milestone Calculator | LocalKit.online',
-    description: 'Calculate your exact age in years, months, days, hours, and minutes. Track upcoming birthdays and life milestones.',
-    url: 'https://localkit.online/tools/age-calculator',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Exact Age & Milestone Calculator' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Exact Age & Milestone Calculator | LocalKit.online',
-    description: 'Calculate your exact age in years, months, days, hours, and minutes. Track upcoming birthdays and life milestones.',
-    images: ['/twitter-image.png'],
-  },
+const AGE_SEO: ToolSeoConfig = {
+  slug: 'age-calculator',
+  title: 'Exact Age Calculator — Age by Date of Birth & Birthday Countdown',
+  description:
+    'Calculate your exact chronological age in years, months, days, live seconds, compare two birthdates, check 10,000-day milestones, and save family birthday countdowns privately.',
+  keywords: [
+    'age calculator',
+    'date of birth calculator',
+    'exact age calculator',
+    'how old am i',
+    'days until birthday',
+    'age difference calculator',
+    'life milestones',
+  ],
+  applicationCategory: 'UtilitiesApplication',
+  priceCurrency: 'USD',
+  faqs: [
+    {
+      q: 'How is exact chronological age calculated across leap years?',
+      a: 'Exact age counts full calendar years and months from your date of birth to the target date, automatically accounting for 28-, 29-, 30-, and 31-day months as well as February 29 leap years.',
+    },
+    {
+      q: 'Can I compare the age gap between two people?',
+      a: 'Yes. Switch to the Compare Two Ages mode to find the exact years, months, days, and total days difference between any two dates of birth.',
+    },
+    {
+      q: 'Are saved family birthdays uploaded anywhere?',
+      a: 'No. Your saved birthday countdown list stays strictly in your own browser localStorage and never leaves your device.',
+    },
+  ],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'Exact Age & Milestone Calculator',
-  url: 'https://localkit.online/tools/age-calculator',
-  description: 'Calculate your exact age in years, months, days, hours, and minutes. Track upcoming birthdays and life milestones.',
-  applicationCategory: 'calculatorApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(AGE_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={AGE_SEO}>{children}</ToolSeoLayout>;
 }

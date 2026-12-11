@@ -1,56 +1,40 @@
 import type { Metadata } from 'next';
+import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/toolSeo';
 
-export const metadata: Metadata = {
-  title: 'Cloud Storage & Egress Estimator',
-  description: 'Compare monthly storage and network egress costs between AWS S3, Google Cloud Storage, Cloudflare R2, and Azure Blob.',
-  keywords: ["cloud storage pricing","s3 egress cost calculator","cloudflare r2 vs s3","gcp storage pricing"],
-  alternates: {
-    canonical: 'https://localkit.online/tools/cloud-cost-calculator',
-  },
-  openGraph: {
-    title: 'Cloud Storage & Egress Estimator | LocalKit.online',
-    description: 'Compare monthly storage and network egress costs between AWS S3, Google Cloud Storage, Cloudflare R2, and Azure Blob.',
-    url: 'https://localkit.online/tools/cloud-cost-calculator',
-    siteName: 'LocalKit.online',
-    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'Cloud Storage & Egress Estimator' }],
-  },
-  twitter: {
-    card: 'summary_large_image',
-    title: 'Cloud Storage & Egress Estimator | LocalKit.online',
-    description: 'Compare monthly storage and network egress costs between AWS S3, Google Cloud Storage, Cloudflare R2, and Azure Blob.',
-    images: ['/twitter-image.png'],
-  },
+const CLOUD_SEO: ToolSeoConfig = {
+  slug: 'cloud-cost-calculator',
+  title: 'Cloud Storage, Egress & Logging Pricing Calculator',
+  description:
+    'Calculate cloud costs across AWS S3, Google Cloud Storage, Azure Blob, Cloudflare R2, and Backblaze B2—including storage, egress bandwidth, API ops, and cloud logging pricing.',
+  keywords: [
+    'storage cost calculator',
+    'cloud logging pricing',
+    'calculate cloud costs',
+    'cloud cost calculator',
+    's3 egress cost calculator',
+    'cloudflare r2 vs s3',
+    'gcp storage pricing',
+  ],
+  applicationCategory: 'FinanceApplication',
+  priceCurrency: 'USD',
+  faqs: [
+    {
+      q: 'How do you calculate monthly cloud object storage and egress costs?',
+      a: 'Total cloud storage cost equals (Storage GB × per-GB storage rate) + (Outbound Egress GB × bandwidth rate) + (GET/PUT API operations fees) + (optional cloud logging ingestion & retention fees).',
+    },
+    {
+      q: 'Why does Cloudflare R2 save so much on high-egress workloads?',
+      a: 'Cloudflare R2 charges $0 for outbound internet egress bandwidth, whereas AWS S3 ($0.09/GB) and Google Cloud Storage ($0.12/GB) bill heavily per gigabyte downloaded.',
+    },
+    {
+      q: 'How is cloud logging pricing factored in this estimator?',
+      a: 'You can add monthly log ingestion volume (GB/mo) and retention days to compare AWS CloudWatch Logs, Google Cloud Logging, Azure Monitor, or archiving logs directly to low-cost object storage like R2/B2.',
+    },
+  ],
 };
 
-const jsonLd = {
-  '@context': 'https://schema.org',
-  '@type': 'WebApplication',
-  name: 'Cloud Storage & Egress Estimator',
-  url: 'https://localkit.online/tools/cloud-cost-calculator',
-  description: 'Compare monthly storage and network egress costs between AWS S3, Google Cloud Storage, Cloudflare R2, and Azure Blob.',
-  applicationCategory: 'calculatorApplication',
-  operatingSystem: 'All',
-  offers: {
-    '@type': 'Offer',
-    price: '0',
-    priceCurrency: 'USD',
-  },
-  browserRequirements: 'Requires modern JavaScript-enabled browser',
-  publisher: {
-    '@type': 'Organization',
-    name: 'LocalKit',
-    url: 'https://localkit.online',
-  },
-};
+export const metadata: Metadata = buildToolMetadata(CLOUD_SEO);
 
 export default function ToolLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-      />
-      {children}
-    </>
-  );
+  return <ToolSeoLayout config={CLOUD_SEO}>{children}</ToolSeoLayout>;
 }

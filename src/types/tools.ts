@@ -524,14 +524,14 @@ export const TOOLS: Tool[] = [
   },
   {
     id: 'cloud-cost-calculator',
-    name: 'Cloud Storage & Egress Estimator',
+    name: 'Cloud Storage, Egress & Logging Estimator',
     slug: 'cloud-cost-calculator',
     category: 'calculator',
     professions: ['engineers', 'finance'],
-    description: 'Compare monthly storage and network egress costs between AWS S3, Google Cloud Storage, Cloudflare R2, and Azure Blob.',
-    keywords: ['cloud storage pricing', 's3 egress cost calculator', 'cloudflare r2 vs s3', 'gcp storage pricing'],
+    description: 'Compare cloud storage, egress, API ops, and cloud logging pricing across AWS S3, Google Cloud, Azure, Cloudflare R2, and Backblaze B2.',
+    keywords: ['storage cost calculator', 'cloud logging pricing', 'calculate cloud costs', 'cloud storage pricing', 's3 egress cost calculator', 'cloudflare r2 vs s3', 'gcp storage pricing'],
     icon: 'CloudIcon',
-    isPopular: false,
+    isPopular: true,
     badge: 'Cloud & B2B',
   },
 

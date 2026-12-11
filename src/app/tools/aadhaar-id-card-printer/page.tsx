@@ -30,6 +30,22 @@ import {
 import { PDFDocument } from 'pdf-lib';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
+import ToolFaqSection from '@/components/ToolFaqSection';
+
+const AADHAAR_FAQS = [
+  {
+    q: 'What is the password to open a downloaded e-Aadhaar PDF?',
+    a: 'The standard e-Aadhaar password is 8 characters: the first 4 letters of your name in CAPITAL letters followed by your 4-digit Year of Birth (e.g., RAVI1995).',
+  },
+  {
+    q: 'Does this print exact wallet / PVC card dimensions on A4 paper?',
+    a: 'Yes. Both Front and Back sides are auto-calibrated to ISO CR80 card size (85.6 × 54 mm) at high DPI on an A4 canvas for accurate cutting and lamination.',
+  },
+  {
+    q: 'Are Aadhaar documents uploaded or stored online?',
+    a: 'Zero uploads. Unlocking, cropping, and A4 layout export run 100% privately inside your browser.',
+  },
+];
 
 // Global declaration for dynamically loaded PDF.js
 declare global {
@@ -1586,6 +1602,31 @@ export default function AadhaarIdCardPrinterPage() {
           </div>
         </div>
       )}
+
+      <div className="mt-10 bg-indigo-50/70 border border-indigo-200 rounded-2xl p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-bold text-slate-900">Cyber Cafe & Print Shop Workflow Tools</h3>
+          <p className="text-xs text-slate-600 mt-0.5">
+            Print Visa/PAN passport photo sheets or permanently unlock password PDFs locally too.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link
+            href="/tools/passport-photo-maker"
+            className="px-3.5 py-2 rounded-xl bg-white border border-indigo-200 hover:border-indigo-400 text-xs font-bold text-indigo-700 transition-colors"
+          >
+            Passport Photo A4 Sheet →
+          </Link>
+          <Link
+            href="/tools/unlock-pdf"
+            className="px-3.5 py-2 rounded-xl bg-white border border-indigo-200 hover:border-indigo-400 text-xs font-bold text-indigo-700 transition-colors"
+          >
+            Unlock PDF Password →
+          </Link>
+        </div>
+      </div>
+
+      <ToolFaqSection faqs={AADHAAR_FAQS} />
 
       <div className="mt-12">
         <AdBanner slot="bottom-content" />
