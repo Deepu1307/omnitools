@@ -17,8 +17,10 @@ const DEFAULT_ORIGIN: BackOrigin = {
 
 export default function BackToToolsLink({
   className = 'mb-6',
+  compact = false,
 }: {
   className?: string;
+  compact?: boolean;
 }) {
   const pathname = usePathname();
   const [origin, setOrigin] = useState<BackOrigin>(DEFAULT_ORIGIN);
@@ -51,10 +53,12 @@ export default function BackToToolsLink({
   return (
     <Link
       href={origin.href}
-      className={`group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-100/90 hover:bg-indigo-600 text-indigo-800 hover:text-white border border-indigo-300 hover:border-indigo-600 text-xs font-bold shadow-2xs transition-all active:scale-95 ${spacingClasses}`}
+      className={`group inline-flex items-center gap-1.5 sm:gap-2 ${
+        compact ? 'px-2.5 sm:px-3 py-1.5 max-w-[140px] sm:max-w-none' : 'px-3.5 py-1.5'
+      } rounded-xl bg-indigo-100/90 hover:bg-indigo-600 text-indigo-800 hover:text-white border border-indigo-300 hover:border-indigo-600 text-xs font-bold shadow-2xs transition-all active:scale-95 ${spacingClasses}`}
     >
       <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-indigo-700 group-hover:text-white group-hover:-translate-x-0.5 transition-all" />
-      <span>{origin.label}</span>
+      <span className="truncate">{compact ? origin.label.replace(/^Back to\s+/i, '') : origin.label}</span>
     </Link>
   );
 }

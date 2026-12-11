@@ -19,12 +19,14 @@ import {
   HeartHandshake,
   Share2,
   Bug,
+  ArrowUp,
 } from 'lucide-react';
 import { TOOLS, Tool, CATEGORY_HUBS, PROFESSIONS } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
 import { FAVORITES_EVENT, readFavoriteIds, toggleFavoriteId } from '@/lib/favorites';
 import ShareToolButton from './ShareToolButton';
 import PinToolButton from './PinToolButton';
+import BackToToolsLink from './BackToToolsLink';
 
 function buildWarmShareCopy(tool: Tool): { heading: string; message: string } {
   const url = `https://localkit.online/tools/${tool.slug}`;
@@ -70,6 +72,7 @@ export default function ToolEngagementBar() {
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
   const [recentSlugs, setRecentSlugs] = useState<string[]>([]);
   const [canNativeShare, setCanNativeShare] = useState(false);
+  const [showFloatingDock, setShowFloatingDock] = useState(false);
 
   const currentSlug = pathname?.startsWith('/tools/')
     ? pathname.replace('/tools/', '').split('/')[0]
@@ -153,6 +156,19 @@ export default function ToolEngagementBar() {
       window.removeEventListener(FAVORITES_EVENT, syncFavs);
     };
   }, [currentSlug, pathname]);
+
+  useEffect(() => {
+    if (!currentTool || currentSlug === 'whiteboard') {
+      setShowFloatingDock(false);
+      return;
+    }
+    const handleScroll = () => {
+      setShowFloatingDock(window.scrollY > 200);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [currentTool, currentSlug]);
 
   useEffect(() => {
     if (!showQr || !currentTool) return;
@@ -471,6 +487,31 @@ export default function ToolEngagementBar() {
                 </div>
               </Link>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Scroll-triggered Floating Bottom Dock (Option A) */}
+      {showFloatingDock && (
+        <div
+          role="region"
+          aria-label="Quick tool actions"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 print:hidden max-w-[calc(100vw-1rem)] animate-fadeIn"
+        >
+          <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md px-2 py-1.5 shadow-xl shadow-slate-900/15">
+            <BackToToolsLink compact className="mb-0 shrink-0" />
+            <div className="h-5 w-px bg-slate-200 shrink-0" />
+            <ShareToolButton toolName={currentTool.name} slug={currentTool.slug} dropUp compact />
+            <button
+              type="button"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Scroll back to top"
+              title="Back to top"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors shrink-0"
+            >
+              <ArrowUp className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Top</span>
+            </button>
           </div>
         </div>
       )}

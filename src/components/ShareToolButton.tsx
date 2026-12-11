@@ -9,6 +9,8 @@ interface ShareToolButtonProps {
   slug?: string;
   className?: string;
   variant?: 'button' | 'icon';
+  dropUp?: boolean;
+  compact?: boolean;
 }
 
 export default function ShareToolButton({
@@ -16,6 +18,8 @@ export default function ShareToolButton({
   slug,
   className = '',
   variant = 'button',
+  dropUp = false,
+  compact = false,
 }: ShareToolButtonProps) {
   const [copied, setCopied] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -114,31 +118,37 @@ export default function ShareToolButton({
   const encodedTitle = encodeURIComponent(`${toolName} — Free Private Tool`);
 
   return (
-    <div className={`inline-flex items-center gap-2 ${className}`}>
+    <div className={`inline-flex items-center ${compact ? 'gap-1.5' : 'gap-2'} ${className}`}>
       {slug && <PinToolButton slug={slug} toolName={toolName} variant="button" />}
       <div ref={containerRef} className="relative inline-block">
         <button
           type="button"
           onClick={handleShare}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all active:scale-95"
+          className={`inline-flex items-center gap-1.5 ${
+            compact ? 'px-2.5 py-1.5' : 'px-3 py-1.5'
+          } rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all active:scale-95`}
           title="Share this tool with family or colleagues"
           aria-expanded={menuOpen}
         >
         {copied ? (
           <>
             <Check className="w-3.5 h-3.5 text-emerald-600" />
-            <span className="text-emerald-700 font-bold">Link Copied!</span>
+            <span className="text-emerald-700 font-bold">{compact ? 'Copied' : 'Link Copied!'}</span>
           </>
         ) : (
           <>
             <Share2 className="w-3.5 h-3.5 text-indigo-600" />
-            <span>Share Tool</span>
+            <span>{compact ? 'Share' : 'Share Tool'}</span>
           </>
         )}
       </button>
 
       {menuOpen && (
-        <div className="absolute right-0 mt-2 w-60 rounded-2xl bg-white border border-slate-200 shadow-xl p-2 z-50 text-left animate-fadeIn">
+        <div
+          className={`absolute right-0 ${
+            dropUp ? 'bottom-full mb-2' : 'mt-2'
+          } w-60 rounded-2xl bg-white border border-slate-200 shadow-xl p-2 z-50 text-left animate-fadeIn`}
+        >
           <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-100 mb-1">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Share with Family & Friends
