@@ -8,8 +8,7 @@ import AllToolsDirectoryClient from '@/components/AllToolsDirectoryClient';
 
 export const metadata: Metadata = {
   title: `All ${TOOLS.length} Free Private Web Tools Directory`,
-  description:
-    'Browse all 49 client-side PDF, finance, GST, SIP, image, magic eraser, Aadhaar print, and developer tools running 100% locally in your browser.',
+  description: `Browse all ${TOOLS.length} client-side PDF, finance, health, image, magic eraser, signature, audio, and developer tools running 100% locally in your browser.`,
   alternates: { canonical: 'https://localkit.online/tools' },
   openGraph: {
     title: `All ${TOOLS.length} Free Private Web Tools | LocalKit.online`,

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
+import { loadHealthProfile, saveHealthProfile } from '@/lib/healthProfile';
 import { 
   Flame, 
   ArrowLeft, 
@@ -33,6 +34,45 @@ export default function CalorieCalculatorPage() {
   const [weightLbs, setWeightLbs] = useState<number | ''>(165);
 
   const [activity, setActivity] = useState<number>(1.375); // 1.2 sedentary, 1.375 light, 1.55 moderate, 1.725 very active
+  const [hasLoadedProfile, setHasLoadedProfile] = useState<boolean>(false);
+
+  useEffect(() => {
+    const profile = loadHealthProfile();
+    setGender(profile.gender);
+    setAge(profile.age);
+    const totalInches = Math.round(profile.heightCm / 2.54);
+    setHeightCm(Math.round(profile.heightCm));
+    setHeightFeet(Math.floor(totalInches / 12));
+    setHeightInches(totalInches % 12);
+    setWeightKg(Math.round(profile.weightKg));
+    setWeightLbs(Math.round(profile.weightKg * 2.20462));
+    if (profile.unitSystem === 'imperial') {
+      setHeightUnit('ft_in');
+      setWeightUnit('lbs');
+    }
+    setHasLoadedProfile(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedProfile) return;
+    const cm =
+      heightUnit === 'cm'
+        ? Number(heightCm) || 0
+        : ((Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0)) * 2.54;
+    const kg =
+      weightUnit === 'kg'
+        ? Number(weightKg) || 0
+        : (Number(weightLbs) || 0) * 0.45359237;
+    if (cm >= 50 && kg >= 15) {
+      saveHealthProfile({
+        unitSystem: weightUnit === 'lbs' ? 'imperial' : 'metric',
+        gender,
+        age: Number(age) || 28,
+        heightCm: parseFloat(cm.toFixed(1)),
+        weightKg: parseFloat(kg.toFixed(1)),
+      });
+    }
+  }, [hasLoadedProfile, gender, age, heightUnit, weightUnit, heightCm, heightFeet, heightInches, weightKg, weightLbs]);
 
   // Helper to switch height unit with bi-directional auto-conversion
   const handleHeightUnitChange = (newUnit: 'cm' | 'ft_in') => {
@@ -385,10 +425,20 @@ export default function CalorieCalculatorPage() {
               <option value={1.725}>Very Active (6-7 heavy workouts/week)</option>
             </select>
           </div>
+
+          <a
+            href="#calorie-result-card"
+            className="lg:hidden w-full py-2.5 rounded-xl bg-amber-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <span>Jump to Calorie Targets</span>
+          </a>
+          <p className="text-[11px] text-slate-400">
+            Synced locally with your other health calculators — nothing leaves your device.
+          </p>
         </div>
 
         {/* Results Column */}
-        <div className="lg:col-span-2 space-y-6">
+        <div id="calorie-result-card" className="lg:col-span-2 space-y-6">
           {/* Main Maintenance Banner */}
           <div className="bg-gradient-to-br from-slate-900 via-amber-950 to-slate-900 rounded-2xl p-6 sm:p-8 text-white shadow-lg">
             <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">Daily Maintenance Calories (TDEE)</span>

@@ -47,6 +47,9 @@ import {
   CreditCard,
   Landmark,
   Eraser,
+  Moon,
+  Timer,
+  Circle,
 } from 'lucide-react';
 import { TOOLS, PROFESSIONS, Profession } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS, LEGACY_CATEGORY_TO_HUB } from '@/lib/categoryNav';
@@ -56,6 +59,8 @@ import ShareToolButton from '@/components/ShareToolButton';
 
 const POPULAR_WORKFLOW_ITEMS = [
   { href: '/tools/age-calculator', label: 'Age & Countdown Calculator' },
+  { href: '/tools/compress-image-to-kb', label: 'Compress Image to KB' },
+  { href: '/tools/signature-maker', label: 'Online Signature Maker' },
   { href: '/tools/billable-hours-calculator', label: 'Billable Hours (6-Min Chart)' },
   { href: '/tools/cloud-cost-calculator', label: 'Cloud S3 vs R2 Cost Estimator' },
   { href: '/tools/loan-emi-calculator', label: 'Loan, EMI & Refinance' },
@@ -168,6 +173,9 @@ export default function HomeClient() {
       case 'CalculatorIcon': return <Calculator className="w-6 h-6 text-emerald-600" />;
       case 'SparklesIcon': return <Sparkles className="w-6 h-6 text-indigo-600" />;
       case 'EraserIcon': return <Eraser className="w-6 h-6 text-rose-600" />;
+      case 'MoonIcon': return <Moon className="w-6 h-6 text-indigo-600" />;
+      case 'TimerIcon': return <Timer className="w-6 h-6 text-emerald-600" />;
+      case 'CircleIcon': return <Circle className="w-6 h-6 text-sky-600" />;
       default: return <Sparkles className="w-6 h-6 text-indigo-500" />;
     }
   };

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
+import { loadHealthProfile, saveHealthProfile } from '@/lib/healthProfile';
 import { 
   Activity, 
   ArrowLeft, 
@@ -36,6 +37,59 @@ export default function BmiCalculatorPage() {
   const [weightLbs, setWeightLbs] = useState<number | ''>(154);
   const [weightStones, setWeightStones] = useState<number | ''>(11);
   const [weightStoneLbs, setWeightStoneLbs] = useState<number | ''>(0);
+  const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
+
+  useEffect(() => {
+    const profile = loadHealthProfile();
+    const totalInches = Math.round(profile.heightCm / 2.54);
+    setHeightCm(Math.round(profile.heightCm));
+    setHeightMeters(parseFloat((profile.heightCm / 100).toFixed(2)));
+    setHeightFeet(Math.floor(totalInches / 12));
+    setHeightInches(totalInches % 12);
+
+    setWeightKg(parseFloat(profile.weightKg.toFixed(1)));
+    const totalLbs = profile.weightKg * 2.20462;
+    setWeightLbs(Math.round(totalLbs));
+    setWeightStones(Math.floor(totalLbs / 14));
+    setWeightStoneLbs(Math.round(totalLbs % 14));
+
+    if (profile.unitSystem === 'imperial') {
+      setHeightUnit('ft_in');
+      setWeightUnit('lbs');
+    }
+    setHasLoadedProfile(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hasLoadedProfile) return;
+    let cm = Number(heightCm) || 0;
+    if (heightUnit === 'm') cm = (Number(heightMeters) || 0) * 100;
+    else if (heightUnit === 'ft_in') cm = ((Number(heightFeet) || 0) * 12 + (Number(heightInches) || 0)) * 2.54;
+
+    let kg = Number(weightKg) || 0;
+    if (weightUnit === 'lbs') kg = (Number(weightLbs) || 0) * 0.45359237;
+    else if (weightUnit === 'st') kg = ((Number(weightStones) || 0) * 14 + (Number(weightStoneLbs) || 0)) * 0.45359237;
+
+    if (cm >= 50 && kg >= 15) {
+      saveHealthProfile({
+        unitSystem: weightUnit === 'lbs' ? 'imperial' : 'metric',
+        heightCm: parseFloat(cm.toFixed(1)),
+        weightKg: parseFloat(kg.toFixed(1)),
+      });
+    }
+  }, [
+    hasLoadedProfile,
+    heightUnit,
+    weightUnit,
+    heightCm,
+    heightMeters,
+    heightFeet,
+    heightInches,
+    weightKg,
+    weightLbs,
+    weightStones,
+    weightStoneLbs,
+  ]);
 
   // Quick preset helper
   const handlePresetChange = (preset: string) => {
@@ -218,7 +272,10 @@ export default function BmiCalculatorPage() {
         {/* Input Form */}
         <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-sm space-y-6 min-w-0">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 pb-3 gap-3">
-            <h3 className="font-bold text-base text-slate-800 shrink-0">Your Measurements</h3>
+            <div>
+              <h3 className="font-bold text-base text-slate-800 shrink-0">Your Measurements</h3>
+              <p className="text-[11px] text-slate-400">Synced locally only — nothing is sent to a server.</p>
+            </div>
             {/* Quick Regional Preset Dropdown */}
             <div className="relative w-full sm:w-auto max-w-full min-w-0">
               <select
@@ -443,10 +500,17 @@ export default function BmiCalculatorPage() {
               </>
             )}
           </div>
+
+          <a
+            href="#bmi-result-card"
+            className="md:hidden w-full py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm"
+          >
+            <span>View BMI Result Below</span>
+          </a>
         </div>
 
         {/* Results Card */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-6">
+        <div id="bmi-result-card" className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-6">
           {result ? (
             <div className="space-y-6">
               <div>

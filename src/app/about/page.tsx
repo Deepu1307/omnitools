@@ -5,15 +5,13 @@ import { CATEGORY_HUBS, TOOLS } from '@/types/tools';
 
 export const metadata: Metadata = {
   title: 'About LocalKit.online — 100% Private Browser-Native Tools',
-  description:
-    'About LocalKit.online: 49+ client-side PDF, image, finance, cloud, and developer utilities built for global speed and zero server uploads.',
+  description: `About LocalKit.online: ${TOOLS.length}+ client-side PDF, image, health, finance, cloud, audio, and developer utilities built for global speed and zero server uploads.`,
   alternates: {
     canonical: 'https://localkit.online/about',
   },
   openGraph: {
     title: 'About LocalKit.online — 100% Private Browser Tools',
-    description:
-      '49+ fast, client-side tools built with zero file uploads, no watermarks, and complete privacy.',
+    description: `${TOOLS.length}+ fast, client-side tools built with zero file uploads, no watermarks, and complete privacy.`,
     url: 'https://localkit.online/about',
     siteName: 'LocalKit.online',
     images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'About LocalKit.online' }],

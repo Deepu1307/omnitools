@@ -203,6 +203,148 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['pdf-splitter', 'doc-scanner', 'jpg-to-pdf'],
   },
+  'compress-image-to-kb': {
+    summary:
+      'Compress JPG, PNG, and WebP photos down to exact portal KB targets—20 KB, 50 KB, 100 KB, 200 KB, or any custom limit—inside your browser with batch processing, PX/CM/MM/Inch resize units, individual previews, and single-click ZIP download.',
+    steps: [
+      'Drop one or multiple photos onto the dropzone or load the built-in sample landscape image.',
+      'Select Exact Target KB mode and pick a quick preset (20 KB, 50 KB, 100 KB) or type your own KB/MB threshold.',
+      'Optionally adjust pixel, cm, mm, or inch dimensions at 96 or 300 DPI while keeping aspect ratio locked.',
+      'Inspect output KB savings, rename files cleanly, and download one by one or all together as a ZIP archive.',
+    ],
+    examples: [
+      {
+        title: 'Government, Visa & Exam Portal File Limits',
+        detail:
+          'Satisfy strict 20 KB signature limits or 50 KB–100 KB portrait upload rules cleanly without uploading sensitive identity documents.',
+      },
+      {
+        title: 'Batch Website & E-Commerce Product Optimization',
+        detail:
+          'Shrink dozens of product photos to consistent dimensions and lightweight file sizes in one pass and export a single ZIP.',
+      },
+    ],
+    relatedSlugs: ['image-resizer', 'passport-photo-maker', 'photo-signature-merger'],
+  },
+  'body-fat-calculator': {
+    summary:
+      'Estimate body fat percentage, fat mass, lean body mass, and waist-to-height ratio privately using the US Navy circumference method in metric (cm/kg) or imperial (in/lbs) units synced locally across LocalKit health calculators.',
+    steps: [
+      'Pick Metric (cm/kg) or Imperial (in/lbs) and select Male or Female.',
+      'Enter height, weight, neck circumference, and waist at navel (plus hip circumference for women).',
+      'Read your live body fat percentage, fitness category bar, lean vs fat mass split, and waist-to-height ratio.',
+    ],
+    examples: [
+      {
+        title: 'Tracking Lean Muscle vs Fat Loss Over Time',
+        detail:
+          'Scale weight alone misses body recomposition; measuring neck and waist tracks fat mass reduction vs lean tissue retention.',
+      },
+    ],
+    relatedSlugs: ['bmi-calculator', 'calorie-calculator', 'running-pace-calculator'],
+  },
+  'sleep-calculator': {
+    summary:
+      'Calculate optimal bedtimes and morning wake-up alarms around complete 90-minute REM and deep-sleep cycles plus personal fall-asleep latency so you wake refreshed rather than mid-cycle.',
+    steps: [
+      'Choose whether you want to calculate bedtimes from a target wake-up time or alarms from a bedtime.',
+      'Set your fall-asleep latency slider (default 15 minutes) or tap Calculate Alarm If I Sleep Right Now.',
+      'Pick a recommended 5-cycle (7.5 hr) or 6-cycle (9 hr) target for consistent restorative rest.',
+    ],
+    examples: [
+      {
+        title: 'Avoiding Sleep Inertia on Early Flights & Shifts',
+        detail:
+          'Planning sleep around 4 (6 hr) or 5 (7.5 hr) full cycles minimizes grogginess compared to waking in the middle of deep slow-wave sleep.',
+      },
+    ],
+    relatedSlugs: ['calorie-calculator', 'bmi-calculator', 'age-calculator'],
+  },
+  'running-pace-calculator': {
+    summary:
+      'Calculate per-kilometer and per-mile running pace, speed in km/h and mph, projected 5K, 10K, Half Marathon, and Marathon finish times, plus personalized 5-zone aerobic heart rate ranges.',
+    steps: [
+      'Select kilometers or miles and tap a preset race distance (5K, 10K, Half, Marathon) or enter custom distance.',
+      'Enter your target or recent finish time in hours, minutes, and seconds plus age for HR zones.',
+      'Review per-km/per-mi pace splits, race finish projections, and Zone 1–Zone 5 heart rate targets live.',
+    ],
+    examples: [
+      {
+        title: 'Zone 2 Aerobic Base vs Threshold Training',
+        detail:
+          'Syncs your age locally from other LocalKit health calculators to compute Tanaka max heart rate and 50%–100% training zones.',
+      },
+    ],
+    relatedSlugs: ['calorie-calculator', 'body-fat-calculator', 'bmi-calculator'],
+  },
+  'signature-maker': {
+    summary:
+      'Draw a handwritten digital signature with mouse or touch or type a calligraphy style signature, trim blank whitespace automatically, and export transparent PNGs or portal-ready JPGs under 20 KB.',
+    steps: [
+      'Choose Draw Signature to sign freehand (adjust ink color and stroke thickness) or Type Signature to pick a script style.',
+      'Keep Auto-Trim checked so excess blank padding is cropped cleanly around your strokes.',
+      'Pick Transparent PNG for contracts/documents or select Under 20 KB for strict job and exam upload forms.',
+    ],
+    examples: [
+      {
+        title: 'Sign Contracts, Invoices & Form Submissions',
+        detail:
+          'Use transparent signature PNGs inside LocalKit Sign PDF or join directly with your portrait in Merge Photo & Signature.',
+      },
+    ],
+    relatedSlugs: ['sign-pdf', 'photo-signature-merger', 'compress-image-to-kb'],
+  },
+  'photo-signature-merger': {
+    summary:
+      'Combine your passport photo and handwritten signature vertically or side-by-side onto a clean bordered white canvas and export under 50 KB or 100 KB directly in your browser.',
+    steps: [
+      'Upload your portrait photo and signature image (or try the built-in sample pair).',
+      'Select Photo Above Sign or Side-by-Side layout, spacing gap, and optional frame borders.',
+      'Choose your max KB limit (50 KB, 100 KB, 200 KB, or Unlimited), preview, rename, and download.',
+    ],
+    examples: [
+      {
+        title: 'Single-File Portal Photo + Signature Uploads',
+        detail:
+          'Meet recruitment and admission portal rules requiring photo and signature merged into one compact JPEG under 100 KB.',
+      },
+    ],
+    relatedSlugs: ['passport-photo-maker', 'signature-maker', 'compress-image-to-kb'],
+  },
+  'circle-cropper': {
+    summary:
+      'Crop profile photos, team headshots, and brand logos into clean circular transparent PNG avatars with zoom/pan controls, colored profile ring borders, and retina 400×400 to 1024×1024 px export.',
+    steps: [
+      'Upload a portrait or square logo (or test with the built-in sample avatar).',
+      'Center your subject using Zoom, Horizontal Pan, and Vertical Pan controls.',
+      'Adjust optional ring border thickness/color, pick output resolution, preview transparent corners, and download PNG.',
+    ],
+    examples: [
+      {
+        title: 'LinkedIn, GitHub, Discord & Team Bio Avatars',
+        detail:
+          'Export sharp circular transparent PNG badges that blend seamlessly on light or dark page backgrounds.',
+      },
+    ],
+    relatedSlugs: ['background-remover', 'image-cropper', 'favicon-generator'],
+  },
+  'audio-cutter': {
+    summary:
+      'Trim MP3, WAV, M4A, OGG, and AAC audio clips inside your browser using native Web Audio API waveform rendering, customizable start/end range sliders, playback speed, volume boost, fade in/out, and 16-bit WAV export.',
+    steps: [
+      'Load an audio file from your device or generate the built-in 6-second test clip.',
+      'Drag Trim Start and Trim End sliders while watching the highlighted waveform region.',
+      'Fine-tune speed (0.75× to 1.5×), gain volume, fade in/out durations, audition with Play Selection, and download WAV.',
+    ],
+    examples: [
+      {
+        title: 'Podcast Intros, Voice Memos & Clean Ringtones',
+        detail:
+          'Trim dead silence and add smooth 0.2s–0.4s fades cleanly in browser RAM without uploading private voice recordings.',
+      },
+    ],
+    relatedSlugs: ['video-clipper', 'image-resizer', 'compress-image-to-kb'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

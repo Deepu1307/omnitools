@@ -7,6 +7,10 @@ import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewMod
 import ToolFaqSection from '@/components/ToolFaqSection';
 import AdBanner from '@/components/AdBanner';
 import {
+  compressCanvasToTarget,
+  formatFileBytes,
+} from '@/lib/imageCompression';
+import {
   Upload,
   Download,
   UserCheck,
@@ -119,6 +123,9 @@ export default function PassportPhotoMakerPage() {
   const [saturate, setSaturate] = useState<number>(100);
   const [bgColor, setBgColor] = useState<string>('#ffffff');
   const [showHeadGuide, setShowHeadGuide] = useState<boolean>(true);
+  const [stampEnabled, setStampEnabled] = useState<boolean>(false);
+  const [stampName, setStampName] = useState<string>('');
+  const [stampDate, setStampDate] = useState<string>(new Date().toISOString().slice(0, 10));
 
   // Sheet & Export
   const [sheetPaper, setSheetPaper] = useState<string>('4x6');
@@ -126,6 +133,9 @@ export default function PassportPhotoMakerPage() {
   const [gapPx, setGapPx] = useState<number>(28);
   const [showCutBorder, setShowCutBorder] = useState<boolean>(true);
   const [exportExt, setExportExt] = useState<'png' | 'jpg'>('png');
+  const [singleTargetKb, setSingleTargetKb] = useState<number>(0);
+  const [customSingleKb, setCustomSingleKb] = useState<number>(50);
+  const [lastSingleBytes, setLastSingleBytes] = useState<number | null>(null);
   const [filenameBase, setFilenameBase] = useState<string>('passport-photo-sheet');
 
   // Preview Modal
@@ -134,6 +144,7 @@ export default function PassportPhotoMakerPage() {
     mode: 'sheet' | 'single';
     url: string | null;
     dims: string;
+    ext?: 'png' | 'jpg';
   }>({ open: false, mode: 'sheet', url: null, dims: '' });
 
   const previewCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -229,8 +240,59 @@ export default function PassportPhotoMakerPage() {
         ctx.stroke();
         ctx.restore();
       }
+
+      if (stampEnabled && (stampName.trim() || stampDate.trim())) {
+        const barH = Math.max(24, Math.round(h * 0.145));
+        const barY = h - barH;
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, barY, w, barH);
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = Math.max(1, h / 320);
+        ctx.beginPath();
+        ctx.moveTo(0, barY);
+        ctx.lineTo(w, barY);
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const hasBoth = Boolean(stampName.trim() && stampDate.trim());
+        const fontSizeMain = Math.max(9, Math.round(barH * (hasBoth ? 0.35 : 0.46)));
+        const fontSizeSub = Math.max(8, Math.round(barH * 0.3));
+        if (hasBoth) {
+          ctx.font = `700 ${fontSizeMain}px sans-serif`;
+          ctx.fillText(stampName.trim().toUpperCase().slice(0, 28), w / 2, barY + barH * 0.34, w * 0.92);
+          ctx.font = `600 ${fontSizeSub}px sans-serif`;
+          ctx.fillText(`DOP: ${stampDate.trim()}`, w / 2, barY + barH * 0.72, w * 0.92);
+        } else {
+          ctx.font = `700 ${fontSizeMain}px sans-serif`;
+          ctx.fillText(
+            (stampName.trim() ? stampName.trim().toUpperCase() : `DOP: ${stampDate.trim()}`).slice(0, 28),
+            w / 2,
+            barY + barH * 0.5,
+            w * 0.92
+          );
+        }
+        ctx.restore();
+      }
     },
-    [bgColor, loadedImg, brightness, contrast, saturate, rotate90, fineTilt, zoom, offsetX, offsetY, flipH]
+    [
+      bgColor,
+      loadedImg,
+      brightness,
+      contrast,
+      saturate,
+      rotate90,
+      fineTilt,
+      zoom,
+      offsetX,
+      offsetY,
+      flipH,
+      stampEnabled,
+      stampName,
+      stampDate,
+    ]
   );
 
   useEffect(() => {
@@ -243,13 +305,27 @@ export default function PassportPhotoMakerPage() {
     renderCropped(ctx, targetDims.wPx, targetDims.hPx, showHeadGuide);
   }, [targetDims, showHeadGuide, renderCropped]);
 
-  const buildSingleUrl = (): string | null => {
+  const buildSingleResult = async (): Promise<{ url: string; ext: 'png' | 'jpg'; bytes: number } | null> => {
     if (!loadedImg) return null;
     const c = document.createElement('canvas');
     c.width = targetDims.wPx;
     c.height = targetDims.hPx;
     renderCropped(c.getContext('2d')!, targetDims.wPx, targetDims.hPx, false);
-    return c.toDataURL(exportExt === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
+
+    const activeTargetKb = singleTargetKb === -1 ? customSingleKb : singleTargetKb;
+    const fmt = activeTargetKb > 0 ? 'image/jpeg' : exportExt === 'jpg' ? 'image/jpeg' : 'image/png';
+    const res = await compressCanvasToTarget({
+      source: c,
+      width: c.width,
+      height: c.height,
+      format: fmt,
+      qualityPct: 95,
+      targetKb: activeTargetKb > 0 ? activeTargetKb : undefined,
+    });
+    const outExt: 'png' | 'jpg' = res.usedFormat === 'image/png' ? 'png' : 'jpg';
+    const url = URL.createObjectURL(res.blob);
+    setLastSingleBytes(res.blob.size);
+    return { url, ext: outExt, bytes: res.blob.size };
   };
 
   const buildSheetUrl = (): string | null => {
@@ -291,25 +367,36 @@ export default function PassportPhotoMakerPage() {
     return sheet.toDataURL(exportExt === 'jpg' ? 'image/jpeg' : 'image/png', 0.95);
   };
 
-  const triggerDownload = (url: string | null, suffix = '') => {
+  const triggerDownload = (url: string | null, suffix = '', overrideExt?: 'png' | 'jpg') => {
     if (!url) return;
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${(filenameBase.trim() || 'passport-photo')}${suffix}.${exportExt}`;
+    a.download = `${(filenameBase.trim() || 'passport-photo')}${suffix}.${overrideExt || exportExt}`;
     a.click();
   };
 
-  const openPreview = (mode: 'sheet' | 'single') => {
-    const url = mode === 'sheet' ? buildSheetUrl() : buildSingleUrl();
-    if (!url) return;
+  const openPreview = async (mode: 'sheet' | 'single') => {
+    if (mode === 'sheet') {
+      const url = buildSheetUrl();
+      if (!url) return;
+      setPreviewState({
+        open: true,
+        mode: 'sheet',
+        url,
+        dims: `${sheetDims.w} × ${sheetDims.h} px (${sheetDims.label} • ${copiesCount} copies @ ${dpi} DPI)`,
+        ext: exportExt,
+      });
+      return;
+    }
+
+    const singleRes = await buildSingleResult();
+    if (!singleRes) return;
     setPreviewState({
       open: true,
-      mode,
-      url,
-      dims:
-        mode === 'sheet'
-          ? `${sheetDims.w} × ${sheetDims.h} px (${sheetDims.label} • ${copiesCount} copies @ ${dpi} DPI)`
-          : `${targetDims.wPx} × ${targetDims.hPx} px (${targetDims.label})`,
+      mode: 'single',
+      url: singleRes.url,
+      dims: `${targetDims.wPx} × ${targetDims.hPx} px • ${formatFileBytes(singleRes.bytes)} (${singleRes.ext.toUpperCase()})`,
+      ext: singleRes.ext,
     });
   };
 
@@ -650,6 +737,52 @@ export default function PassportPhotoMakerPage() {
                 className="w-7 h-7 rounded cursor-pointer border border-slate-300"
               />
             </div>
+
+            {/* Name & Date Portal Stamp */}
+            <div className="pt-2.5 border-t border-slate-100 space-y-2">
+              <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={stampEnabled}
+                  onChange={(e) => setStampEnabled(e.target.checked)}
+                  className="accent-indigo-600 rounded"
+                />
+                <span>Print Name &amp; Date of Photo Strip (Popular for Exam &amp; ID Forms)</span>
+              </label>
+
+              {stampEnabled && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 block mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. ALEX MORGAN"
+                      value={stampName}
+                      onChange={(e) => setStampName(e.target.value)}
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[11px] font-bold text-slate-600 block mb-1">Date of Photo (DOP)</label>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="date"
+                        value={stampDate}
+                        onChange={(e) => setStampDate(e.target.value)}
+                        className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setStampDate(new Date().toISOString().slice(0, 10))}
+                        className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-bold"
+                      >
+                        Today
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Step 4: Sheet Paper + Copies + Cut Lines */}
@@ -755,6 +888,53 @@ export default function PassportPhotoMakerPage() {
               </div>
             </div>
 
+            {/* Single Upload Max KB Limit */}
+            <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-slate-600">
+                  Single Photo Size Limit (Online Portals)
+                </label>
+                {lastSingleBytes && (
+                  <span className="text-[10px] font-bold text-emerald-700">
+                    Last: {formatFileBytes(lastSingleBytes)}
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  { label: 'HQ Unlimited', val: 0 },
+                  { label: '< 50 KB', val: 50 },
+                  { label: '< 100 KB', val: 100 },
+                  { label: '< 200 KB', val: 200 },
+                  { label: 'Custom KB', val: -1 },
+                ].map((opt) => (
+                  <button
+                    key={opt.val}
+                    type="button"
+                    onClick={() => setSingleTargetKb(opt.val)}
+                    className={`px-2 py-1 rounded-lg text-[10px] font-bold border ${
+                      singleTargetKb === opt.val
+                        ? 'bg-indigo-600 text-white border-indigo-600'
+                        : 'bg-white text-slate-600 border-slate-200'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              {singleTargetKb === -1 && (
+                <input
+                  type="number"
+                  min={10}
+                  max={2000}
+                  value={customSingleKb}
+                  onChange={(e) => setCustomSingleKb(Math.max(10, Number(e.target.value) || 50))}
+                  placeholder="Max KB (e.g. 40)"
+                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                />
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -789,7 +969,10 @@ export default function PassportPhotoMakerPage() {
               <button
                 type="button"
                 disabled={!loadedImg}
-                onClick={() => triggerDownload(buildSingleUrl(), '-single')}
+                onClick={async () => {
+                  const res = await buildSingleResult();
+                  if (res) triggerDownload(res.url, '-single', res.ext);
+                }}
                 className="py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-40 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -822,11 +1005,13 @@ export default function PassportPhotoMakerPage() {
         mediaType="image"
         previewUrl={previewState.url}
         filename={previewState.mode === 'sheet' ? filenameBase : `${filenameBase}-single`}
-        extension={exportExt}
+        extension={previewState.ext || exportExt}
         onFilenameChange={(next) =>
           setFilenameBase(previewState.mode === 'sheet' ? next : next.replace(/-single$/, ''))
         }
-        onDownload={() => triggerDownload(previewState.url, previewState.mode === 'sheet' ? '' : '-single')}
+        onDownload={() =>
+          triggerDownload(previewState.url, previewState.mode === 'sheet' ? '' : '-single', previewState.ext)
+        }
         details={previewState.dims}
       />
 
