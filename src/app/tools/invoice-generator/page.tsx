@@ -51,7 +51,16 @@ type PaperSizeId =
 type PaperUnit = 'mm' | 'in';
 type Orientation = 'portrait' | 'landscape';
 type DocType = 'INVOICE' | 'TAX INVOICE' | 'PROFORMA INVOICE' | 'QUOTATION' | 'RECEIPT';
-type StatusStamp = 'none' | 'PAID' | 'UNPAID' | 'OVERDUE';
+type StatusStamp = 'none' | 'PAID' | 'PARTIAL' | 'CREDIT / DEBT' | 'UNPAID' | 'OVERDUE';
+type PaymentMethod =
+  | 'UPI / Instant Transfer'
+  | 'Cash'
+  | 'Card (Debit / Credit)'
+  | 'Bank Transfer / NEFT'
+  | 'Cheque'
+  | 'Credit / Debt (Udhar)'
+  | 'Split (Cash + Online)';
+type SettlementMode = 'full' | 'partial' | 'debt';
 
 interface BusinessProfile {
   id: string;
@@ -310,7 +319,11 @@ export default function InvoiceGeneratorPage() {
   const [taxLabel, setTaxLabel] = useState<string>('GST');
   const [taxRate, setTaxRate] = useState<number>(18);
   const [shippingFee, setShippingFee] = useState<number>(0);
+  const [previousDebt, setPreviousDebt] = useState<number>(0);
   const [amountPaid, setAmountPaid] = useState<number>(0);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('UPI / Instant Transfer');
+  const [paymentReference, setPaymentReference] = useState<string>('');
+  const [settlementMode, setSettlementMode] = useState<SettlementMode>('debt');
   const [notes, setNotes] = useState<string>(
     'Thank you for your business! Please quote Invoice # during bank or UPI transfer.'
   );
@@ -359,9 +372,31 @@ export default function InvoiceGeneratorPage() {
   const safeTaxRate = Math.max(0, Number(taxRate) || 0);
   const taxAmount = (taxableAmount * safeTaxRate) / 100;
   const safeShipping = Math.max(0, Number(shippingFee) || 0);
+  const safePreviousDebt = Math.max(0, Number(previousDebt) || 0);
   const grandTotal = taxableAmount + taxAmount + safeShipping;
+  const netPayableTotal = grandTotal + safePreviousDebt;
   const safePaid = Math.max(0, Number(amountPaid) || 0);
-  const balanceDue = Math.max(0, grandTotal - safePaid);
+  const balanceDue = Math.max(0, netPayableTotal - safePaid);
+
+  const handleApplySettlement = (mode: SettlementMode) => {
+    setSettlementMode(mode);
+    if (mode === 'full') {
+      setAmountPaid(Number(netPayableTotal.toFixed(2)));
+      setStatusStamp('PAID');
+      if (paymentMethod === 'Credit / Debt (Udhar)') {
+        setPaymentMethod('Cash');
+      }
+    } else if (mode === 'debt') {
+      setAmountPaid(0);
+      setStatusStamp('CREDIT / DEBT');
+      setPaymentMethod('Credit / Debt (Udhar)');
+    } else {
+      setStatusStamp('PARTIAL');
+      if (amountPaid === 0 || amountPaid >= netPayableTotal) {
+        setAmountPaid(Number((netPayableTotal * 0.5).toFixed(2)));
+      }
+    }
+  };
 
   // Auto-update suggested filename when Invoice # or Client Name changes
   useEffect(() => {
@@ -754,8 +789,10 @@ export default function InvoiceGeneratorPage() {
           ? rgb(0.02, 0.59, 0.41)
           : statusStamp === 'OVERDUE'
           ? rgb(0.88, 0.11, 0.28)
+          : statusStamp === 'CREDIT / DEBT'
+          ? rgb(0.76, 0.25, 0.05)
           : rgb(0.85, 0.47, 0.02);
-      const sw = 88;
+      const sw = statusStamp.length > 8 ? 106 : 88;
       page.drawRectangle({
         x: pageW - margin - sw,
         y: y - 28,
@@ -764,11 +801,11 @@ export default function InvoiceGeneratorPage() {
         borderColor: stampColor,
         borderWidth: 1.5,
       });
-      const stW = fontBold.widthOfTextAtSize(statusStamp, 11);
+      const stW = fontBold.widthOfTextAtSize(statusStamp, 10);
       page.drawText(statusStamp, {
         x: pageW - margin - sw + (sw - stW) / 2,
         y: y - 19,
-        size: 11,
+        size: 10,
         font: fontBold,
         color: stampColor,
       });
@@ -862,15 +899,34 @@ export default function InvoiceGeneratorPage() {
     if (safeShipping > 0) {
       drawSummaryRow('Shipping / Fee:', `+${currency}${safeShipping.toFixed(2)}`);
     }
-    drawSummaryRow('Total:', `${currency}${grandTotal.toFixed(2)}`, true, safePaid === 0);
-    if (safePaid > 0) {
-      drawSummaryRow('Amount Paid:', `-${currency}${safePaid.toFixed(2)}`);
-      drawSummaryRow('Balance Due:', `${currency}${balanceDue.toFixed(2)}`, true, true);
+    drawSummaryRow('Current Invoice:', `${currency}${grandTotal.toFixed(2)}`, true, safePreviousDebt === 0 && safePaid === 0);
+    if (safePreviousDebt > 0) {
+      drawSummaryRow('Previous Debt / Dues:', `+${currency}${safePreviousDebt.toFixed(2)}`);
+      drawSummaryRow('Net Payable:', `${currency}${netPayableTotal.toFixed(2)}`, true, false);
     }
+    if (safePaid > 0) {
+      drawSummaryRow(`Paid (${paymentMethod.split(' ')[0]}):`, `-${currency}${safePaid.toFixed(2)}`);
+    }
+    drawSummaryRow(
+      balanceDue === 0 ? 'Balance Due (Settled):' : 'Balance / Debt Due:',
+      `${currency}${balanceDue.toFixed(2)}`,
+      true,
+      true
+    );
 
     // Left column: Bank / Notes + Payment QR
     if (!isNarrow) {
       let leftY = startTotalsY;
+      page.drawText('PAYMENT MODE:', { x: margin, y: leftY, size: 7.5, font: fontBold, color: muted });
+      page.drawText(
+        pdfSafeText(
+          `${paymentMethod}${paymentReference ? ` • Ref: ${paymentReference}` : ''} (${
+            balanceDue === 0 ? 'Full Payment' : safePaid > 0 ? 'Partial Payment' : 'On Credit / Debt'
+          })`
+        ).slice(0, 62),
+        { x: margin + 74, y: leftY, size: 7.5, font: fontBold, color: dark }
+      );
+      leftY -= 14;
       if (qrDataUrl && showPaymentQr) {
         try {
           const res = await fetch(qrDataUrl);
@@ -1144,6 +1200,8 @@ export default function InvoiceGeneratorPage() {
                   >
                     <option value="none">No Stamp</option>
                     <option value="PAID">PAID Stamp</option>
+                    <option value="PARTIAL">PARTIAL Stamp</option>
+                    <option value="CREDIT / DEBT">CREDIT / DEBT Stamp</option>
                     <option value="UNPAID">UNPAID Stamp</option>
                     <option value="OVERDUE">OVERDUE Stamp</option>
                   </select>
@@ -1701,9 +1759,87 @@ export default function InvoiceGeneratorPage() {
             </button>
           </div>
 
-          {/* Bottom Split: Bank + UPI QR + Notes | Totals + Amount Paid */}
+          {/* Bottom Split: Payment Method + Bank + UPI QR + Notes | Totals + Debt + Amount Paid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-7 pt-5 border-t border-slate-100">
             <div className="space-y-4">
+              {/* Payment Method, Settlement & Txn Reference */}
+              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Payment Settlement &amp; Mode
+                  </span>
+                  <div className="flex flex-wrap gap-1 print:hidden">
+                    <button
+                      type="button"
+                      onClick={() => handleApplySettlement('full')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${
+                        settlementMode === 'full' && balanceDue === 0
+                          ? 'bg-emerald-600 border-emerald-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-emerald-50'
+                      }`}
+                    >
+                      Full Payment
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplySettlement('partial')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${
+                        settlementMode === 'partial'
+                          ? 'bg-amber-600 border-amber-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-amber-50'
+                      }`}
+                    >
+                      Partial
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleApplySettlement('debt')}
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors ${
+                        settlementMode === 'debt' && safePaid === 0
+                          ? 'bg-rose-600 border-rose-600 text-white'
+                          : 'bg-white border-slate-200 text-slate-700 hover:bg-rose-50'
+                      }`}
+                    >
+                      Credit / Debt
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                      Method (Cash / UPI / Debt)
+                    </label>
+                    <select
+                      value={paymentMethod}
+                      onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
+                      aria-label="Payment Method"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-bold text-slate-800 text-xs"
+                    >
+                      <option value="UPI / Instant Transfer">UPI / Instant Transfer</option>
+                      <option value="Cash">Cash</option>
+                      <option value="Credit / Debt (Udhar)">Credit / Debt (Udhar)</option>
+                      <option value="Card (Debit / Credit)">Card (Debit / Credit)</option>
+                      <option value="Bank Transfer / NEFT">Bank Transfer / NEFT</option>
+                      <option value="Cheque">Cheque</option>
+                      <option value="Split (Cash + Online)">Split (Cash + Online)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                      Txn / Cheque / Split Ref
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentReference}
+                      onChange={(e) => setPaymentReference(e.target.value)}
+                      placeholder="UTR # / Cash / Split note"
+                      className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white font-medium text-slate-800 text-xs focus:outline-none focus:border-indigo-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {showPaymentQr && (
                 <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center gap-3">
                   {qrDataUrl ? (
@@ -1844,13 +1980,52 @@ export default function InvoiceGeneratorPage() {
 
               <div className="flex justify-between items-center py-1 gap-2">
                 <span className="flex items-center gap-1.5">
-                  <span>Amount Paid / Advance:</span>
+                  <span>Previous Debt / Dues:</span>
+                  <input
+                    type="number"
+                    min="0"
+                    value={previousDebt}
+                    onChange={(e) => setPreviousDebt(Math.max(0, Number(e.target.value)))}
+                    aria-label="Previous Debt"
+                    className="w-20 text-center border rounded px-1 py-0.5 text-xs print:hidden"
+                  />
+                </span>
+                <span className="font-semibold text-amber-700">
+                  +{currency}
+                  {safePreviousDebt.toFixed(2)}
+                </span>
+              </div>
+
+              {safePreviousDebt > 0 && (
+                <div className="flex justify-between py-1 font-bold text-slate-800">
+                  <span>Net Payable Total:</span>
+                  <span>
+                    {currency}
+                    {netPayableTotal.toFixed(2)}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex justify-between items-center py-1 gap-2">
+                <span className="flex items-center gap-1.5 flex-wrap">
+                  <span>Amount Paid ({paymentMethod.split(' ')[0]}):</span>
                   <input
                     type="number"
                     min="0"
                     value={amountPaid}
-                    onChange={(e) => setAmountPaid(Math.max(0, Number(e.target.value)))}
-                    className="w-20 text-center border rounded px-1 py-0.5 text-xs print:hidden"
+                    onChange={(e) => {
+                      const val = Math.max(0, Number(e.target.value));
+                      setAmountPaid(val);
+                      if (val >= netPayableTotal && netPayableTotal > 0) {
+                        setSettlementMode('full');
+                      } else if (val > 0) {
+                        setSettlementMode('partial');
+                      } else {
+                        setSettlementMode('debt');
+                      }
+                    }}
+                    aria-label="Amount Paid"
+                    className="w-24 text-center border rounded px-1 py-0.5 text-xs print:hidden"
                   />
                 </span>
                 <span className="font-semibold text-emerald-700">
@@ -1860,8 +2035,8 @@ export default function InvoiceGeneratorPage() {
               </div>
 
               <div className="flex justify-between items-center p-3 rounded-xl bg-slate-900 text-white text-sm sm:text-base font-black">
-                <span>Balance Due:</span>
-                <span>
+                <span>{balanceDue === 0 ? 'Balance Due (Settled):' : 'Balance / Debt Due:'}</span>
+                <span className={balanceDue === 0 ? 'text-emerald-400' : 'text-amber-300'}>
                   {currency}
                   {balanceDue.toFixed(2)}
                 </span>
