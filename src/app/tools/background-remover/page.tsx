@@ -7,6 +7,14 @@ import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewMod
 import ToolFaqSection from '@/components/ToolFaqSection';
 import AdBanner from '@/components/AdBanner';
 import {
+  BgSample,
+  CropRect,
+  computeCutoutMask,
+  detectPhotoCardRect,
+  renderCutoutImageData,
+  samplePatchColor,
+} from '@/lib/bgRemoval';
+import {
   Upload,
   Download,
   Scissors,
@@ -19,30 +27,30 @@ import {
   Undo2,
   Wand2,
   Check,
+  Plus,
+  X,
+  Scan,
 } from 'lucide-react';
 
 type RemovalAlgo = 'flood' | 'global';
 type CanvasTool = 'pick' | 'crop' | 'erase' | 'restore';
 
-interface CropRect {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
 const BG_FAQS = [
   {
-    q: 'Why does Edge Flood-Fill work better than plain color removal for portraits?',
-    a: 'Global color removal deletes matching shades inside hair, eyes, or clothes. Smart Edge Flood-Fill starts from the clicked background point or outer corners and removes only connected background pixels.',
+    q: 'How does Auto-Crop Card + Edge-Barrier Cutout handle photos clicked on a desk?',
+    a: 'If your passport or ID print sits on a dark mat or table, LocalKit detects the photo card automatically for 1-click cropping, trims outer print frames, and uses Redmean perceptual edge-stop flood fill so hair and shirts stay untouched.',
   },
   {
-    q: 'How should I edit a photo clicked on a desk or patterned table?',
-    a: 'First select Clip / Crop, drag a tight box around your portrait or object, click Apply Crop, then use Edge Flood-Fill + the Erase/Restore brush to refine edges before checking Preview.',
+    q: 'Why did light shirts or white T-shirts stay protected here?',
+    a: 'Unlike simple color-key tools, our Edge Barrier stops flood fill across sharp shirt collars or white fabric seams, avoids seeding the bottom torso edge, heals tiny enclosed shirt highlights, and removes halo fringes.',
+  },
+  {
+    q: 'How can I erase two different background colors (e.g., studio backdrop AND a black border)?',
+    a: 'Enable Add BG Point (or hold Shift while clicking Original) to stack multiple background sample points. Every sampled region stays erased together, or toggle Trim Print Border.',
   },
   {
     q: 'Are photos uploaded to any cloud server?',
-    a: 'Never. Cropping, flood-fill masking, brush touch-ups, and PNG/JPG export run 100% inside your local browser.',
+    a: 'Never. Card detection, cropping, perceptual flood-fill, halo de-fringing, and PNG/JPG export execute 100% locally in your browser.',
   },
 ];
 
@@ -54,7 +62,9 @@ function buildSamplePortrait(): string {
   // Desk wood backdrop
   ctx.fillStyle = '#334155';
   ctx.fillRect(0, 0, 720, 540);
-  // Blue studio card
+  // White printed frame + Blue studio backdrop
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(178, 48, 364, 444);
   ctx.fillStyle = '#bfdbfe';
   ctx.fillRect(190, 60, 340, 420);
   // Dark hair + face + suit
@@ -85,16 +95,23 @@ export default function BackgroundRemoverPage() {
   const [baseName, setBaseName] = useState('cutout-image');
   const [algo, setAlgo] = useState<RemovalAlgo>('flood');
   const [activeTool, setActiveTool] = useState<CanvasTool>('pick');
-  const [targetColor, setTargetColor] = useState<{ r: number; g: number; b: number }>({ r: 255, g: 255, b: 255 });
-  const [tolerance, setTolerance] = useState<number>(32);
+  const [bgSamples, setBgSamples] = useState<BgSample[]>([
+    { id: 's-init', x: 8, y: 8, r: 255, g: 255, b: 255 },
+  ]);
+  const [multiSampleMode, setMultiSampleMode] = useState(false);
+  const [tolerance, setTolerance] = useState<number>(20);
+  const [edgeProtect, setEdgeProtect] = useState<number>(65);
   const [feather, setFeather] = useState<number>(2);
-  const [brushSize, setBrushSize] = useState<number>(26);
+  const [trimOuterBorder, setTrimOuterBorder] = useState<boolean>(true);
+  const [protectInteriorHoles, setProtectInteriorHoles] = useState<boolean>(true);
+  const [defringe, setDefringe] = useState<boolean>(true);
+  const [brushSize, setBrushSize] = useState<number>(24);
   const [backdropColor, setBackdropColor] = useState<string>('transparent');
   const [exportFormat, setExportFormat] = useState<'image/png' | 'image/webp' | 'image/jpeg'>('image/png');
   const [cropAspect, setCropAspect] = useState<'free' | 'portrait' | 'square'>('free');
   const [cropRect, setCropRect] = useState<CropRect | null>(null);
+  const [detectedCardRect, setDetectedCardRect] = useState<CropRect | null>(null);
   const [workingDims, setWorkingDims] = useState({ w: 0, h: 0 });
-  const [seedPoint, setSeedPoint] = useState<{ x: number; y: number } | null>(null);
   const [outputUrl, setOutputUrl] = useState<string | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [canUndoAlpha, setCanUndoAlpha] = useState(false);
@@ -103,7 +120,7 @@ export default function BackgroundRemoverPage() {
   // Pixel buffers
   const fullImageRef = useRef<ImageData | null>(null);
   const workingSourceRef = useRef<ImageData | null>(null);
-  const alphaMaskRef = useRef<Uint8Array>(new Uint8Array(0)); // 0..255 final alpha per pixel
+  const alphaMaskRef = useRef<Uint8Array>(new Uint8Array(0));
   const alphaHistoryRef = useRef<Uint8Array[]>([]);
 
   const sourceCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -114,7 +131,7 @@ export default function BackgroundRemoverPage() {
   const lastBrushRef = useRef<{ x: number; y: number } | null>(null);
 
   const renderSourceCanvas = useCallback(
-    (box: CropRect | null = cropRect) => {
+    (box: CropRect | null = cropRect, samplesList: BgSample[] = bgSamples) => {
       const src = workingSourceRef.current;
       const canvas = sourceCanvasRef.current;
       if (!src || !canvas) return;
@@ -136,31 +153,33 @@ export default function BackgroundRemoverPage() {
         ctx.strokeRect(box.x, box.y, box.w, box.h);
       }
 
-      if (seedPoint && activeTool === 'pick') {
-        ctx.strokeStyle = '#f43f5e';
-        ctx.lineWidth = Math.max(2, Math.round(src.width / 260));
-        ctx.beginPath();
-        ctx.arc(seedPoint.x, seedPoint.y, Math.max(6, Math.round(src.width / 90)), 0, Math.PI * 2);
-        ctx.stroke();
+      if (activeTool === 'pick') {
+        const radius = Math.max(6, Math.round(src.width / 85));
+        const lw = Math.max(2, Math.round(src.width / 260));
+        samplesList.forEach((smp, i) => {
+          ctx.strokeStyle = i === 0 ? '#f43f5e' : '#0ea5e9';
+          ctx.lineWidth = lw;
+          ctx.beginPath();
+          ctx.arc(smp.x, smp.y, radius, 0, Math.PI * 2);
+          ctx.stroke();
+        });
       }
     },
-    [cropRect, seedPoint, activeTool]
+    [cropRect, bgSamples, activeTool]
   );
 
   const renderResultFromAlpha = useCallback(
-    (bgHex = backdropColor) => {
+    (bgHex = backdropColor, samplesList = bgSamples, useDefringe = defringe) => {
       const src = workingSourceRef.current;
       const canvas = resultCanvasRef.current;
       const alpha = alphaMaskRef.current;
       if (!src || !canvas || alpha.length !== src.width * src.height) return;
 
-      const { width: w, height: h, data } = src;
-      canvas.width = w;
-      canvas.height = h;
+      canvas.width = src.width;
+      canvas.height = src.height;
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      const out = new ImageData(w, h);
       const parseHex = (hex: string): [number, number, number] | null => {
         if (!/^#[0-9a-fA-F]{6}$/.test(hex)) return null;
         return [
@@ -170,134 +189,71 @@ export default function BackgroundRemoverPage() {
         ];
       };
       const solidBg = bgHex === 'transparent' ? null : parseHex(bgHex);
-
-      for (let i = 0; i < w * h; i++) {
-        const p = i * 4;
-        const a = alpha[i];
-        if (!solidBg) {
-          out.data[p] = data[p];
-          out.data[p + 1] = data[p + 1];
-          out.data[p + 2] = data[p + 2];
-          out.data[p + 3] = a;
-        } else {
-          const t = a / 255;
-          out.data[p] = Math.round(data[p] * t + solidBg[0] * (1 - t));
-          out.data[p + 1] = Math.round(data[p + 1] * t + solidBg[1] * (1 - t));
-          out.data[p + 2] = Math.round(data[p + 2] * t + solidBg[2] * (1 - t));
-          out.data[p + 3] = 255;
-        }
-      }
+      const out = renderCutoutImageData(src, alpha, solidBg, samplesList, useDefringe);
       ctx.putImageData(out, 0, 0);
       setOutputUrl(canvas.toDataURL(exportFormat, 0.94));
     },
-    [backdropColor, exportFormat]
+    [backdropColor, bgSamples, defringe, exportFormat]
   );
 
-  const computeMaskFromAlgo = useCallback(
+  const computeMaskFromEngine = useCallback(
     (
-      color: { r: number; g: number; b: number },
+      samplesList: BgSample[],
       tol: number,
+      edgeProt: number,
       f: number,
       mode: RemovalAlgo,
-      seed: { x: number; y: number } | null
+      trimBorder: boolean,
+      protectHoles: boolean,
+      useDefringe: boolean
     ) => {
       const src = workingSourceRef.current;
       if (!src) return;
-      const { width: w, height: h, data } = src;
-      const total = w * h;
-      const nextAlpha = new Uint8Array(total);
-      nextAlpha.fill(255);
+      const nextAlpha = computeCutoutMask(src, {
+        samples: samplesList,
+        tolerance: tol,
+        edgeProtect: edgeProt,
+        feather: f,
+        mode,
+        trimOuterBorder: trimBorder,
+        protectInteriorHoles: protectHoles,
+        defringe: useDefringe,
+      });
 
-      const tolDist = tol * 2.55;
-      const featherSpan = Math.max(1, f * 12);
-
-      const colorDist = (idx: number) => {
-        const p = idx * 4;
-        const dr = data[p] - color.r;
-        const dg = data[p + 1] - color.g;
-        const db = data[p + 2] - color.b;
-        return Math.sqrt(dr * dr + dg * dg + db * db);
-      };
-
-      if (mode === 'global') {
-        for (let i = 0; i < total; i++) {
-          const d = colorDist(i);
-          if (d < tolDist) {
-            nextAlpha[i] = 0;
-          } else if (d < tolDist + featherSpan) {
-            nextAlpha[i] = Math.round(((d - tolDist) / featherSpan) * 255);
-          }
-        }
-      } else {
-        // Smart BFS Edge Flood-Fill from clicked point + outer edges matching target color
-        const visited = new Uint8Array(total);
-        const queue = new Int32Array(total);
-        let head = 0;
-        let tail = 0;
-
-        const enqueueIfMatch = (idx: number) => {
-          if (idx < 0 || idx >= total || visited[idx]) return;
-          if (colorDist(idx) <= tolDist + featherSpan) {
-            visited[idx] = 1;
-            queue[tail++] = idx;
-          }
-        };
-
-        if (seed) {
-          const sIdx = Math.min(total - 1, Math.max(0, seed.y * w + seed.x));
-          enqueueIfMatch(sIdx);
-        }
-        // Also seed outer perimeter corners if close to sampled color
-        const corners = [
-          0,
-          w - 1,
-          (h - 1) * w,
-          h * w - 1,
-          Math.floor(w / 2),
-          (h - 1) * w + Math.floor(w / 2),
+      if (alphaMaskRef.current.length === src.width * src.height) {
+        alphaHistoryRef.current = [
+          ...alphaHistoryRef.current.slice(-12),
+          new Uint8Array(alphaMaskRef.current),
         ];
-        for (const cIdx of corners) enqueueIfMatch(cIdx);
-
-        while (head < tail) {
-          const idx = queue[head++];
-          const d = colorDist(idx);
-          if (d < tolDist) {
-            nextAlpha[idx] = 0;
-          } else {
-            nextAlpha[idx] = Math.round(((d - tolDist) / featherSpan) * 255);
-          }
-
-          const x = idx % w;
-          const y = (idx - x) / w;
-          if (x > 0) enqueueIfMatch(idx - 1);
-          if (x < w - 1) enqueueIfMatch(idx + 1);
-          if (y > 0) enqueueIfMatch(idx - w);
-          if (y < h - 1) enqueueIfMatch(idx + w);
-        }
-      }
-
-      if (alphaMaskRef.current.length === total) {
-        alphaHistoryRef.current = [...alphaHistoryRef.current.slice(-12), new Uint8Array(alphaMaskRef.current)];
         setCanUndoAlpha(true);
       }
       alphaMaskRef.current = nextAlpha;
-      renderResultFromAlpha();
+      renderResultFromAlpha(backdropColor, samplesList, useDefringe);
     },
-    [renderResultFromAlpha]
+    [backdropColor, renderResultFromAlpha]
   );
 
   const loadIntoWorkspace = useCallback(
-    (imgData: ImageData, cleanBaseName?: string) => {
+    (imgData: ImageData, cleanBaseName?: string, checkCard = true) => {
       const copy = new ImageData(imgData.width, imgData.height);
       copy.data.set(imgData.data);
       workingSourceRef.current = copy;
       setWorkingDims({ w: imgData.width, h: imgData.height });
       setCropRect(null);
 
-      // Sample top-left pixel
-      const sampled = { r: imgData.data[0], g: imgData.data[1], b: imgData.data[2] };
-      setTargetColor(sampled);
-      setSeedPoint({ x: 2, y: 2 });
+      // Check whether this photo contains a distinct printed passport/ID card on a desk
+      const foundCard = checkCard ? detectPhotoCardRect(imgData) : null;
+      setDetectedCardRect(foundCard);
+
+      // Smart initial sample: sample top-left inset (avoids dark 2px scan edge)
+      const sx = Math.min(imgData.width - 1, Math.max(2, Math.round(imgData.width * 0.08)));
+      const sy = Math.min(imgData.height - 1, Math.max(2, Math.round(imgData.height * 0.08)));
+      const sampled = samplePatchColor(imgData, sx, sy);
+      const initialSamples: BgSample[] = [
+        { id: `s-${Date.now()}`, x: sx, y: sy, ...sampled },
+      ];
+      setBgSamples(initialSamples);
+
       alphaHistoryRef.current = [];
       setCanUndoAlpha(false);
       alphaMaskRef.current = new Uint8Array(imgData.width * imgData.height).fill(255);
@@ -305,11 +261,30 @@ export default function BackgroundRemoverPage() {
       setHasImage(true);
 
       requestAnimationFrame(() => {
-        renderSourceCanvas(null);
-        computeMaskFromAlgo(sampled, tolerance, feather, algo, { x: 2, y: 2 });
+        renderSourceCanvas(null, initialSamples);
+        computeMaskFromEngine(
+          initialSamples,
+          tolerance,
+          edgeProtect,
+          feather,
+          algo,
+          trimOuterBorder,
+          protectInteriorHoles,
+          defringe
+        );
       });
     },
-    [algo, computeMaskFromAlgo, feather, renderSourceCanvas, tolerance]
+    [
+      algo,
+      computeMaskFromEngine,
+      defringe,
+      edgeProtect,
+      feather,
+      protectInteriorHoles,
+      renderSourceCanvas,
+      tolerance,
+      trimOuterBorder,
+    ]
   );
 
   const handleUploadSource = (src: string, fileTitle: string) => {
@@ -329,7 +304,7 @@ export default function BackgroundRemoverPage() {
       fullCopy.data.set(imgData.data);
       fullImageRef.current = fullCopy;
       setIsCropped(false);
-      loadIntoWorkspace(imgData, `${fileTitle}-cutout`);
+      loadIntoWorkspace(imgData, `${fileTitle}-cutout`, true);
     };
     img.src = src;
   };
@@ -345,12 +320,12 @@ export default function BackgroundRemoverPage() {
   };
 
   useEffect(() => {
-    if (hasImage) renderSourceCanvas(cropRect);
-  }, [hasImage, cropRect, seedPoint, activeTool, renderSourceCanvas]);
+    if (hasImage) renderSourceCanvas(cropRect, bgSamples);
+  }, [hasImage, cropRect, bgSamples, activeTool, renderSourceCanvas]);
 
   useEffect(() => {
-    if (hasImage) renderResultFromAlpha(backdropColor);
-  }, [backdropColor, exportFormat, hasImage, renderResultFromAlpha]);
+    if (hasImage) renderResultFromAlpha(backdropColor, bgSamples, defringe);
+  }, [backdropColor, exportFormat, hasImage, bgSamples, defringe, renderResultFromAlpha]);
 
   const getCoords = (canvas: HTMLCanvasElement | null, e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!canvas) return { x: 0, y: 0 };
@@ -359,6 +334,20 @@ export default function BackgroundRemoverPage() {
       x: Math.max(0, Math.min(canvas.width - 1, Math.round(((e.clientX - rect.left) / rect.width) * canvas.width))),
       y: Math.max(0, Math.min(canvas.height - 1, Math.round(((e.clientY - rect.top) / rect.height) * canvas.height))),
     };
+  };
+
+  const applySpecificCrop = (rect: CropRect) => {
+    const src = workingSourceRef.current;
+    if (!src || rect.w < 12 || rect.h < 12) return;
+    const temp = document.createElement('canvas');
+    temp.width = src.width;
+    temp.height = src.height;
+    const tCtx = temp.getContext('2d')!;
+    tCtx.putImageData(src, 0, 0);
+    const croppedData = tCtx.getImageData(rect.x, rect.y, rect.w, rect.h);
+    setIsCropped(true);
+    setActiveTool('pick');
+    loadIntoWorkspace(croppedData, undefined, false);
   };
 
   // Source canvas pointer handlers (Color Picker + Crop Box)
@@ -374,13 +363,20 @@ export default function BackgroundRemoverPage() {
       return;
     }
 
-    // Color picker click (works in pick/erase/restore too if clicking Original!)
-    const { width: w, data } = workingSourceRef.current;
-    const p = (pt.y * w + pt.x) * 4;
-    const picked = { r: data[p], g: data[p + 1], b: data[p + 2] };
-    setTargetColor(picked);
-    setSeedPoint(pt);
-    computeMaskFromAlgo(picked, tolerance, feather, algo, pt);
+    const picked = samplePatchColor(workingSourceRef.current, pt.x, pt.y);
+    const newSample: BgSample = { id: `s-${Date.now()}`, x: pt.x, y: pt.y, ...picked };
+    const nextSamples = multiSampleMode || e.shiftKey ? [...bgSamples, newSample] : [newSample];
+    setBgSamples(nextSamples);
+    computeMaskFromEngine(
+      nextSamples,
+      tolerance,
+      edgeProtect,
+      feather,
+      algo,
+      trimOuterBorder,
+      protectInteriorHoles,
+      defringe
+    );
   };
 
   const onSourceMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -415,26 +411,27 @@ export default function BackgroundRemoverPage() {
     isDraggingRef.current = false;
   };
 
-  const applyCropSelection = () => {
-    const src = workingSourceRef.current;
-    if (!src || !cropRect || cropRect.w < 12 || cropRect.h < 12) return;
-    const { x, y, w, h } = cropRect;
-    const temp = document.createElement('canvas');
-    temp.width = src.width;
-    temp.height = src.height;
-    const tCtx = temp.getContext('2d')!;
-    tCtx.putImageData(src, 0, 0);
-    const croppedData = tCtx.getImageData(x, y, w, h);
-    setIsCropped(true);
-    setActiveTool('pick');
-    loadIntoWorkspace(croppedData);
-  };
-
   const resetFullImage = () => {
     if (!fullImageRef.current) return;
     setIsCropped(false);
     setActiveTool('pick');
-    loadIntoWorkspace(fullImageRef.current);
+    loadIntoWorkspace(fullImageRef.current, undefined, true);
+  };
+
+  const removeBgSample = (id: string) => {
+    if (bgSamples.length <= 1) return;
+    const next = bgSamples.filter((s) => s.id !== id);
+    setBgSamples(next);
+    computeMaskFromEngine(
+      next,
+      tolerance,
+      edgeProtect,
+      feather,
+      algo,
+      trimOuterBorder,
+      protectInteriorHoles,
+      defringe
+    );
   };
 
   // Manual Erase / Restore Brush on Result Canvas
@@ -513,6 +510,7 @@ export default function BackgroundRemoverPage() {
   };
 
   const currentExt = exportFormat === 'image/jpeg' ? 'jpg' : exportFormat === 'image/webp' ? 'webp' : 'png';
+  const primarySample = bgSamples[0] || { r: 255, g: 255, b: 255 };
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
@@ -524,13 +522,13 @@ export default function BackgroundRemoverPage() {
       <div className="mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 mb-3">
           <Scissors className="w-3.5 h-3.5" />
-          <span>Crop, Edge Flood-Fill & Manual Touch-Up Brush • Zero Uploads</span>
+          <span>Auto-Crop Card • Edge-Barrier Flood Fill • Halo De-Fringe</span>
         </div>
         <h1 className="text-3xl font-extrabold text-slate-900 tracking-tight">
-          Background Remover, Crop & Cutout Studio
+          Background Remover, Crop &amp; Cutout Studio
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Crop out distracting desks, erase connected backgrounds accurately with Smart Edge Flood-Fill, refine hair/edges with Erase &amp; Restore brushes, preview, and rename before downloading.
+          Auto-clip photo prints off desks, erase backgrounds accurately with Edge-Barrier Perceptual Flood-Fill, stack multiple BG samples, preview, and rename before download.
         </p>
       </div>
 
@@ -548,7 +546,7 @@ export default function BackgroundRemoverPage() {
           </div>
           <h3 className="text-lg font-bold text-slate-900 mb-1">Upload a Photo, Portrait, Signature, or Product</h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto mb-6">
-            Supports JPG, PNG, and WebP. Clip your subject first, then remove the background accurately inside your browser.
+            Supports JPG, PNG, and WebP. Even photos clicked on a desk can be auto-cropped and cut out cleanly inside your browser.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">
             <label className="cursor-pointer inline-flex items-center gap-2 px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm rounded-xl shadow-sm transition-colors">
@@ -574,7 +572,34 @@ export default function BackgroundRemoverPage() {
           </div>
         </div>
       ) : (
-        <div className="space-y-6">
+        <div className="space-y-5">
+          {/* Smart Desk Card Auto-Crop Suggestion */}
+          {detectedCardRect && !isCropped && (
+            <div className="p-3.5 rounded-2xl bg-gradient-to-r from-indigo-50 via-white to-sky-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
+              <div className="flex items-center gap-2.5 text-xs">
+                <div className="p-2 rounded-xl bg-indigo-100 text-indigo-700 shrink-0">
+                  <Scan className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="font-extrabold text-slate-900">
+                    Photo Card Detected on Desk ({detectedCardRect.w}×{detectedCardRect.h}px)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Click Auto-Crop Card to isolate the portrait and strip the outer paper frame automatically.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => applySpecificCrop(detectedCardRect)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition-colors"
+              >
+                <Crop className="w-3.5 h-3.5" />
+                <span>Auto-Crop Card &amp; Remove BG</span>
+              </button>
+            </div>
+          )}
+
           {/* Top Mode & Tool Bar */}
           <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -636,19 +661,37 @@ export default function BackgroundRemoverPage() {
                   type="button"
                   onClick={() => {
                     setAlgo('flood');
-                    computeMaskFromAlgo(targetColor, tolerance, feather, 'flood', seedPoint);
+                    computeMaskFromEngine(
+                      bgSamples,
+                      tolerance,
+                      edgeProtect,
+                      feather,
+                      'flood',
+                      trimOuterBorder,
+                      protectInteriorHoles,
+                      defringe
+                    );
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                     algo === 'flood' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600'
                   }`}
                 >
-                  Edge Flood-Fill (Smart)
+                  Edge-Barrier Flood (Smart)
                 </button>
                 <button
                   type="button"
                   onClick={() => {
                     setAlgo('global');
-                    computeMaskFromAlgo(targetColor, tolerance, feather, 'global', seedPoint);
+                    computeMaskFromEngine(
+                      bgSamples,
+                      tolerance,
+                      edgeProtect,
+                      feather,
+                      'global',
+                      trimOuterBorder,
+                      protectInteriorHoles,
+                      defringe
+                    );
                   }}
                   className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-colors ${
                     algo === 'global' ? 'bg-white text-indigo-700 shadow-2xs' : 'text-slate-600'
@@ -656,6 +699,91 @@ export default function BackgroundRemoverPage() {
                 >
                   Global Color Key
                 </button>
+              </div>
+            </div>
+
+            {/* Multi-Sample & Refinement Pills */}
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMultiSampleMode(!multiSampleMode)}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-bold border transition-colors ${
+                    multiSampleMode
+                      ? 'bg-sky-600 text-white border-sky-600'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-sky-300'
+                  }`}
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{multiSampleMode ? 'Adding Multiple BG Points' : 'Add Multiple BG Colors'}</span>
+                </button>
+
+                <div className="flex flex-wrap items-center gap-1">
+                  {bgSamples.map((s, idx) => (
+                    <span
+                      key={s.id}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[11px] font-mono text-slate-700"
+                    >
+                      <span
+                        className="w-3 h-3 rounded-sm border border-slate-300"
+                        style={{ backgroundColor: `rgb(${s.r},${s.g},${s.b})` }}
+                      />
+                      <span>#{idx + 1}</span>
+                      {bgSamples.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeBgSample(s.id)}
+                          aria-label={`Remove sample ${idx + 1}`}
+                          className="text-slate-400 hover:text-rose-600"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-700">
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={trimOuterBorder}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setTrimOuterBorder(v);
+                      computeMaskFromEngine(bgSamples, tolerance, edgeProtect, feather, algo, v, protectInteriorHoles, defringe);
+                    }}
+                    className="rounded accent-indigo-600"
+                  />
+                  <span>Trim Print Border</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={protectInteriorHoles}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setProtectInteriorHoles(v);
+                      computeMaskFromEngine(bgSamples, tolerance, edgeProtect, feather, algo, trimOuterBorder, v, defringe);
+                    }}
+                    className="rounded accent-indigo-600"
+                  />
+                  <span>Protect Shirt / Subject</span>
+                </label>
+                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={defringe}
+                    onChange={(e) => {
+                      const v = e.target.checked;
+                      setDefringe(v);
+                      renderResultFromAlpha(backdropColor, bgSamples, v);
+                    }}
+                    className="rounded accent-indigo-600"
+                  />
+                  <span>De-Fringe Edges</span>
+                </label>
               </div>
             </div>
 
@@ -683,7 +811,7 @@ export default function BackgroundRemoverPage() {
                   <button
                     type="button"
                     disabled={!cropRect || cropRect.w < 12}
-                    onClick={applyCropSelection}
+                    onClick={() => cropRect && applySpecificCrop(cropRect)}
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold"
                   >
                     <Check className="w-3.5 h-3.5" />
@@ -706,52 +834,69 @@ export default function BackgroundRemoverPage() {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-100">
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>Color Tolerance ({algo === 'flood' ? 'Edge Match' : 'Global'})</span>
+                  <span>Color Tolerance ({algo === 'flood' ? 'Perceptual' : 'Global'})</span>
                   <span className="font-mono">{tolerance}</span>
                 </div>
                 <input
                   type="range"
                   min={5}
-                  max={100}
+                  max={85}
                   value={tolerance}
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setTolerance(v);
-                    computeMaskFromAlgo(targetColor, v, feather, algo, seedPoint);
+                    computeMaskFromEngine(bgSamples, v, edgeProtect, feather, algo, trimOuterBorder, protectInteriorHoles, defringe);
                   }}
                   className="w-full accent-rose-600 cursor-pointer"
                 />
+
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>Edge Feather Smoothness</span>
-                  <span className="font-mono">{feather}px</span>
+                  <span>Edge Barrier (Protect Shirt / Hair)</span>
+                  <span className="font-mono">{edgeProtect}%</span>
                 </div>
                 <input
                   type="range"
                   min={0}
-                  max={10}
-                  value={feather}
+                  max={85}
+                  value={edgeProtect}
                   onChange={(e) => {
                     const v = Number(e.target.value);
-                    setFeather(v);
-                    computeMaskFromAlgo(targetColor, tolerance, v, algo, seedPoint);
+                    setEdgeProtect(v);
+                    computeMaskFromEngine(bgSamples, tolerance, v, feather, algo, trimOuterBorder, protectInteriorHoles, defringe);
                   }}
-                  className="w-full accent-rose-600 cursor-pointer"
+                  className="w-full accent-indigo-600 cursor-pointer"
                 />
               </div>
 
               <div className="space-y-2">
                 <div className="flex justify-between text-xs font-semibold text-slate-700">
-                  <span>Touch-Up Brush Size</span>
-                  <span className="font-mono">{brushSize}px</span>
+                  <span>Edge Feather / Brush Size</span>
+                  <span className="font-mono">{feather}px • {brushSize}px</span>
                 </div>
-                <input
-                  type="range"
-                  min={8}
-                  max={72}
-                  value={brushSize}
-                  onChange={(e) => setBrushSize(Number(e.target.value))}
-                  className="w-full accent-indigo-600 cursor-pointer"
-                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="range"
+                    min={0}
+                    max={8}
+                    value={feather}
+                    aria-label="Feather smoothness"
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setFeather(v);
+                      computeMaskFromEngine(bgSamples, tolerance, edgeProtect, v, algo, trimOuterBorder, protectInteriorHoles, defringe);
+                    }}
+                    className="w-full accent-rose-600 cursor-pointer"
+                  />
+                  <input
+                    type="range"
+                    min={8}
+                    max={72}
+                    value={brushSize}
+                    aria-label="Touch-up brush size"
+                    onChange={(e) => setBrushSize(Number(e.target.value))}
+                    className="w-full accent-indigo-600 cursor-pointer"
+                  />
+                </div>
                 <div className="pt-1">
                   <span className="text-xs font-semibold text-slate-700 block mb-1.5">Replace Backdrop:</span>
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -830,13 +975,13 @@ export default function BackgroundRemoverPage() {
               <div className="flex items-center justify-between gap-2 mb-2.5">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                   Original ({workingDims.w}×{workingDims.h}) •{' '}
-                  {activeTool === 'crop' ? 'Drag box to Clip' : 'Click background color'}
+                  {activeTool === 'crop' ? 'Drag box to Clip' : 'Click BG (Shift+Click adds)'}
                 </span>
                 <div className="flex items-center gap-2">
                   <div
                     className="w-4 h-4 rounded border border-slate-300"
-                    style={{ backgroundColor: `rgb(${targetColor.r},${targetColor.g},${targetColor.b})` }}
-                    title={`RGB(${targetColor.r}, ${targetColor.g}, ${targetColor.b})`}
+                    style={{ backgroundColor: `rgb(${primarySample.r},${primarySample.g},${primarySample.b})` }}
+                    title={`RGB(${primarySample.r}, ${primarySample.g}, ${primarySample.b})`}
                   />
                   <label className="cursor-pointer text-[11px] font-bold text-indigo-600 hover:underline">
                     Change Photo
@@ -882,7 +1027,18 @@ export default function BackgroundRemoverPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => computeMaskFromAlgo(targetColor, tolerance, feather, algo, seedPoint)}
+                    onClick={() =>
+                      computeMaskFromEngine(
+                        bgSamples,
+                        tolerance,
+                        edgeProtect,
+                        feather,
+                        algo,
+                        trimOuterBorder,
+                        protectInteriorHoles,
+                        defringe
+                      )
+                    }
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700"
                   >
                     <RotateCcw className="w-3 h-3" />
@@ -924,7 +1080,7 @@ export default function BackgroundRemoverPage() {
         extension={currentExt}
         onFilenameChange={setBaseName}
         onDownload={handleDownload}
-        details={`${workingDims.w} × ${workingDims.h} px • ${algo === 'flood' ? 'Edge Flood-Fill' : 'Global Key'}`}
+        details={`${workingDims.w} × ${workingDims.h} px • ${algo === 'flood' ? 'Edge-Barrier Flood' : 'Global Key'}`}
         transparentGrid={backdropColor === 'transparent'}
       />
 
