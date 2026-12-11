@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ExternalLink, HeartPulse } from 'lucide-react';
+import { ExternalLink, Code2 } from 'lucide-react';
 
 interface AdBannerProps {
   slot?: 'top-banner' | 'in-tool' | 'sidebar' | 'footer-banner' | 'bottom-content';
@@ -39,25 +39,25 @@ export default function AdBanner({ slot = 'in-tool', className = '' }: AdBannerP
           } justify-between gap-4`}
         >
           <div className="space-y-1.5 w-full min-w-0 flex-1">
-            <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 max-w-full">
-              <HeartPulse className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span>Trusted Health Partner • Thyrocare &amp; Dr. Lal</span>
+            <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] sm:text-xs font-medium bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 max-w-full">
+              <Code2 className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+              <span>Trusted Engineering Partner • Global Remote</span>
             </div>
             <h4 className="font-semibold text-base sm:text-lg text-white leading-snug break-words">
-              Maa Diagnostic Centre — Accurate Lab Tests &amp; Free Home Sample Collection
+              Maa Tech &amp; Digital Solutions — Custom Web Apps, AI Workflows &amp; SaaS
             </h4>
             <p className="text-xs sm:text-sm text-slate-300 max-w-2xl leading-relaxed break-words">
-              Authorized partner of Thyrocare, Dr. Lal PathLabs &amp; General Diagnostics in Nayatola, Jagdishpur (Bihar). Book Blood, Urine, Stool &amp; Full Body Health Packages from 7:00 AM daily with WhatsApp PDF reports.
+              Full-stack Next.js &amp; TypeScript applications, Gemini AI integrations, cross-platform mobile apps, technical SEO, and 4K brand production built for startups and businesses worldwide.
             </p>
           </div>
 
           <a
-            href="https://diagnostic.maagroup.shop/"
+            href="https://tech.maagroup.shop/"
             target="_blank"
             rel="noopener noreferrer sponsored"
             className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white shadow hover:bg-indigo-500 transition-colors shrink-0"
           >
-            <span>Book Home Collection</span>
+            <span>Explore Services</span>
             <ExternalLink className="w-4 h-4 shrink-0" />
           </a>
         </div>
