@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
+import ShareToolButton from '@/components/ShareToolButton';
 import {
   ArrowLeft,
   Landmark,
@@ -383,7 +384,10 @@ export default function LoanEmiCalculatorPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
-      <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-5 transition-colors" />
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <BackToToolsLink className="" />
+        <ShareToolButton toolName="Loan, EMI, Interest & Loan-to-Loan Calculator" slug="loan-emi-calculator" />
+      </div>
 
       {/* Header Row */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">

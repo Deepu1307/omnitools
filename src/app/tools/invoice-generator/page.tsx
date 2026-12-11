@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
+import ShareToolButton from '@/components/ShareToolButton';
 import { 
   Receipt, 
   ArrowLeft, 
@@ -98,7 +99,10 @@ export default function InvoiceGeneratorPage() {
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 print:p-0 print:max-w-none">
       {/* Hide on Print */}
       <div className="print:hidden">
-        <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors" />
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+          <BackToToolsLink className="" />
+          <ShareToolButton toolName="Instant Professional Invoice Maker" slug="invoice-generator" />
+        </div>
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>

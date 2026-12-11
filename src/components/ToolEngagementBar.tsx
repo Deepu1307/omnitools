@@ -19,6 +19,9 @@ import {
 } from 'lucide-react';
 import { TOOLS, Tool, CATEGORY_HUBS, PROFESSIONS } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
+import { FAVORITES_EVENT, readFavoriteIds, toggleFavoriteId } from '@/lib/favorites';
+import ShareToolButton from './ShareToolButton';
+import PinToolButton from './PinToolButton';
 
 function buildWarmShareCopy(tool: Tool): { heading: string; message: string } {
   const url = `https://localkit.online/tools/${tool.slug}`;
@@ -77,10 +80,9 @@ export default function ToolEngagementBar() {
   useEffect(() => {
     setMounted(true);
     setCanNativeShare(typeof navigator !== 'undefined' && Boolean(navigator.share));
-    try {
-      const favRaw = localStorage.getItem('omnitools_favorites');
-      if (favRaw) setFavoriteIds(JSON.parse(favRaw));
-    } catch (_) {}
+    const syncFavs = () => setFavoriteIds(readFavoriteIds());
+    syncFavs();
+    window.addEventListener(FAVORITES_EVENT, syncFavs);
 
     const saveOrigin = (href: string, label: string) => {
       try {
@@ -141,6 +143,7 @@ export default function ToolEngagementBar() {
     return () => {
       document.removeEventListener('click', onCaptureClick, true);
       window.removeEventListener('popstate', syncListingOrigin);
+      window.removeEventListener(FAVORITES_EVENT, syncFavs);
     };
   }, [currentSlug, pathname]);
 
@@ -165,13 +168,8 @@ export default function ToolEngagementBar() {
   const encodedSubject = encodeURIComponent(`${currentTool.name} — Free Private Tool`);
 
   const togglePin = () => {
-    const next = isPinned
-      ? favoriteIds.filter((id) => id !== currentTool.id)
-      : [...favoriteIds, currentTool.id];
-    setFavoriteIds(next);
-    try {
-      localStorage.setItem('omnitools_favorites', JSON.stringify(next));
-    } catch (_) {}
+    const { nextIds } = toggleFavoriteId(currentTool.id);
+    setFavoriteIds(nextIds);
   };
 
   const handleCopy = async () => {
@@ -318,20 +316,34 @@ export default function ToolEngagementBar() {
 
       {/* Recently Used Jump-Back Strip */}
       {mounted && recentTools.length > 0 && (
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
-            <Clock className="w-3.5 h-3.5" />
-            <span>Your Recent Tools:</span>
-          </span>
-          {recentTools.map((rt) => (
-            <Link
-              key={rt.slug}
-              href={`/tools/${rt.slug}`}
-              className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
-            >
-              {rt.name}
-            </Link>
-          ))}
+        <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400 mr-1">
+              <Clock className="w-3.5 h-3.5" />
+              <span>Your Recent Tools:</span>
+            </span>
+            {recentTools.map((rt) => (
+              <Link
+                key={rt.slug}
+                href={`/tools/${rt.slug}`}
+                className="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-300 text-xs font-semibold text-slate-700 hover:text-indigo-700 transition-colors"
+              >
+                {rt.name}
+              </Link>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setRecentSlugs([]);
+              try {
+                localStorage.removeItem('localkit_recent_tools');
+              } catch {}
+            }}
+            className="text-[11px] font-bold text-slate-400 hover:text-rose-600 transition-colors shrink-0"
+          >
+            Clear recent
+          </button>
         </div>
       )}
 
@@ -352,9 +364,15 @@ export default function ToolEngagementBar() {
                 className="group p-4 bg-white rounded-2xl border border-slate-200 hover:border-indigo-300 hover:shadow-sm transition-all flex flex-col justify-between"
               >
                 <div>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
-                    {rt.badge || rt.category}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                      {rt.badge || rt.category}
+                    </span>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <ShareToolButton variant="icon" toolName={rt.name} slug={rt.slug} />
+                      <PinToolButton slug={rt.slug} toolName={rt.name} variant="icon" />
+                    </div>
+                  </div>
                   <h4 className="text-xs font-bold text-slate-900 group-hover:text-indigo-600 mt-1 line-clamp-1">
                     {rt.name}
                   </h4>

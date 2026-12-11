@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { 
   ImageIcon, 
   Scissors, 
@@ -49,11 +49,13 @@ import {
 } from 'lucide-react';
 import { TOOLS, Tool, PROFESSIONS, Profession } from '@/types/tools';
 import { CATEGORY_NAV_ITEMS } from '@/lib/categoryNav';
+import { FAVORITES_EVENT, readFavoriteIds, toggleFavoriteId, clearAllFavorites } from '@/lib/favorites';
 import AdBanner from '@/components/AdBanner';
 import ShareToolButton from '@/components/ShareToolButton';
 
 function HomeContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [selectedProfession, setSelectedProfession] = useState<string>('all');
@@ -65,23 +67,18 @@ function HomeContent() {
     if (typeof window !== 'undefined') {
       const isApple = /(Mac|iPhone|iPod|iPad)/i.test(navigator.userAgent || navigator.platform);
       setShortcutKey(isApple ? '⌘K' : 'Ctrl K');
-      try {
-        const saved = localStorage.getItem('omnitools_favorites');
-        if (saved) setBookmarkedToolIds(JSON.parse(saved));
-      } catch (_) {}
+      const syncFavs = () => setBookmarkedToolIds(readFavoriteIds());
+      syncFavs();
+      window.addEventListener(FAVORITES_EVENT, syncFavs);
+      return () => window.removeEventListener(FAVORITES_EVENT, syncFavs);
     }
   }, []);
 
   const toggleBookmark = (e: React.MouseEvent, toolId: string) => {
     e.preventDefault();
     e.stopPropagation();
-    setBookmarkedToolIds((prev) => {
-      const next = prev.includes(toolId) ? prev.filter((id) => id !== toolId) : [...prev, toolId];
-      try {
-        localStorage.setItem('omnitools_favorites', JSON.stringify(next));
-      } catch (_) {}
-      return next;
-    });
+    const { nextIds } = toggleFavoriteId(toolId);
+    setBookmarkedToolIds(nextIds);
   };
 
   const categories = [
@@ -204,7 +201,7 @@ function HomeContent() {
           Free, private, in-browser utilities for photos, videos, PDFs, calculations, and developer workflows. No signup, no watermarks, no bandwidth caps.
         </p>
 
-        {/* Search Bar with Cmd+K hint */}
+        {/* Search Bar with Enter-to-open, Clear, and Cmd+K hint */}
         <div className="mt-8 relative max-w-xl mx-auto">
           <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-slate-400">
             <Search className="w-5 h-5" />
@@ -213,11 +210,28 @@ function HomeContent() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && searchQuery.trim() && filteredTools.length > 0) {
+                e.preventDefault();
+                router.push(`/tools/${filteredTools[0].slug}`);
+              } else if (e.key === 'Escape' && searchQuery) {
+                setSearchQuery('');
+              }
+            }}
             placeholder="Search tools (e.g., qr code, split pdf, age, password)..."
-            className="w-full pl-11 pr-16 py-3.5 text-sm sm:text-base rounded-2xl border border-slate-300 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-400"
+            className="w-full pl-11 pr-28 py-3.5 text-sm sm:text-base rounded-2xl border border-slate-300 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all placeholder:text-slate-400"
           />
-          <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
-            <kbd className="hidden sm:inline-flex px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-mono text-slate-500">
+          <div className="absolute inset-y-0 right-0 pr-3 flex items-center gap-1.5">
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-600 transition-colors"
+              >
+                Clear
+              </button>
+            )}
+            <kbd className="hidden sm:inline-flex px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-xs font-mono text-slate-500 pointer-events-none">
               {shortcutKey}
             </kbd>
           </div>
@@ -443,7 +457,19 @@ function HomeContent() {
                 <h3 className="text-sm font-bold text-slate-800">My Pinned Quick-Access Tools</h3>
                 <span className="text-xs font-medium text-slate-500">({bookmarkedTools.length})</span>
               </div>
-              <span className="text-[11px] text-slate-400">Stored privately in your browser</span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-slate-400 hidden sm:inline">Stored privately in your browser</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearAllFavorites();
+                    setBookmarkedToolIds([]);
+                  }}
+                  className="text-[11px] font-bold text-slate-500 hover:text-rose-600 transition-colors"
+                >
+                  Clear all
+                </button>
+              </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {bookmarkedTools.map((tool) => (

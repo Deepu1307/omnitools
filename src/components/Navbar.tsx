@@ -24,6 +24,20 @@ export default function Navbar() {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setIsCommandOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (typeof window !== 'undefined' && window.location.pathname === '/tools/whiteboard') return;
+        const tag = (e.target as HTMLElement | null)?.tagName?.toLowerCase();
+        const isEditable =
+          tag === 'input' ||
+          tag === 'textarea' ||
+          tag === 'select' ||
+          Boolean((e.target as HTMLElement | null)?.isContentEditable);
+        if (!isEditable) {
+          e.preventDefault();
+          setIsCommandOpen(true);
+        }
       }
     };
     window.addEventListener('keydown', handleKeyDown);

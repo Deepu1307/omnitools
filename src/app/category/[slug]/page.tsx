@@ -5,6 +5,8 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react';
 import { CATEGORY_HUBS, TOOLS } from '@/types/tools';
 import AdBanner from '@/components/AdBanner';
+import ShareToolButton from '@/components/ShareToolButton';
+import PinToolButton from '@/components/PinToolButton';
 
 export function generateStaticParams() {
   return CATEGORY_HUBS.map((hub) => ({ slug: hub.slug }));
@@ -52,9 +54,9 @@ export default function CategoryHubPage({ params }: { params: { slug: string } }
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors"
+          className="group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-100/90 hover:bg-indigo-600 text-indigo-800 hover:text-white border border-indigo-300 hover:border-indigo-600 text-xs font-bold shadow-2xs transition-all"
         >
-          <ArrowLeft className="w-4 h-4" />
+          <ArrowLeft className="w-3.5 h-3.5 text-indigo-700 group-hover:text-white group-hover:-translate-x-0.5 transition-all" />
           <span>Back to All Tools</span>
         </Link>
         <div className="flex flex-wrap gap-1.5">
@@ -99,7 +101,11 @@ export default function CategoryHubPage({ params }: { params: { slug: string } }
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700 uppercase">
                   {tool.badge || tool.category}
                 </span>
-                <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all" />
+                <div className="flex items-center gap-1 shrink-0">
+                  <ShareToolButton variant="icon" toolName={tool.name} slug={tool.slug} />
+                  <PinToolButton slug={tool.slug} toolName={tool.name} variant="icon" />
+                  <ArrowRight className="w-4 h-4 text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all ml-0.5" />
+                </div>
               </div>
               <h2 className="text-base font-extrabold text-slate-900 group-hover:text-indigo-600 transition-colors">
                 {tool.name}

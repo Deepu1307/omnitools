@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
+import ShareToolButton from '@/components/ShareToolButton';
 import { 
   Upload, 
   ArrowLeft, 
@@ -160,7 +161,10 @@ export default function BackgroundRemoverPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors" />
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
+        <BackToToolsLink className="" />
+        <ShareToolButton toolName="Instant Background Remover" slug="background-remover" />
+      </div>
 
       <div className="mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 mb-3">

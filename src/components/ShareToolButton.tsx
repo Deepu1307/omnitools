@@ -2,6 +2,7 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import { Share2, Check, Copy, MessageCircle, Send, Mail, X } from 'lucide-react';
+import PinToolButton from './PinToolButton';
 
 interface ShareToolButtonProps {
   toolName?: string;
@@ -113,14 +114,16 @@ export default function ShareToolButton({
   const encodedTitle = encodeURIComponent(`${toolName} — Free Private Tool`);
 
   return (
-    <div ref={containerRef} className={`relative inline-block ${className}`}>
-      <button
-        type="button"
-        onClick={handleShare}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all active:scale-95"
-        title="Share this tool with family or colleagues"
-        aria-expanded={menuOpen}
-      >
+    <div className={`inline-flex items-center gap-2 ${className}`}>
+      {slug && <PinToolButton slug={slug} toolName={toolName} variant="button" />}
+      <div ref={containerRef} className="relative inline-block">
+        <button
+          type="button"
+          onClick={handleShare}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs transition-all active:scale-95"
+          title="Share this tool with family or colleagues"
+          aria-expanded={menuOpen}
+        >
         {copied ? (
           <>
             <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -194,6 +197,7 @@ export default function ShareToolButton({
           </button>
         </div>
       )}
+      </div>
     </div>
   );
 }

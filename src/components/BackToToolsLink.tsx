@@ -16,7 +16,7 @@ const DEFAULT_ORIGIN: BackOrigin = {
 };
 
 export default function BackToToolsLink({
-  className = 'inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 mb-6 transition-colors',
+  className = 'mb-6',
 }: {
   className?: string;
 }) {
@@ -43,9 +43,17 @@ export default function BackToToolsLink({
     return () => window.removeEventListener('localkit-origin-updated', syncOrigin);
   }, [pathname]);
 
+  const spacingClasses = className
+    .split(/\s+/)
+    .filter((t) => /^(mb-|mt-|my-|print:)/.test(t))
+    .join(' ');
+
   return (
-    <Link href={origin.href} className={className}>
-      <ArrowLeft className="w-4 h-4 shrink-0" />
+    <Link
+      href={origin.href}
+      className={`group inline-flex items-center gap-2 px-3.5 py-1.5 rounded-xl bg-indigo-100/90 hover:bg-indigo-600 text-indigo-800 hover:text-white border border-indigo-300 hover:border-indigo-600 text-xs font-bold shadow-2xs transition-all active:scale-95 ${spacingClasses}`}
+    >
+      <ArrowLeft className="w-3.5 h-3.5 shrink-0 text-indigo-700 group-hover:text-white group-hover:-translate-x-0.5 transition-all" />
       <span>{origin.label}</span>
     </Link>
   );
