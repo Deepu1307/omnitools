@@ -36,7 +36,19 @@ interface LineItem {
   price: number;
 }
 
-type PaperSizeId = 'a4' | 'letter' | 'a5' | 'thermal80';
+type PaperSizeId =
+  | 'a4'
+  | 'letter'
+  | 'legal'
+  | 'a3'
+  | 'a5'
+  | 'b5'
+  | 'halfletter'
+  | 'executive'
+  | 'thermal80'
+  | 'thermal58'
+  | 'custom';
+type PaperUnit = 'mm' | 'in';
 type Orientation = 'portrait' | 'landscape';
 type DocType = 'INVOICE' | 'TAX INVOICE' | 'PROFORMA INVOICE' | 'QUOTATION' | 'RECEIPT';
 type StatusStamp = 'none' | 'PAID' | 'UNPAID' | 'OVERDUE';
@@ -93,6 +105,22 @@ const PAPER_SPECS: Record<
     ptWidth: 612,
     ptHeight: 792,
   },
+  legal: {
+    label: 'US Legal (8.5 × 14 in)',
+    short: 'Legal',
+    cssSize: 'legal',
+    maxWidthClass: 'max-w-4xl',
+    ptWidth: 612,
+    ptHeight: 1008,
+  },
+  a3: {
+    label: 'A3 Ledger (297 × 420 mm)',
+    short: 'A3',
+    cssSize: 'A3',
+    maxWidthClass: 'max-w-5xl',
+    ptWidth: 841.89,
+    ptHeight: 1190.55,
+  },
   a5: {
     label: 'A5 Compact (148 × 210 mm)',
     short: 'A5',
@@ -101,13 +129,53 @@ const PAPER_SPECS: Record<
     ptWidth: 419.53,
     ptHeight: 595.28,
   },
+  b5: {
+    label: 'B5 Statement (176 × 250 mm)',
+    short: 'B5',
+    cssSize: 'B5',
+    maxWidthClass: 'max-w-3xl',
+    ptWidth: 498.9,
+    ptHeight: 708.66,
+  },
+  halfletter: {
+    label: 'Half Letter / Statement (5.5 × 8.5 in)',
+    short: 'Half Letter',
+    cssSize: '5.5in 8.5in',
+    maxWidthClass: 'max-w-2xl',
+    ptWidth: 396,
+    ptHeight: 612,
+  },
+  executive: {
+    label: 'Executive (7.25 × 10.5 in)',
+    short: 'Executive',
+    cssSize: '7.25in 10.5in',
+    maxWidthClass: 'max-w-3xl',
+    ptWidth: 522,
+    ptHeight: 756,
+  },
   thermal80: {
-    label: '80mm POS Receipt',
-    short: '80mm',
+    label: '80mm POS Receipt Roll',
+    short: '80mm POS',
     cssSize: '80mm 210mm',
     maxWidthClass: 'max-w-md',
     ptWidth: 226.77,
     ptHeight: 620,
+  },
+  thermal58: {
+    label: '58mm Mini POS Roll',
+    short: '58mm POS',
+    cssSize: '58mm 200mm',
+    maxWidthClass: 'max-w-sm',
+    ptWidth: 164.41,
+    ptHeight: 580,
+  },
+  custom: {
+    label: 'Custom Size (mm / in)',
+    short: 'Custom',
+    cssSize: '210mm 297mm',
+    maxWidthClass: 'max-w-4xl',
+    ptWidth: 595.28,
+    ptHeight: 841.89,
   },
 };
 
@@ -187,6 +255,9 @@ function pdfSafeText(text: string): string {
 export default function InvoiceGeneratorPage() {
   // Paper & Styling Studio
   const [paperSize, setPaperSize] = useState<PaperSizeId>('a4');
+  const [customPaperWidth, setCustomPaperWidth] = useState<number>(180);
+  const [customPaperHeight, setCustomPaperHeight] = useState<number>(250);
+  const [customPaperUnit, setCustomPaperUnit] = useState<PaperUnit>('mm');
   const [orientation, setOrientation] = useState<Orientation>('portrait');
   const [docType, setDocType] = useState<DocType>('TAX INVOICE');
   const [accentColor, setAccentColor] = useState<string>('#4f46e5');
@@ -463,18 +534,27 @@ export default function InvoiceGeneratorPage() {
   // Vector PDF Builder via pdf-lib respecting selected Paper Size & Orientation
   const generatePdfUrl = async (): Promise<string> => {
     const spec = PAPER_SPECS[paperSize];
-    const pageW =
-      paperSize === 'thermal80'
-        ? spec.ptWidth
-        : orientation === 'landscape'
-        ? spec.ptHeight
+    const unitToPt = customPaperUnit === 'in' ? 72 : 2.83464567;
+    const basePtW =
+      paperSize === 'custom'
+        ? Math.max(140, Math.min(2000, (Number(customPaperWidth) || 210) * unitToPt))
         : spec.ptWidth;
-    const pageH =
-      paperSize === 'thermal80'
-        ? Math.max(540, 380 + items.length * 24)
-        : orientation === 'landscape'
-        ? spec.ptWidth
+    const basePtH =
+      paperSize === 'custom'
+        ? Math.max(180, Math.min(2600, (Number(customPaperHeight) || 297) * unitToPt))
         : spec.ptHeight;
+
+    const isRollPaper = paperSize === 'thermal80' || paperSize === 'thermal58';
+    const pageW = isRollPaper
+      ? basePtW
+      : orientation === 'landscape'
+      ? basePtH
+      : basePtW;
+    const pageH = isRollPaper
+      ? Math.max(540, 380 + items.length * 24)
+      : orientation === 'landscape'
+      ? basePtW
+      : basePtH;
 
     const pdfDoc = await PDFDocument.create();
     const page = pdfDoc.addPage([pageW, pageH]);
@@ -488,8 +568,8 @@ export default function InvoiceGeneratorPage() {
     const lightBg = rgb(0.97, 0.98, 0.99);
     const borderCol = rgb(0.88, 0.9, 0.94);
 
-    const isNarrow = paperSize === 'thermal80';
-    const margin = isNarrow ? 14 : paperSize === 'a5' ? 28 : 38;
+    const isNarrow = isRollPaper || pageW < 340;
+    const margin = isNarrow ? 14 : paperSize === 'a5' || pageW < 450 ? 26 : 38;
     const contentW = pageW - margin * 2;
 
     // Top accent stripe
@@ -881,10 +961,27 @@ export default function InvoiceGeneratorPage() {
   };
 
   const activePaper = PAPER_SPECS[paperSize];
-  const printPageCss =
-    paperSize === 'thermal80'
-      ? '@page { size: 80mm 210mm; margin: 4mm; }'
-      : `@page { size: ${activePaper.cssSize} ${orientation}; margin: 10mm; }`;
+  const isRollPaper = paperSize === 'thermal80' || paperSize === 'thermal58';
+  const customMmWidth =
+    customPaperUnit === 'in' ? (Number(customPaperWidth) || 8.5) * 25.4 : Number(customPaperWidth) || 180;
+  const activePaperLabel =
+    paperSize === 'custom'
+      ? `Custom (${customPaperWidth} × ${customPaperHeight} ${customPaperUnit})`
+      : activePaper.label;
+  const activePaperShort =
+    paperSize === 'custom'
+      ? `${customPaperWidth}×${customPaperHeight}${customPaperUnit}`
+      : activePaper.short;
+
+  const printPageCss = isRollPaper
+    ? `@page { size: ${activePaper.cssSize}; margin: 4mm; }`
+    : paperSize === 'custom'
+    ? `@page { size: ${
+        orientation === 'landscape'
+          ? `${customPaperHeight}${customPaperUnit} ${customPaperWidth}${customPaperUnit}`
+          : `${customPaperWidth}${customPaperUnit} ${customPaperHeight}${customPaperUnit}`
+      }; margin: 10mm; }`
+    : `@page { size: ${activePaper.cssSize} ${orientation}; margin: 10mm; }`;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0 print:max-w-none">
@@ -1004,7 +1101,7 @@ export default function InvoiceGeneratorPage() {
                         key={o}
                         type="button"
                         onClick={() => setOrientation(o)}
-                        disabled={paperSize === 'thermal80'}
+                        disabled={isRollPaper}
                         className={`py-2 rounded-xl border font-bold capitalize text-xs transition-colors disabled:opacity-40 ${
                           orientation === o
                             ? 'bg-indigo-600 border-indigo-600 text-white'
@@ -1070,6 +1167,55 @@ export default function InvoiceGeneratorPage() {
                   </select>
                 </div>
               </div>
+
+              {paperSize === 'custom' && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 text-xs">
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
+                      Custom Width ({customPaperUnit})
+                    </label>
+                    <input
+                      type="number"
+                      min={customPaperUnit === 'in' ? 2 : 50}
+                      max={customPaperUnit === 'in' ? 24 : 600}
+                      step={customPaperUnit === 'in' ? 0.25 : 5}
+                      value={customPaperWidth}
+                      onChange={(e) => setCustomPaperWidth(Math.max(1, Number(e.target.value)))}
+                      aria-label="Custom Paper Width"
+                      className="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
+                      Custom Height ({customPaperUnit})
+                    </label>
+                    <input
+                      type="number"
+                      min={customPaperUnit === 'in' ? 3 : 60}
+                      max={customPaperUnit === 'in' ? 36 : 900}
+                      step={customPaperUnit === 'in' ? 0.25 : 5}
+                      value={customPaperHeight}
+                      onChange={(e) => setCustomPaperHeight(Math.max(1, Number(e.target.value)))}
+                      aria-label="Custom Paper Height"
+                      className="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-slate-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-indigo-700 mb-1">
+                      Paper Unit
+                    </label>
+                    <select
+                      value={customPaperUnit}
+                      onChange={(e) => setCustomPaperUnit(e.target.value as PaperUnit)}
+                      aria-label="Custom Paper Unit"
+                      className="w-full px-3 py-1.5 rounded-lg border border-indigo-200 bg-white font-bold text-slate-900"
+                    >
+                      <option value="mm">Millimeters (mm)</option>
+                      <option value="in">Inches (in)</option>
+                    </select>
+                  </div>
+                </div>
+              )}
 
               {/* Row 2: Accent Color, Feature Toggles, & Saved Profiles */}
               <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4 text-xs">
@@ -1229,13 +1375,21 @@ export default function InvoiceGeneratorPage() {
       {/* Live Printable Invoice Paper */}
       <div
         className={`mx-auto bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden print:border-none print:shadow-none print:rounded-none print:max-w-none transition-all ${
-          orientation === 'landscape' && paperSize !== 'thermal80' ? 'max-w-5xl' : activePaper.maxWidthClass
+          paperSize === 'custom'
+            ? customMmWidth <= 95
+              ? 'max-w-sm'
+              : customMmWidth <= 165
+              ? 'max-w-2xl'
+              : 'max-w-4xl'
+            : orientation === 'landscape' && !isRollPaper
+            ? 'max-w-5xl'
+            : activePaper.maxWidthClass
         }`}
       >
         {/* Top Accent Strip */}
         <div className="h-2.5 w-full" style={{ backgroundColor: accentColor }} />
 
-        <div className={`${paperSize === 'thermal80' ? 'p-5 space-y-5' : 'p-6 sm:p-10 space-y-7'} relative`}>
+        <div className={`${isRollPaper ? 'p-5 space-y-5' : 'p-6 sm:p-10 space-y-7'} relative`}>
           {/* Optional Status Stamp */}
           {statusStamp !== 'none' && (
             <div
@@ -1430,7 +1584,7 @@ export default function InvoiceGeneratorPage() {
 
             <div className="sm:col-span-4 text-left sm:text-right space-y-1 text-xs text-slate-400 print:hidden">
               <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-bold text-[11px]">
-                Sheet: {activePaper.short} ({paperSize === 'thermal80' ? 'Roll' : orientation})
+                Sheet: {activePaperShort} ({isRollPaper ? 'Roll' : orientation})
               </span>
               <p className="text-[11px] text-slate-400">All fields click-to-edit inline</p>
             </div>
@@ -1734,7 +1888,7 @@ export default function InvoiceGeneratorPage() {
       <OutputPreviewModal
         isOpen={isPreviewOpen}
         onClose={() => setIsPreviewOpen(false)}
-        title={`Invoice PDF Preview (${activePaper.short})`}
+        title={`Invoice PDF Preview (${activePaperShort})`}
         mediaType="pdf"
         previewUrl={previewPdfUrl}
         filename={outputFilename}
@@ -1744,7 +1898,7 @@ export default function InvoiceGeneratorPage() {
           handleDownloadPdf(previewPdfUrl);
           setIsPreviewOpen(false);
         }}
-        details={`${activePaper.label} • ${paperSize === 'thermal80' ? 'POS Roll' : orientation} • Balance ${currency}${balanceDue.toFixed(2)}`}
+        details={`${activePaperLabel} • ${isRollPaper ? 'POS Roll' : orientation} • Balance ${currency}${balanceDue.toFixed(2)}`}
       />
 
       <div className="print:hidden">
