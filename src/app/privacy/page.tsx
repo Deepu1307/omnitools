@@ -68,7 +68,7 @@ export default function PrivacyPage() {
               <strong>Local Storage:</strong> If you pin/favorite a tool or save an email subscription preference, this is stored exclusively on your device using HTML5 LocalStorage. You can clear this anytime through your browser settings.
             </li>
             <li>
-              <strong>Analytics & Telemetry:</strong> We do not use third-party invasive trackers, fingerprinters, or persistent tracking cookies. Any web telemetry is aggregated, privacy-preserving, and does not identify individual users.
+              <strong>Analytics &amp; Telemetry:</strong> We use privacy-conscious Google Analytics 4 (GA4) strictly to measure aggregated site traffic, popular tool categories, and general region metrics so we can improve performance and prioritize new tools. User files, PDFs, images, clipboard contents, and calculator inputs are processed exclusively in your browser and are never transmitted to Google Analytics or any server.
             </li>
           </ul>
         </section>
