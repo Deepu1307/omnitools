@@ -83,17 +83,45 @@ export default function PrivacyPage() {
 
         {/* GDPR & CCPA Compliance */}
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-slate-900">4. GDPR & CCPA Compliance</h2>
+          <h2 className="text-lg font-bold text-slate-900">4. GDPR &amp; CCPA Compliance</h2>
           <p>
-            Because OmniTools does not collect, sell, rent, or store personal data, we comply with the European General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA) by architectural default.
+            Because LocalKit.online does not collect, sell, rent, or store user files or calculations on our servers, we align with the European General Data Protection Regulation (GDPR) and the California Consumer Privacy Act (CCPA) by architectural default.
+          </p>
+        </section>
+
+        {/* Google AdSense & Advertising */}
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-slate-900">5. Google AdSense &amp; Advertising Partners</h2>
+          <p>
+            We use third-party advertising providers such as <strong>Google AdSense</strong> and curated sponsor banners to keep all utilities free without paywalls. Google may use cookies or standard ad delivery signals to serve relevant advertisements based on visits to this and other websites.
+          </p>
+          <p>
+            You may manage or opt out of personalized advertising anytime via{' '}
+            <a
+              href="https://adssettings.google.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-indigo-600 font-semibold hover:underline"
+            >
+              Google Ads Settings
+            </a>{' '}
+            or the Network Advertising Initiative opt-out page. Ad scripts never access files or inputs processed inside client-side tools.
           </p>
         </section>
 
         {/* Contact */}
         <section className="space-y-3 border-t border-slate-200 pt-6">
-          <h2 className="text-lg font-bold text-slate-900">5. Questions & Contact</h2>
+          <h2 className="text-lg font-bold text-slate-900">6. Questions &amp; Contact</h2>
           <p>
-            If you have questions regarding this privacy policy or our open client-side architecture, visit our <Link href="/contact" className="text-indigo-600 font-semibold hover:underline">Contact Page</Link> or reach out directly to the developer at <a href="https://deepukumar.netlify.app/" target="_blank" rel="noopener noreferrer" className="text-indigo-600 font-semibold hover:underline">Deepu Kumar&apos;s Portfolio</a>.
+            If you have questions regarding this privacy policy or our client-side architecture, reach us via our{' '}
+            <Link href="/feedback" className="text-indigo-600 font-semibold hover:underline">
+              Feedback &amp; Contact Page
+            </Link>{' '}
+            or email{' '}
+            <a href="mailto:maadigitalsolutions01@gmail.com" className="text-indigo-600 font-semibold hover:underline">
+              maadigitalsolutions01@gmail.com
+            </a>
+            .
           </p>
         </section>
       </div>
