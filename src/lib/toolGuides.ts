@@ -396,6 +396,131 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['video-clipper', 'audio-cutter', 'compress-image-to-kb'],
   },
+  'increase-image-size': {
+    summary:
+      'Safely increase JPG, PNG, or WebP photo file size cleanly up to 20KB, 50KB, 100KB, 1MB, or custom upload thresholds in your browser without blurring pixels or changing portal aspect ratios.',
+    steps: [
+      'Drop one or multiple photos from your phone or computer.',
+      'Select a target minimum preset (20KB, 50KB, 100KB, 1MB) or enter a custom KB/MB threshold.',
+      'Optionally enable Resolution Boost if small images should scale up smoothly too.',
+      'Preview the output, customize filenames, and download single images or a batch ZIP.',
+    ],
+    examples: [
+      {
+        title: 'Pass Strict Minimum-KB Portal Validations',
+        detail:
+          'Many visa, KYC, and job forms reject photos under 20KB or 50KB—this tool adds standards-compliant JPEG COM or PNG tEXt padding so dimensions stay sharp.',
+      },
+    ],
+    relatedSlugs: ['compress-image-to-kb', 'passport-photo-maker', 'bulk-image-resizer'],
+  },
+  'increase-pdf-size': {
+    summary:
+      'Increase PDF file size locally to hit 100KB, 200KB, 500KB, 1MB, or custom portal minimums while keeping all vector fonts, diagrams, and clickable hyperlinks untouched.',
+    steps: [
+      'Drop or choose your PDF document inside the browser.',
+      'Select a preset (100KB, 200KB, 500KB, 1MB) or type any exact target KB/MB size.',
+      'Click Increase PDF Size, inspect the PDF preview modal, rename if needed, and download.',
+    ],
+    examples: [
+      {
+        title: 'Clean Vector PDF Upload Compliance',
+        detail:
+          'Avoid printing and re-scanning crisp digital resumes or forms just to clear minimum file-weight checks.',
+      },
+    ],
+    relatedSlugs: ['compress-pdf', 'protect-pdf', 'organize-crop-pdf'],
+  },
+  'bulk-image-resizer': {
+    summary:
+      'Batch resize, compress under max KB, convert JPG/PNG/WebP formats, and pattern-rename dozens of photos simultaneously inside your browser with instant ZIP download.',
+    steps: [
+      'Drop 10, 50, or 100+ photos at once with no artificial batch cap.',
+      'Pick Max Box (Keep Ratio), Scale %, Exact Dimensions (px/cm/mm/in @ DPI), or Target Max KB.',
+      'Set optional filename pattern ({name}-resized or photo-{n}) and format conversion.',
+      'Resize the batch locally, preview any photo, and download individual files or one ZIP.',
+    ],
+    examples: [
+      {
+        title: 'E-Commerce Product Galleries & Real Estate Listings',
+        detail:
+          'Normalize mixed camera photos to consistent 1200px WebP or JPG assets under 100KB before uploading to Shopify, WooCommerce, or property portals.',
+      },
+    ],
+    relatedSlugs: ['compress-image-to-kb', 'heic-converter', 'exif-cleaner'],
+  },
+  'protect-pdf': {
+    summary:
+      'Encrypt PDF documents with standard 128-bit RC4 opening passwords and optional owner permission controls (printing, text copying, editing) completely offline inside your browser.',
+    steps: [
+      'Select a PDF document locally in your browser.',
+      'Enter and confirm an Opening Password (plus optional separate Owner Password).',
+      'Choose viewer permissions for printing, copying, and editing.',
+      'Encrypt, test-open in the preview modal, rename, and save your locked PDF.',
+    ],
+    examples: [
+      {
+        title: 'Tax Filings, Payslips & Client Contracts',
+        detail:
+          'Add password protection before emailing bank statements, salary slips, or legal agreements without trusting external upload servers.',
+      },
+    ],
+    relatedSlugs: ['unlock-pdf', 'organize-crop-pdf', 'watermark-pdf'],
+  },
+  'organize-crop-pdf': {
+    summary:
+      'Reorder PDF pages visually, delete blank pages, rotate sideways scans, and trim page borders using true vector PDF CropBox coordinates inside your browser.',
+    steps: [
+      'Upload a PDF to view page thumbnails locally.',
+      'Reorder pages with Left/Right arrows, rotate sideways pages 90°, or toggle unwanted pages off.',
+      'Select any page in the Margin Cropper sidebar to trim top/right/bottom/left borders (or apply to all pages).',
+      'Export, preview, rename, and download your updated PDF with crisp vector text preserved.',
+    ],
+    examples: [
+      {
+        title: 'Clean Scanned Booklets & Remove Blank Pages',
+        detail:
+          'Cut extra scanner margins and delete cover/blank pages in seconds without blurry screenshot re-exports.',
+      },
+    ],
+    relatedSlugs: ['pdf-merger', 'pdf-splitter', 'protect-pdf'],
+  },
+  'photo-effects-studio': {
+    summary:
+      'Drag privacy Blur, Mosaic Pixelate, or Solid Censor boxes over faces, plates, and ID numbers, sharpen blurry details, adjust contrast/brightness, round corners (PNG), and add borders locally.',
+    steps: [
+      'Upload any JPG, PNG, or WebP photo directly on the canvas.',
+      'Pick Gaussian Blur, Pixelate Mosaic, or Solid Censor and drag over sensitive regions.',
+      'Fine-tune Brightness, Contrast, Saturation (0% = B&W), Sharpen, Round Corners, or Border frame.',
+      'Hold Original to compare before/after, preview full size, rename, and save.',
+    ],
+    examples: [
+      {
+        title: 'Privacy Redaction for Social Screenshots & Listings',
+        detail:
+          'Hide license plates on car ads, blur faces on event photos, or censor bank/ID numbers before sharing.',
+      },
+    ],
+    relatedSlugs: ['exif-cleaner', 'image-watermark-eraser', 'circle-cropper'],
+  },
+  'photo-collage-grid': {
+    summary:
+      'Create multi-photo collages (2x2, 3x3, 1+2), join screenshots vertically or horizontally, and slice photos into numbered 3x3 Instagram grid or 3x1 carousel tiles in one ZIP archive.',
+    steps: [
+      'Choose Collage Grid, Join Images Vertically/Horizontally, or Instagram 3x3 Splitter.',
+      'Drop your photos and arrange order or customize gap, corner radius, aspect ratio, and background color.',
+      'Preview the stitched composite or visual grid cut lines live.',
+      'Rename your output and download PNG, JPG, or numbered ZIP tiles.',
+    ],
+    examples: [
+      {
+        title: 'Before/After Transformations & Stitched Long Receipts',
+        detail:
+          'Combine side-by-side results or stack multiple mobile chat/payment screenshots seamlessly with automatic width matching.',
+      },
+    ],
+    relatedSlugs: ['image-cropper', 'photo-signature-merger', 'photo-effects-studio'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

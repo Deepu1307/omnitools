@@ -60,12 +60,13 @@ import ShareToolButton from '@/components/ShareToolButton';
 const POPULAR_WORKFLOW_ITEMS = [
   { href: '/tools/age-calculator', label: 'Age & Countdown Calculator' },
   { href: '/tools/compress-image-to-kb', label: 'Compress Image to KB' },
+  { href: '/tools/increase-image-size', label: 'Increase Image KB Size' },
+  { href: '/tools/bulk-image-resizer', label: 'Bulk Image Resizer (ZIP)' },
+  { href: '/tools/protect-pdf', label: 'Protect PDF Password' },
+  { href: '/tools/organize-crop-pdf', label: 'Organize & Crop PDF' },
   { href: '/tools/signature-maker', label: 'Online Signature Maker' },
-  { href: '/tools/billable-hours-calculator', label: 'Billable Hours (6-Min Chart)' },
-  { href: '/tools/cloud-cost-calculator', label: 'Cloud S3 vs R2 Cost Estimator' },
   { href: '/tools/loan-emi-calculator', label: 'Loan, EMI & Refinance' },
   { href: '/tools/passport-photo-maker', label: 'Passport Photo Maker (US / EU / IN)' },
-  { href: '/tools/background-remover', label: 'Background Remover & Crop' },
   { href: '/tools/invoice-generator', label: 'Tax Invoice & POS Bill Studio' },
 ];
 
