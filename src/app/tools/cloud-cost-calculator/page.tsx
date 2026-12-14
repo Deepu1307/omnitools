@@ -30,6 +30,7 @@ const CURRENCY_RATES: Record<string, { symbol: string; rate: number; label: stri
 
 const WORKLOAD_PRESETS = [
   { label: 'SaaS Startup', storageTB: 1, egressTB: 1.5, readOps: 5, writeOps: 1, logGB: 50, logDays: 30 },
+  { label: 'Cloudflare R2 (Zero Egress)', storageTB: 5, egressTB: 50, readOps: 40, writeOps: 3, logGB: 20, logDays: 30 },
   { label: 'Media / CDN App', storageTB: 10, egressTB: 35, readOps: 30, writeOps: 2, logGB: 120, logDays: 30 },
   { label: 'AI / ML Dataset', storageTB: 25, egressTB: 5, readOps: 15, writeOps: 5, logGB: 80, logDays: 90 },
   { label: 'Log Archive Heavy', storageTB: 5, egressTB: 0.5, readOps: 2, writeOps: 10, logGB: 500, logDays: 90 },
