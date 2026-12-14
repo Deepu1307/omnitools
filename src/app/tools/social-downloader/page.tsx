@@ -1,27 +1,20 @@
 'use client';
 
 import React, { useState } from 'react';
-import Link from 'next/link';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
-import { 
-  Share2, 
-  ArrowLeft, 
-  Download, 
-  Sparkles, 
-  ExternalLink, 
-  CheckCircle2, 
+import {
+  Share2,
+  Download,
+  ExternalLink,
+  CheckCircle2,
   AlertCircle,
   Film,
-  Music,
-  Video,
   RefreshCw,
-  Copy,
-  Check,
   Zap,
   Image as ImageIcon,
   ShieldAlert,
-  ShieldCheck
+  Play,
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
@@ -29,38 +22,50 @@ interface FormatOption {
   id: string;
   quality: string;
   size: string;
-  type: 'video' | 'audio' | 'image';
+  type: 'video' | 'image';
   ext: string;
   badge: string;
   url?: string;
   disabled?: boolean;
-  disabledReason?: string;
+}
+
+interface ExtractedMediaState {
+  title: string;
+  author: string;
+  authorUrl: string;
+  platform: string;
+  shortcode: string;
+  sourceUrl: string;
+  thumbnail: string | null;
+  embedUrl: string | null;
+  videoRestricted: boolean;
+  restrictionTitle: string | null;
+  restrictionReason: string | null;
+  formats: FormatOption[];
 }
 
 export default function SocialDownloaderPage() {
   const [urlInput, setUrlInput] = useState<string>('');
   const [isExtracting, setIsExtracting] = useState<boolean>(false);
-  const [extractedMedia, setExtractedMedia] = useState<any>(null);
+  const [extractedMedia, setExtractedMedia] = useState<ExtractedMediaState | null>(null);
+  const [showEmbedPlayer, setShowEmbedPlayer] = useState<boolean>(false);
   const [error, setError] = useState<string>('');
 
-  // Download state with progress bar
   const [activeDownloadFormat, setActiveDownloadFormat] = useState<string | null>(null);
-  const [downloadProgress, setDownloadProgress] = useState<number>(0);
   const [downloadSuccessFormat, setDownloadSuccessFormat] = useState<string | null>(null);
 
   const demoUrls = [
+    { label: 'YouTube Shorts', url: 'https://youtube.com/shorts/La8j6NokPps?si=gqeV-cTfYnMjfHM4' },
     { label: 'Instagram Reel', url: 'https://www.instagram.com/reel/DgMUBJrvmB4/' },
-    { label: 'YouTube Shorts', url: 'https://youtube.com/shorts/rBuPStnYrTM' },
+    { label: 'Twitter / X', url: 'https://x.com/NASA/status/1800000000000000000' },
     { label: 'TikTok Video', url: 'https://www.tiktok.com/@scout2015/video/6718335390845095173' },
-    { label: 'Twitter / X', url: 'https://x.com/Twitter/status/1274087679808401410' },
   ];
 
   const detectPlatform = (url: string) => {
     if (url.includes('instagram.com')) return { name: 'Instagram Reel', badge: 'bg-gradient-to-r from-purple-500 to-rose-500' };
-    if (url.includes('tiktok.com')) return { name: 'TikTok HD', badge: 'bg-black' };
-    if (url.includes('youtube.com') || url.includes('youtu.be')) return { name: 'YouTube Shorts', badge: 'bg-red-600' };
-    if (url.includes('twitter.com') || url.includes('x.com')) return { name: 'Twitter / X Clip', badge: 'bg-slate-900' };
-    if (url.includes('facebook.com') || url.includes('fb.watch')) return { name: 'Facebook Reel', badge: 'bg-blue-600' };
+    if (url.includes('tiktok.com')) return { name: 'TikTok', badge: 'bg-black' };
+    if (url.includes('youtube.com') || url.includes('youtu.be')) return { name: 'YouTube', badge: 'bg-red-600' };
+    if (url.includes('twitter.com') || url.includes('x.com')) return { name: 'Twitter / X', badge: 'bg-slate-900' };
     return null;
   };
 
@@ -68,13 +73,14 @@ export default function SocialDownloaderPage() {
 
   const handleFetchMedia = async () => {
     if (!urlInput || !urlInput.startsWith('http')) {
-      setError('Please paste a valid public social media link (Instagram, TikTok, Shorts, or X).');
+      setError('Please paste a valid public social media link (YouTube Shorts, X, Instagram, or TikTok).');
       return;
     }
 
     setError('');
     setIsExtracting(true);
     setExtractedMedia(null);
+    setShowEmbedPlayer(false);
     setDownloadSuccessFormat(null);
 
     try {
@@ -85,100 +91,107 @@ export default function SocialDownloaderPage() {
       });
 
       const data = await res.json();
-
       if (!res.ok || data.error) {
-        throw new Error(data.error || 'Failed to extract media information.');
+        throw new Error(data.error || 'Failed to inspect media link.');
       }
-
-      const match = urlInput.match(/(?:reel|p|shorts|video|status)\/([A-Za-z0-9_-]+)/i);
-      const shortcode = match ? match[1] : '';
 
       const formats: FormatOption[] = [];
 
-      // If thumbnail is available
-      if (data.thumbnail) {
+      if (Array.isArray(data.directVideos)) {
+        data.directVideos.forEach((v: { id: string; label: string; url: string; badge: string }) => {
+          formats.push({
+            id: v.id,
+            quality: v.label,
+            size: 'MP4 Video',
+            type: 'video',
+            ext: 'mp4',
+            badge: v.badge || 'Direct MP4',
+            url: `/api/image-proxy?url=${encodeURIComponent(v.url)}&download=${encodeURIComponent(`LocalKit_${data.shortcode || 'video'}.mp4`)}`,
+          });
+        });
+      }
+
+      if (Array.isArray(data.thumbnails) && data.thumbnails.length > 0) {
+        data.thumbnails.forEach((t: { id: string; label: string; url: string; badge: string }) => {
+          formats.push({
+            id: t.id,
+            quality: t.label,
+            size: 'Original Image',
+            type: 'image',
+            ext: 'jpg',
+            badge: t.badge || 'HD Image',
+            url: `/api/image-proxy?url=${encodeURIComponent(t.url)}`,
+          });
+        });
+      } else if (data.thumbnail) {
         formats.push({
           id: 'thumb',
           quality: 'Original HD Cover Thumbnail (JPG)',
-          size: '~250 KB',
+          size: 'Original Image',
           type: 'image',
           ext: 'jpg',
-          badge: 'High-Res Image',
+          badge: 'HD Cover',
           url: `/api/image-proxy?url=${encodeURIComponent(data.thumbnail)}`,
         });
       }
 
-      // Video format
       if (data.videoRestricted) {
         formats.push({
-          id: 'video-mp4',
-          quality: '1080p / 720p Clean Video Stream',
-          size: 'Stream Encrypted',
+          id: 'video-restricted',
+          quality: `${data.platform || 'Platform'} Direct Raw MP4 Stream`,
+          size: 'Protected by Platform',
           type: 'video',
           ext: 'mp4',
-          badge: 'Meta Encrypted',
+          badge: 'Restricted',
           disabled: true,
-          disabledReason: 'Instagram protects direct MP4 streams with private tokens and IP DRM.',
         });
       }
 
       setExtractedMedia({
-        title: data.title || `Social Media Post (#${shortcode})`,
+        title: data.title || 'Social Media Post',
         author: data.author || '@creator',
         authorUrl: data.authorUrl || urlInput,
         platform: data.platform || (platform ? platform.name : 'Social Media'),
-        shortcode,
+        shortcode: data.shortcode || '',
         sourceUrl: urlInput,
-        thumbnail: data.thumbnail || 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=800&auto=format&fit=crop&q=80',
-        videoRestricted: !!data.videoRestricted,
+        thumbnail: data.thumbnail || null,
+        embedUrl: data.embedUrl || null,
+        videoRestricted: Boolean(data.videoRestricted),
+        restrictionTitle: data.restrictionTitle || null,
         restrictionReason: data.restrictionReason || null,
         formats,
       });
-    } catch (err: any) {
-      setError(err.message || 'Unable to connect to social media servers. Please verify the URL.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to inspect this URL right now.');
     } finally {
       setIsExtracting(false);
     }
   };
 
   const triggerDownload = async (fmt: FormatOption) => {
-    if (fmt.disabled) return;
-
+    if (fmt.disabled || !fmt.url) return;
     setActiveDownloadFormat(fmt.id);
-    setDownloadProgress(20);
     setDownloadSuccessFormat(null);
 
     try {
-      if (fmt.type === 'image' && fmt.url) {
-        setDownloadProgress(60);
-        const res = await fetch(fmt.url);
-        if (!res.ok) throw new Error('Failed to download image');
-        const blob = await res.blob();
-        setDownloadProgress(100);
-
-        const filename = `LocalKit_${extractedMedia.shortcode || 'social'}_thumbnail.jpg`;
-        saveBlob(blob, filename);
-        setDownloadSuccessFormat(fmt.id);
-      }
-    } catch (err: any) {
-      console.error('Download error:', err);
-      alert('Could not download file directly. You can right-click the image preview to save it.');
+      const res = await fetch(fmt.url);
+      if (!res.ok) throw new Error('Asset unavailable at this resolution.');
+      const blob = await res.blob();
+      const filename = `LocalKit_${extractedMedia?.shortcode || 'social'}_${fmt.id}.${fmt.ext}`;
+      const u = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = u;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(u), 3000);
+      setDownloadSuccessFormat(fmt.id);
+    } catch (_) {
+      setError('Could not fetch this resolution (for example 1280×720 maxres may not exist on older Shorts—try 640×480 or 480×360).');
     } finally {
-      setTimeout(() => {
-        setActiveDownloadFormat(null);
-      }, 500);
+      setActiveDownloadFormat(null);
     }
-  };
-
-  const saveBlob = (blob: Blob, filename: string) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
 
   return (
@@ -191,21 +204,21 @@ export default function SocialDownloaderPage() {
       <div className="text-center max-w-2xl mx-auto mb-8">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200/80 mb-3 shadow-2xs">
           <Share2 className="w-3.5 h-3.5 text-rose-600" />
-          <span>Social Media Info & Cover Extractor • 100% Client-Side Privacy</span>
+          <span>YouTube Shorts • X/Twitter MP4 • Cover Extractor</span>
         </div>
         <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          Social Media Post & Cover Downloader
+          Social Media Post &amp; Cover Downloader
         </h1>
         <p className="text-sm text-slate-500 mt-2">
-          Inspect public links from Instagram Reels, TikTok, YouTube Shorts, or Twitter / X to view creator details, full captions, and download original HD cover images.
+          Inspect public links from YouTube Shorts, X / Twitter (direct MP4 when public), Instagram Reels, and TikTok to preview embeds and download HD cover thumbnails.
         </p>
 
-        {/* Demo Link Selector Pills */}
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs">
           <span className="text-slate-400 font-semibold mr-1">Quick Test:</span>
           {demoUrls.map((demo) => (
             <button
               key={demo.label}
+              type="button"
               onClick={() => {
                 setUrlInput(demo.url);
                 setError('');
@@ -225,9 +238,12 @@ export default function SocialDownloaderPage() {
             <input
               type="url"
               value={urlInput}
-              onChange={(e) => { setUrlInput(e.target.value); setError(''); }}
-              placeholder="Paste Instagram Reel, TikTok, Shorts, or X link here..."
-              className="w-full px-4 py-3.5 rounded-2xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-32"
+              onChange={(e) => {
+                setUrlInput(e.target.value);
+                setError('');
+              }}
+              placeholder="Paste YouTube Shorts, X/Twitter, Instagram, or TikTok link..."
+              className="w-full px-4 py-3.5 rounded-2xl border border-slate-300 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 pr-28"
             />
             {platform && (
               <span className={`absolute right-3 top-3 px-2.5 py-1 text-[10px] font-bold uppercase rounded-lg text-white shadow-2xs ${platform.badge}`}>
@@ -237,6 +253,7 @@ export default function SocialDownloaderPage() {
           </div>
 
           <button
+            type="button"
             onClick={handleFetchMedia}
             disabled={isExtracting}
             className="px-8 py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md shadow-indigo-600/20 transition-all disabled:opacity-50 shrink-0 flex items-center justify-center gap-2 cursor-pointer"
@@ -244,7 +261,7 @@ export default function SocialDownloaderPage() {
             {isExtracting ? (
               <>
                 <RefreshCw className="w-4 h-4 animate-spin" />
-                <span>Checking...</span>
+                <span>Inspecting...</span>
               </>
             ) : (
               <>
@@ -257,45 +274,80 @@ export default function SocialDownloaderPage() {
 
         {error && (
           <p className="text-xs text-rose-600 mt-3 flex items-center gap-1.5 font-medium">
-            <AlertCircle className="w-3.5 h-3.5" />
+            <AlertCircle className="w-3.5 h-3.5 shrink-0" />
             <span>{error}</span>
           </p>
         )}
 
-        {/* Supported Platforms Badges */}
         <div className="flex flex-wrap items-center justify-center gap-4 mt-6 pt-6 border-t border-slate-100 text-xs font-semibold text-slate-500">
           <span className="text-slate-400">Supported:</span>
-          <span className="flex items-center gap-1 text-slate-700">📸 Instagram Reels</span>
-          <span className="flex items-center gap-1 text-slate-700">▶️ YouTube Shorts</span>
-          <span className="flex items-center gap-1 text-slate-700">🐦 Twitter / X</span>
-          <span className="flex items-center gap-1 text-slate-700">🎵 TikTok</span>
+          <span className="text-slate-700">YouTube &amp; Shorts (Embed + HD Covers)</span>
+          <span className="text-slate-700">Twitter / X (Public MP4 + Photos)</span>
+          <span className="text-slate-700">Instagram &amp; TikTok (Cover Info)</span>
         </div>
       </div>
 
       <AdBanner slot="in-tool" />
 
-      {/* Extracted Media Result Card */}
       {extractedMedia && (
         <div className="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-sm space-y-6 animate-fadeIn mt-8">
           <div className="flex flex-col sm:flex-row gap-6 items-start">
-            {/* Cover / Thumbnail Preview */}
-            <div className="relative w-full sm:w-56 aspect-[9/14] rounded-2xl overflow-hidden bg-slate-900 shrink-0 shadow-lg group">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={extractedMedia.thumbnail}
-                alt="Media thumbnail"
-                className="w-full h-full object-cover"
-              />
-              <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-semibold">
-                Original HD Cover
-              </span>
+            {/* Cover / Embed Preview */}
+            <div className="w-full sm:w-64 shrink-0 space-y-2.5">
+              {showEmbedPlayer && extractedMedia.embedUrl ? (
+                <div className="aspect-[9/16] rounded-2xl overflow-hidden bg-slate-950 shadow-lg border border-slate-200">
+                  <iframe
+                    src={extractedMedia.embedUrl}
+                    title={extractedMedia.title}
+                    className="w-full h-full border-0"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                  />
+                </div>
+              ) : extractedMedia.thumbnail ? (
+                <div className="relative aspect-[9/14] rounded-2xl overflow-hidden bg-slate-900 shadow-lg">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={extractedMedia.thumbnail}
+                    alt="Media thumbnail"
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const el = e.currentTarget;
+                      if (!el.dataset.proxied) {
+                        el.dataset.proxied = '1';
+                        el.src = `/api/image-proxy?url=${encodeURIComponent(extractedMedia.thumbnail!)}`;
+                      }
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                  <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/80 text-white text-[10px] font-semibold">
+                    {extractedMedia.platform}
+                  </span>
+                </div>
+              ) : (
+                <div className="aspect-[9/14] rounded-2xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center p-4 text-center">
+                  <Film className="w-8 h-8 text-slate-400 mb-2" />
+                  <p className="text-xs font-bold text-slate-600">{extractedMedia.platform}</p>
+                </div>
+              )}
+
+              {extractedMedia.embedUrl && (
+                <button
+                  type="button"
+                  onClick={() => setShowEmbedPlayer((v) => !v)}
+                  className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  <span>{showEmbedPlayer ? 'Show Cover Image' : 'Watch Embedded Player'}</span>
+                </button>
+              )}
             </div>
 
             <div className="flex-1 space-y-4 w-full">
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800">
-                    Live Verified
+                    {extractedMedia.platform}
                   </span>
                   <a
                     href={extractedMedia.authorUrl}
@@ -312,27 +364,25 @@ export default function SocialDownloaderPage() {
                 </h3>
               </div>
 
-              {/* Meta Restriction Notice if video stream is encrypted */}
-              {extractedMedia.videoRestricted && (
-                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1.5 text-xs text-amber-900">
+              {extractedMedia.videoRestricted && extractedMedia.restrictionReason && (
+                <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-1 text-xs text-amber-900">
                   <div className="flex items-center gap-2 font-bold text-amber-800">
                     <ShieldAlert className="w-4 h-4 text-amber-600 shrink-0" />
-                    <span>Instagram / Meta Direct Stream Security Notice</span>
+                    <span>{extractedMedia.restrictionTitle || 'Platform Stream Notice'}</span>
                   </div>
-                  <p className="text-[11px] text-amber-700 leading-relaxed">
-                    Meta encrypts raw <code>.mp4</code> video CDN files with signed IP session tokens, returning <code>403 Forbidden</code> on unauthenticated downloads. You can download the <strong>official original HD Cover Thumbnail</strong> below, or view the creator directly on Instagram.
+                  <p className="text-[11px] text-amber-800 leading-relaxed">
+                    {extractedMedia.restrictionReason}
                   </p>
                 </div>
               )}
 
-              {/* Download Options */}
               <div className="space-y-2.5 pt-2 border-t border-slate-100">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                  Available Media Assets
+                  Available Media Assets ({extractedMedia.formats.filter((f) => !f.disabled).length})
                 </span>
 
                 <div className="grid grid-cols-1 gap-2.5">
-                  {extractedMedia.formats.map((fmt: FormatOption) => {
+                  {extractedMedia.formats.map((fmt) => {
                     const isDownloading = activeDownloadFormat === fmt.id;
                     const isSuccess = downloadSuccessFormat === fmt.id;
 
@@ -347,57 +397,40 @@ export default function SocialDownloaderPage() {
                       >
                         <div className="flex items-center gap-3">
                           <div className={`p-2.5 rounded-xl ${fmt.disabled ? 'bg-slate-200 text-slate-400' : 'bg-indigo-50 text-indigo-600'}`}>
-                            {fmt.type === 'image' && <ImageIcon className="w-4 h-4" />}
-                            {fmt.type === 'video' && <Film className="w-4 h-4" />}
+                            {fmt.type === 'image' ? <ImageIcon className="w-4 h-4" /> : <Film className="w-4 h-4" />}
                           </div>
                           <div>
-                            <div className="flex items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
                               <span className="font-bold text-xs text-slate-800">{fmt.quality}</span>
                               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">
                                 {fmt.badge}
                               </span>
                             </div>
-                            <span className="text-[11px] text-slate-400 block mt-0.5">
-                              {fmt.disabled ? fmt.disabledReason : `High-resolution original asset • ${fmt.size}`}
-                            </span>
+                            <span className="text-[11px] text-slate-400 block mt-0.5">{fmt.size}</span>
                           </div>
                         </div>
 
-                        {fmt.disabled ? (
-                          <a
-                            href={extractedMedia.sourceUrl}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold inline-flex items-center gap-1.5 transition-colors shrink-0"
-                          >
-                            <span>Open on Instagram</span>
-                            <ExternalLink className="w-3 h-3" />
-                          </a>
-                        ) : (
+                        {!fmt.disabled && (
                           <button
                             type="button"
                             onClick={() => triggerDownload(fmt)}
                             disabled={isDownloading}
-                            className={`px-5 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2 transition-all shrink-0 cursor-pointer ${
-                              isSuccess
-                                ? 'bg-emerald-600 text-white'
-                                : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs'
-                            }`}
+                            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold"
                           >
                             {isDownloading ? (
                               <>
                                 <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                                <span>Saving... {downloadProgress}%</span>
+                                <span>Saving...</span>
                               </>
                             ) : isSuccess ? (
                               <>
-                                <Check className="w-3.5 h-3.5" />
-                                <span>Downloaded!</span>
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>Saved</span>
                               </>
                             ) : (
                               <>
                                 <Download className="w-3.5 h-3.5" />
-                                <span>Download Cover</span>
+                                <span>Download .{fmt.ext}</span>
                               </>
                             )}
                           </button>
@@ -411,17 +444,6 @@ export default function SocialDownloaderPage() {
           </div>
         </div>
       )}
-
-      {/* Safety & Disclosure Card */}
-      <div className="mt-8 bg-slate-50 rounded-2xl border border-slate-200 p-6 space-y-3 text-xs text-slate-600">
-        <h4 className="font-bold text-slate-800 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-600" />
-          <span>Privacy & Fair Use Guidelines</span>
-        </h4>
-        <p className="leading-relaxed">
-          LocalKit complies with developer APIs and platform guidelines. Content creators retain all copyrights for their intellectual property. Downloaded assets are intended strictly for personal archival, offline viewing, or educational reference.
-        </p>
-      </div>
     </div>
   );
 }
