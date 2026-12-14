@@ -219,7 +219,7 @@ export default function PathologyLabReportGeneratorPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 print:p-0 print:max-w-none print:m-0">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-6 sm:py-8 print:p-0 print:max-w-none print:m-0">
       <style jsx global>{`
         @media print {
           @page {
@@ -251,7 +251,7 @@ export default function PathologyLabReportGeneratorPage() {
 
       <div className={isMaximized ? 'fixed inset-0 z-50 bg-slate-100 overflow-y-auto p-4 sm:p-6' : ''}>
         {isMaximized && (
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
+          <div className="w-full flex items-center justify-between gap-2 mb-4 print:hidden">
             <span className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
               Expanded Lab Report Workspace
             </span>
@@ -266,7 +266,7 @@ export default function PathologyLabReportGeneratorPage() {
           </div>
         )}
 
-        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'max-w-7xl mx-auto' : ''}`}>
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'w-full' : ''}`}>
           {/* Left Form */}
           <div className={`${showPreview ? 'lg:col-span-6' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden`}>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
