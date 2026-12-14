@@ -747,6 +747,69 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['invoice-generator', 'gst-calculator', 'profit-margin-calculator'],
   },
+  'heart-rate-zones-calculator': {
+    summary:
+      'Heart Rate Zones Calculator on LocalKit.online computes all 5 cardio training zones (Recovery, Fat Burn, Aerobic, Lactate Threshold, and VO2 Max) using either the Karvonen Heart Rate Reserve (HRR) formula or Standard % Max HR—100% locally in your browser.',
+    steps: [
+      'Enter your Age and morning Resting Heart Rate (or leave Resting HR at the default if unknown).',
+      'Optionally enter a lab-tested or watch-measured Custom Max HR.',
+      'Choose Karvonen (HRR) for personalized intensity targets or Standard % Max HR.',
+      'Use Zone 2 for fat burn and endurance runs, or Zone 4–5 for threshold and HIIT intervals.',
+    ],
+    examples: [
+      {
+        title: 'Marathon & Zone 2 Fat-Burn Base Training',
+        detail: 'Pinpoint your exact 60–70% HRR Zone 2 bpm window to build aerobic endurance without overtraining.',
+      },
+      {
+        title: 'VO2 Max & Lactate Threshold Intervals',
+        detail: 'Target Zone 4 (80–90%) and Zone 5 (90–100%) bpm targets for 5K/10K speed workouts.',
+      },
+    ],
+    relatedSlugs: ['running-pace-calculator', 'bmi-calculator', 'calorie-calculator'],
+  },
+  'audio-pitch-changer': {
+    summary:
+      'Audio Pitch & Key Changer lets musicians, singers, and content creators shift song pitch in semitones (-12 to +12) and adjust playback speed directly in the browser using Web Audio API—with live preview and WAV export and zero server uploads.',
+    steps: [
+      'Upload an MP3, WAV, M4A, or OGG audio file from your device.',
+      'Drag the Pitch / Key slider (-12 to +12 semitones) to transpose the song up or down.',
+      'Adjust the Playback Speed slider (0.50x to 2.00x) if needed and click Play Preview.',
+      'Click Export WAV to render and save your transposed track cleanly.',
+    ],
+    examples: [
+      {
+        title: 'Karaoke & Vocal Key Transposition',
+        detail: 'Drop a backing track by -2 or -3 semitones so it sits comfortably in your vocal range.',
+      },
+      {
+        title: 'Slow-Down Practice for Musicians',
+        detail: 'Slow tricky guitar or piano solos to 0.75x speed in-browser without uploading copyrighted tracks.',
+      },
+    ],
+    relatedSlugs: ['audio-cutter', 'audio-merger-studio', 'voice-recorder-noise-gen'],
+  },
+  'pathology-lab-report-generator': {
+    summary:
+      'Pathology Lab Report Generator helps diagnostic centres and clinics produce clean, multi-page A4 printable PDF lab reports with one-click CBC, Lipid, LFT, KFT, Blood Sugar, and Thyroid templates, custom header/footer banners, separate logos, and abnormal High/Low flags.',
+    steps: [
+      'Click any Quick Test Panel (CBC, Lipid, LFT, KFT, Sugar, Thyroid) or combine multiple panels.',
+      'Customize Lab Details, upload your Lab Logo / Header Banner / Footer Banner / Signature, and click Save Lab Info.',
+      'Fill in Patient & Sample details and edit test values, units, reference ranges, or OK/H/L flags.',
+      'Click Print / Save A4 Lab Report PDF for clean borderless multi-page printing.',
+    ],
+    examples: [
+      {
+        title: 'Diagnostic Centre Daily Workflow',
+        detail: 'Save your NABL/ISO lab profile, letterhead banner, and pathologist signature locally so every patient report takes under 30 seconds.',
+      },
+      {
+        title: 'Privacy-First Local Clinic Billing & Reporting',
+        detail: 'Patient names, sample IDs, and clinical results never leave the lab computer.',
+      },
+    ],
+    relatedSlugs: ['pos-receipt-maker', 'invoice-generator', 'bmi-calculator'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

@@ -3,12 +3,15 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const SIGNATURE_SEO: ToolSeoConfig = {
   slug: 'signature-maker',
-  title: 'Online Signature Maker — Draw or Type Transparent PNG',
+  title: 'Online Signature Maker — Draw, Type & Copy Signature Block',
   description:
-    'Draw your digital signature or generate a calligraphy style signature with auto-trimmed margins, transparent PNG or under-20KB JPG export, zero uploads.',
+    'Create a transparent PNG or under-20KB signature online, copy & paste your signature to clipboard in one click, or build a business signature block with printed name.',
   keywords: [
     'online signature maker',
-    'draw signature png',
+    'copy and paste my signature',
+    'business signature generator',
+    'create signature block',
+    'signature with printed name',
     'transparent signature generator',
     '20kb signature maker',
   ],

@@ -3,9 +3,9 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const BMI_CALCULATOR_SEO: ToolSeoConfig = {
   slug: "bmi-calculator",
-  title: "BMI & Ideal Body Weight Calculator",
-  description: "Calculate your Body Mass Index (BMI), healthy weight range, and category with visual gauge and personalized weight goals.",
-  keywords: ["bmi calculator","calculate bmi","body mass index","ideal weight calculator","healthy weight for height"],
+  title: "BMI Calculator — Healthy & Fit Weight Tracker (Metric & US)",
+  description: "Check your Body Mass Index (BMI), healthy weight target range, and track weight progress over time with our free, private BMI weight tracker calculator.",
+  keywords: ["bmi calculator","bmi calculator healthy and fit","bmi calculator weight tracker","body mass index","ideal weight calculator","healthy weight for height"],
   applicationCategory: "HealthApplication",
   priceCurrency: 'INR',
   faqs: [
