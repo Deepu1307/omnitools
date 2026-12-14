@@ -43,6 +43,19 @@ interface ShopProfile {
 
 const STORAGE_KEY = 'localkit_pos_shop_profile_v4';
 const BILL_NO_STORAGE_KEY = 'localkit_pos_last_bill_no';
+const BILL_HISTORY_KEY = 'localkit_pos_bill_history_v1';
+
+interface SavedBillSnapshot {
+  billNo: string;
+  billTitle: string;
+  enableTax: boolean;
+  tableNo: string;
+  billDateTime: string;
+  items: PosItem[];
+  discount: number;
+  received: number;
+  grandTotal: number;
+}
 
 function formatNowDateTime(): string {
   const now = new Date();
@@ -119,6 +132,7 @@ export default function PosReceiptMakerPage() {
   const [paperPreset, setPaperPreset] = useState<PaperPreset>('80mm');
   const [customMm, setCustomMm] = useState<number>(72);
   const [customFilename, setCustomFilename] = useState<string>('pos-bill-43001');
+  const [billHistory, setBillHistory] = useState<SavedBillSnapshot[]>([]);
 
   useEffect(() => {
     setBillDateTime(formatNowDateTime());
@@ -136,6 +150,11 @@ export default function PosReceiptMakerPage() {
       if (savedBillNo) {
         setBillNo(savedBillNo);
         setCustomFilename(`pos-bill-${savedBillNo}`);
+      }
+      const rawHistory = localStorage.getItem(BILL_HISTORY_KEY);
+      if (rawHistory) {
+        const parsedHist = JSON.parse(rawHistory);
+        if (Array.isArray(parsedHist)) setBillHistory(parsedHist);
       }
     } catch (_) {}
 
@@ -217,11 +236,49 @@ export default function PosReceiptMakerPage() {
     ]);
   };
 
+  const saveCurrentBillToHistory = () => {
+    const snap: SavedBillSnapshot = {
+      billNo,
+      billTitle,
+      enableTax,
+      tableNo,
+      billDateTime,
+      items: items.map((i) => ({ ...i })),
+      discount,
+      received,
+      grandTotal: totals.grandTotal,
+    };
+    setBillHistory((prev) => {
+      const filtered = prev.filter((b) => b.billNo !== billNo);
+      const next = [snap, ...filtered].slice(0, 20);
+      try {
+        localStorage.setItem(BILL_HISTORY_KEY, JSON.stringify(next));
+      } catch (_) {}
+      return next;
+    });
+  };
+
+  const loadBillFromHistory = (targetBillNo: string) => {
+    const found = billHistory.find((b) => b.billNo === targetBillNo);
+    if (!found) return;
+    setBillNo(found.billNo);
+    setBillTitle(found.billTitle);
+    setEnableTax(found.enableTax);
+    setTableNo(found.tableNo);
+    setBillDateTime(found.billDateTime);
+    setItems(found.items.map((i) => ({ ...i })));
+    setDiscount(found.discount);
+    setReceived(found.received);
+    setCustomFilename(`pos-bill-${found.billNo}`);
+  };
+
   const handlePrint = () => {
+    saveCurrentBillToHistory();
     window.print();
   };
 
   const handleNewBill = () => {
+    saveCurrentBillToHistory();
     const nextNum = (Number(billNo) || 43000) + 1;
     const nextStr = String(nextNum);
     setBillNo(nextStr);
@@ -730,6 +787,23 @@ export default function PosReceiptMakerPage() {
               extension="pdf"
             />
             <div className="flex flex-wrap gap-2">
+              {billHistory.length > 0 && (
+                <select
+                  value=""
+                  onChange={(e) => {
+                    if (e.target.value) loadBillFromHistory(e.target.value);
+                  }}
+                  aria-label="Jump to previous bill"
+                  className="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-700"
+                >
+                  <option value="">Previous Bills ({billHistory.length})</option>
+                  {billHistory.map((b) => (
+                    <option key={b.billNo} value={b.billNo}>
+                      #{b.billNo} — ₹{b.grandTotal.toFixed(0)} ({b.billDateTime.split(' ')[0]})
+                    </option>
+                  ))}
+                </select>
+              )}
               <button
                 type="button"
                 onClick={handleNewBill}
