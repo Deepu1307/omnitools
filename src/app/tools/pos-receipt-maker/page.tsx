@@ -57,6 +57,8 @@ interface SavedBillSnapshot {
   grandTotal: number;
 }
 
+const PRESET_COUNTRY_CODES = ['+91', '+1', '+44', '+971', '+61', '+65', '+49'];
+
 function formatNowDateTime(): string {
   const now = new Date();
   const pad = (v: number) => String(v).padStart(2, '0');
@@ -549,8 +551,11 @@ export default function PosReceiptMakerPage() {
               />
               <div className="flex rounded-xl border border-slate-300 bg-white overflow-hidden">
                 <select
-                  value={profile.countryCode}
-                  onChange={(e) => setProfile({ ...profile, countryCode: e.target.value })}
+                  value={PRESET_COUNTRY_CODES.includes(profile.countryCode) ? profile.countryCode : '__other__'}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setProfile({ ...profile, countryCode: v === '__other__' ? '+' : v });
+                  }}
                   aria-label="Country code"
                   className="px-2 py-2 bg-slate-100 border-r border-slate-200 text-xs font-bold text-slate-700 shrink-0"
                 >
@@ -561,8 +566,18 @@ export default function PosReceiptMakerPage() {
                   <option value="+61">+61 (AU)</option>
                   <option value="+65">+65 (SG)</option>
                   <option value="+49">+49 (DE)</option>
-                  <option value="">None</option>
+                  <option value="__other__">Other</option>
                 </select>
+                {!PRESET_COUNTRY_CODES.includes(profile.countryCode) && (
+                  <input
+                    type="text"
+                    value={profile.countryCode}
+                    onChange={(e) => setProfile({ ...profile, countryCode: e.target.value })}
+                    placeholder="+Code"
+                    aria-label="Custom country code"
+                    className="w-16 px-2 py-2 border-r border-slate-200 text-xs font-bold text-slate-800 focus:outline-none"
+                  />
+                )}
                 <input
                   type="tel"
                   value={profile.phone}
