@@ -187,12 +187,16 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col bg-slate-50 text-slate-900 antialiased selection:bg-indigo-500 selection:text-white">
-        <Navbar />
+        <div className="print:hidden">
+          <Navbar />
+        </div>
         <main className="flex-1">
           {children}
           <ToolEngagementBar />
         </main>
-        <Footer />
+        <div className="print:hidden">
+          <Footer />
+        </div>
         <PWAProvider />
         {VALID_GA_ID ? (
           <>
