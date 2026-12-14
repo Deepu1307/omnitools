@@ -1532,7 +1532,7 @@ export default function WhiteboardPage() {
   const activeTextAlign = primarySelected?.textAlign || textAlign;
 
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-6 sm:py-8">
+    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
       <div className="flex items-center justify-between mb-5">
         <BackToToolsLink className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors" />
         <ShareToolButton toolName="Diagram Whiteboard & Chalkboard Studio" slug="whiteboard" />
