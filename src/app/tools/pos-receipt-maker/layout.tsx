@@ -3,9 +3,9 @@ import { buildToolMetadata, ToolSeoLayout, type ToolSeoConfig } from '@/lib/tool
 
 const POS_RECEIPT_SEO: ToolSeoConfig = {
   slug: 'pos-receipt-maker',
-  title: 'POS Receipt & Restaurant Thermal Bill Maker (58mm / 80mm / A4)',
+  title: 'POS Receipt & Thermal Bill Maker for Any Business (58mm / 80mm / A4)',
   description:
-    'Create clean restaurant, cafe, and retail POS thermal receipts with GST summary, table number, cash/return math, saved shop profile, and 58mm, 80mm, A5, A4, or custom print sizes.',
+    'Create fast receipts and bills for local shops, clinics, labs, cafes, salons, and retail stores with optional GST summary, saved business profile, and 58mm, 80mm, 112mm, A5, or A4 printing.',
   keywords: [
     'thermal receipt maker 80mm 58mm',
     'restaurant pos bill generator',

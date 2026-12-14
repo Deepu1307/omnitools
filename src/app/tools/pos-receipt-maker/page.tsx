@@ -371,10 +371,10 @@ export default function PosReceiptMakerPage() {
           <span>58mm &amp; 80mm Thermal • A5 / A4 • Saved Shop Profile</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-          POS Receipt &amp; Restaurant Thermal Bill Maker
+          POS Receipt &amp; Thermal Bill Maker
         </h1>
         <p className="text-xs sm:text-sm text-slate-500 mt-2">
-          Simple counter billing for restaurants, cafes, and local shops—auto GST summary, table number, cash/return math, and adaptive thermal printer sizing.
+          Simple counter billing for local shops, clinics, labs, cafes, salons, and retail stores—optional GST summary, saved business profile, and adaptive thermal printer sizing.
         </p>
       </div>
 
@@ -532,12 +532,12 @@ export default function PosReceiptMakerPage() {
               />
             </div>
             <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">Table / Token</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Token / Table / Ref</label>
               <input
                 type="text"
                 value={tableNo}
                 onChange={(e) => setTableNo(e.target.value)}
-                placeholder="e.g. 4"
+                placeholder="Optional"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
               />
             </div>

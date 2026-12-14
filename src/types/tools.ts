@@ -1144,7 +1144,7 @@ export const TOOLS: Tool[] = [
     slug: 'pos-receipt-maker',
     category: 'business',
     professions: ['beauticians', 'drivers', 'finance'],
-    description: 'Fast restaurant & retail POS receipt maker with 58mm, 80mm, A5, A4, or custom print sizes, GST slab summary, saved shop profile, and PDF/Print.',
+    description: 'Fast POS receipt & bill maker for shops, clinics, labs, cafes, and retail stores with 58mm, 80mm, 112mm, A5, A4, or custom thermal print sizes and optional GST.',
     keywords: ['thermal receipt maker', 'restaurant pos bill generator', '80mm 58mm bill print', 'shop receipt pdf maker'],
     icon: 'ReceiptIcon',
     isPopular: true,
