@@ -66,6 +66,8 @@ const POPULAR_WORKFLOW_ITEMS = [
   { href: '/tools/text-to-handwriting', label: 'Text to Handwriting PDF' },
   { href: '/tools/protect-pdf', label: 'Protect PDF Password' },
   { href: '/tools/organize-crop-pdf', label: 'Organize & Crop PDF' },
+  { href: '/tools/gif-compressor-discord', label: 'Discord GIF & Sticker Maker' },
+  { href: '/tools/audio-merger-studio', label: 'Merge & Boost Audio EQ' },
   { href: '/tools/signature-maker', label: 'Online Signature Maker' },
   { href: '/tools/loan-emi-calculator', label: 'Loan, EMI & Refinance' },
   { href: '/tools/passport-photo-maker', label: 'Passport Photo Maker (US / EU / IN)' },

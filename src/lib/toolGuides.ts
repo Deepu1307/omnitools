@@ -611,6 +611,76 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['favicon-generator', 'image-cropper', 'photo-effects-studio'],
   },
+  'audio-merger-studio': {
+    summary:
+      'Join multiple MP3, WAV, M4A, or OGG tracks with adjustable crossfade, boost volume up to 300%, dial in 3-band Bass/Mid/Treble EQ, adjust playback speed, normalize loudness, and trim silence offline.',
+    steps: [
+      'Add two or more audio tracks (or load demo tracks to test immediately).',
+      'Reorder sequence with Up/Down controls and set 0–5s crossfade overlap.',
+      'Adjust Volume Boost, Bass/Mid/Treble EQ, Speed, and optional Silence Trim or Reverse.',
+      'Play your mix preview live and export a clean 16-bit WAV file.',
+    ],
+    examples: [
+      {
+        title: 'Podcast Intros, Voiceovers & Mashup Clips',
+        detail:
+          'Blend music beds smoothly into voice intros and auto-normalize quiet mic recordings in seconds.',
+      },
+    ],
+    relatedSlugs: ['audio-cutter', 'voice-recorder-noise-gen', 'video-clipper'],
+  },
+  'voice-recorder-noise-gen': {
+    summary:
+      'Record microphone voice memos locally with a real-time waveform meter and WAV export, or stream and download White/Pink/Brown noise, gentle rain, and Binaural focus beats.',
+    steps: [
+      'Pick Voice & Mic Recorder to capture clean audio directly from your microphone.',
+      'Or switch to Focus Noise & Binaural Beats to play continuous Brown/Pink/White noise or 40 Hz Gamma focus tones.',
+      'Export 10s, 30s, or 60s WAV audio loops for offline focus playlists.',
+    ],
+    examples: [
+      {
+        title: 'Distraction Blocking & Deep Work Audio',
+        detail:
+          'Generate smooth brown noise or 40 Hz focus binaural beats without YouTube ads or streaming bandwidth.',
+      },
+    ],
+    relatedSlugs: ['audio-merger-studio', 'audio-cutter', 'sleep-calculator'],
+  },
+  'gif-compressor-discord': {
+    summary:
+      'Shrink animated GIFs under 256KB, 512KB, or 10MB for Discord Emoji (128×128), Discord Stickers (320×320), Slack, and web—with reverse, boomerang, and frame thinning.',
+    steps: [
+      'Upload an animated GIF (or try the built-in sample GIF).',
+      'Click Discord Emoji (256 KB), Discord Sticker (512 KB), Discord/Slack (10 MB), or Custom.',
+      'Optionally enable Reverse, Boomerang, or Every-2nd-Frame optimization.',
+      'Preview the compressed animation, rename, and save.',
+    ],
+    examples: [
+      {
+        title: 'Pass Strict 256 KB Discord Animated Emoji Uploads',
+        detail:
+          'Automatically center-crops to 128×128 px and tunes frame density until your animated emote clears Discord limits.',
+      },
+    ],
+    relatedSlugs: ['gif-maker-frame-extractor', 'video-to-gif', 'compress-image-to-kb'],
+  },
+  'gif-maker-frame-extractor': {
+    summary:
+      'Create looping animated GIFs from multiple PNG/JPG/WebP photos with bold meme top/bottom captions and boomerang mode, or extract every frame of any GIF into PNGs inside a ZIP.',
+    steps: [
+      'Use Images to Animated GIF to drop 2+ slides, reorder frames, set frame delay, and add optional captions.',
+      'Or switch to Extract GIF Frames to unpack every frame from a GIF into numbered PNG thumbnails.',
+      'Preview your animation or download all extracted PNG frames together in a ZIP.',
+    ],
+    examples: [
+      {
+        title: 'Product Demos, Meme GIFs & Sprite Extraction',
+        detail:
+          'Build clean product showcase loops without watermarks or export individual frames for editing.',
+      },
+    ],
+    relatedSlugs: ['gif-compressor-discord', 'video-to-gif', 'photo-collage-grid'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {
