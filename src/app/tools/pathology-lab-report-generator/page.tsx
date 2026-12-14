@@ -605,7 +605,7 @@ export default function PathologyLabReportGeneratorPage() {
           </div>
 
           {/* Right: Live A4 Printable Report */}
-          <div className={`${showPreview ? 'lg:col-span-6 block' : 'hidden print:block'} bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:rounded-none print:p-[14mm]`}>
+          <div className={`${showPreview ? 'lg:col-span-6 flex' : 'hidden print:flex'} flex-col print:min-h-[297mm] bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:rounded-none print:p-[14mm]`}>
             <div style={{ borderBottomColor: profile.accentColor }} className="border-b-2 pb-4 mb-4 flex justify-between items-start gap-4">
               <div className="flex items-start gap-3">
                 {profile.logoDataUrl && (
@@ -677,27 +677,29 @@ export default function PathologyLabReportGeneratorPage() {
               </div>
             )}
 
-            <div className="print-keep-together flex justify-end items-end pt-6 border-t border-slate-200 text-xs">
-              <div className="text-right ml-auto">
-                {profile.signatureDataUrl ? (
-                  <img
-                    src={profile.signatureDataUrl}
-                    alt="Authorized Signature"
-                    className="h-12 object-contain ml-auto mb-1"
-                  />
-                ) : (
-                  <div className="h-8" />
-                )}
-                <p className="font-bold text-slate-900">{profile.pathologist}</p>
-                <p className="text-[11px] text-slate-500">Authorized Signatory</p>
+            <div className="mt-auto pt-6 print-keep-together">
+              <div className="flex justify-end items-end pt-4 border-t border-slate-200 text-xs">
+                <div className="text-right ml-auto">
+                  {profile.signatureDataUrl ? (
+                    <img
+                      src={profile.signatureDataUrl}
+                      alt="Authorized Signature"
+                      className="h-12 object-contain ml-auto mb-1"
+                    />
+                  ) : (
+                    <div className="h-8" />
+                  )}
+                  <p className="font-bold text-slate-900">{profile.pathologist}</p>
+                  <p className="text-[11px] text-slate-500">Authorized Signatory</p>
+                </div>
               </div>
-            </div>
 
-            {profile.footerText && (
-              <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-500">
-                {profile.footerText}
-              </div>
-            )}
+              {profile.footerText && (
+                <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-500">
+                  {profile.footerText}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </div>
