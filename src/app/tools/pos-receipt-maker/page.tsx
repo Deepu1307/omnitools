@@ -423,7 +423,7 @@ export default function PosReceiptMakerPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-5 sm:py-7">
       <style>{`
         @media print {
           body * { visibility: hidden !important; }
@@ -470,7 +470,7 @@ export default function PosReceiptMakerPage() {
         }
       >
         {isMaximized && (
-          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
+          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
             <span className="text-sm font-extrabold text-slate-900">
               POS Counter Mode — {profile.shopName || 'LocalKit POS'}
             </span>
@@ -484,7 +484,7 @@ export default function PosReceiptMakerPage() {
             </button>
           </div>
         )}
-        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'max-w-7xl mx-auto' : ''}`}>
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-5 items-start ${isMaximized ? 'max-w-[1600px] mx-auto' : ''}`}>
           {/* Left: Clean Fast Counter Form */}
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
             {/* Paper Size Selector */}
