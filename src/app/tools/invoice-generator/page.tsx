@@ -1654,9 +1654,93 @@ export default function InvoiceGeneratorPage() {
             </div>
           </div>
 
-          {/* Line Items Table */}
+          {/* Line Items Table (Mobile Stacked Cards + Desktop/Print Table) */}
+          <div className="sm:hidden print:hidden space-y-2.5 mb-2">
+            {items.map((item, idx) => (
+              <div key={item.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                    Item #{idx + 1}
+                  </span>
+                  <div className="inline-flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => duplicateItem(item)}
+                      title="Duplicate item"
+                      className="text-slate-400 hover:text-indigo-600"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeItem(item.id)}
+                      disabled={items.length === 1}
+                      title="Remove item"
+                      className="text-slate-400 hover:text-rose-500 disabled:opacity-0"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="text"
+                  placeholder="Item description"
+                  value={item.description}
+                  onChange={(e) => updateItem(item.id, 'description', e.target.value)}
+                  className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none"
+                />
+                {showSkuCol && (
+                  <input
+                    type="text"
+                    placeholder="HSN / SKU"
+                    value={item.sku}
+                    onChange={(e) => updateItem(item.id, 'sku', e.target.value)}
+                    className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none"
+                  />
+                )}
+                <div className="grid grid-cols-3 gap-2 items-center">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Qty</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.5"
+                      value={item.quantity}
+                      onChange={(e) => updateItem(item.id, 'quantity', Math.max(0, Number(e.target.value)))}
+                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Unit</label>
+                    <input
+                      type="text"
+                      value={item.unit}
+                      onChange={(e) => updateItem(item.id, 'unit', e.target.value)}
+                      placeholder="unit"
+                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-400 mb-0.5">Price ({currency})</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={item.price}
+                      onChange={(e) => updateItem(item.id, 'price', Math.max(0, Number(e.target.value)))}
+                      className="w-full px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-none"
+                    />
+                  </div>
+                </div>
+                <div className="flex justify-end text-xs font-extrabold text-slate-900 pt-1 border-t border-slate-200/70">
+                  Total: {currency}{(item.quantity * item.price).toFixed(2)}
+                </div>
+              </div>
+            ))}
+          </div>
+
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="hidden sm:table print:table w-full text-xs">
               <thead>
                 <tr
                   className="text-white font-bold uppercase text-[10px] text-left"

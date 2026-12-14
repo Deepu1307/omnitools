@@ -163,7 +163,11 @@ export default function ToolEngagementBar() {
       return;
     }
     const handleScroll = () => {
-      setShowFloatingDock(window.scrollY > 200);
+      const footer = document.querySelector('footer');
+      const footerVisible = footer
+        ? footer.getBoundingClientRect().top < window.innerHeight - 24
+        : false;
+      setShowFloatingDock(window.scrollY > 200 && !footerVisible);
     };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -496,7 +500,7 @@ export default function ToolEngagementBar() {
         <div
           role="region"
           aria-label="Quick tool actions"
-          className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 print:hidden max-w-[calc(100vw-1rem)] animate-fadeIn"
+          className="fixed bottom-4 left-1/2 -translate-x-1/2 lg:left-auto lg:right-6 lg:translate-x-0 z-40 print:hidden max-w-[calc(100vw-1rem)] animate-fadeIn"
         >
           <div className="flex items-center gap-1.5 rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-md px-2 py-1.5 shadow-xl shadow-slate-900/15">
             <BackToToolsLink compact className="mb-0 shrink-0" />

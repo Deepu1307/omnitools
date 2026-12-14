@@ -3,6 +3,21 @@ import React from 'react';
 import Link from 'next/link';
 import { CATEGORY_HUBS, TOOLS } from '@/types/tools';
 import { resolveToolGuide } from '@/lib/toolGuides';
+import AdBanner from '@/components/AdBanner';
+
+const WIDE_WORKSPACE_SLUGS = new Set([
+  'invoice-generator',
+  'pos-receipt-maker',
+  'pathology-lab-report-generator',
+  'whiteboard',
+  'aadhaar-id-card-printer',
+  'photo-collage-grid',
+  'photo-effects-studio',
+  'background-remover',
+  'doc-scanner',
+  'bulk-image-resizer',
+  'shipping-label-cropper',
+]);
 
 export interface ToolFaqItem {
   q: string;
@@ -193,7 +208,34 @@ export function ToolSeoLayout({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }}
       />
-      {children}
+      {WIDE_WORKSPACE_SLUGS.has(config.slug) ? (
+        children
+      ) : (
+        <div className="max-w-screen-2xl mx-auto xl:px-8 xl:grid xl:grid-cols-12 xl:gap-6 xl:items-start">
+          <div className="xl:col-span-9 min-w-0 xl:[&>div]:px-0">{children}</div>
+          <aside className="hidden xl:block xl:col-span-3 xl:sticky xl:top-24 xl:pt-8 space-y-5 print:hidden">
+            <AdBanner slot="sidebar" />
+            {relatedTools.length > 0 && (
+              <div className="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-2.5">
+                <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 block">
+                  Quick Related Tools
+                </span>
+                <div className="space-y-1.5">
+                  {relatedTools.map((rel) => (
+                    <Link
+                      key={rel.slug}
+                      href={`/tools/${rel.slug}`}
+                      className="block px-3 py-2 rounded-xl bg-slate-50 hover:bg-indigo-50 text-xs font-bold text-slate-700 hover:text-indigo-700 transition-colors"
+                    >
+                      {rel.name}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            )}
+          </aside>
+        </div>
+      )}
 
       {/* Crawlable Server-Rendered Tool Guide & Internal Cross-Links */}
       <section className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 print:hidden">
