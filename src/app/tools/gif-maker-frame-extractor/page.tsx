@@ -284,7 +284,7 @@ export default function GifMakerFrameExtractorPage() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
         <BackToToolsLink />
         <ShareToolButton toolName="Images to GIF Maker & Frame Extractor" slug="gif-maker-frame-extractor" />

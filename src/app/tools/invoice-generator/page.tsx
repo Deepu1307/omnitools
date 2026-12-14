@@ -1040,7 +1040,7 @@ export default function InvoiceGeneratorPage() {
     : `@page { size: ${activePaper.cssSize} ${orientation}; margin: 0; }`;
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 print:p-0 print:max-w-none">
+    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 print:p-0 print:max-w-none">
       {/* Dynamic Print Page Size Rule */}
       <style dangerouslySetInnerHTML={{ __html: `@media print { ${printPageCss} }` }} />
 
