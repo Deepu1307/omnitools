@@ -555,6 +555,52 @@ export function computeCutoutMask(img: ImageData, opts: CutoutOptions): Uint8Arr
       }
     }
 
+    // 3a. Clear small enclosed background pockets trapped inside letter loops (e.g. 'A', 'O', 'D') or arm loops
+    {
+      const seenBgPocket = new Uint8Array(total);
+      const bgQ = new Int32Array(total);
+      const maxBgPocket = Math.max(12, Math.round(total * 0.008));
+      const tightTol = Math.max(6, tolDist * 0.65);
+
+      for (let i = 0; i < total; i++) {
+        if (alpha[i] <= 20 || seenBgPocket[i]) continue;
+        if (minSampleDist(i).dist > tightTol) continue;
+
+        let qh = 0;
+        let qt = 0;
+        let aborted = false;
+        seenBgPocket[i] = 1;
+        bgQ[qt++] = i;
+
+        while (qh < qt) {
+          const cur = bgQ[qh++];
+          const cx = cur % w;
+          const cy = (cur - cx) / w;
+          if (cx === 0 || cx === w - 1 || cy === 0 || cy === h - 1) aborted = true;
+
+          const pushIfBg = (n: number) => {
+            if (seenBgPocket[n] || alpha[n] <= 20) return;
+            if (minSampleDist(n).dist <= tightTol + 4) {
+              seenBgPocket[n] = 1;
+              bgQ[qt++] = n;
+              if (qt > maxBgPocket) aborted = true;
+            }
+          };
+
+          if (cx > 0) pushIfBg(cur - 1);
+          if (cx < w - 1) pushIfBg(cur + 1);
+          if (cy > 0) pushIfBg(cur - w);
+          if (cy < h - 1) pushIfBg(cur + w);
+        }
+
+        if (!aborted && qt <= maxBgPocket) {
+          for (let k = 0; k < qt; k++) {
+            alpha[bgQ[k]] = 0;
+          }
+        }
+      }
+    }
+
     // 3b. Prune detached perimeter border frames & tiny floating background islands
     if (opts.trimOuterBorder) {
       const seenFg = new Uint8Array(total);
@@ -607,12 +653,13 @@ export function computeCutoutMask(img: ImageData, opts: CutoutOptions): Uint8Arr
           if (c.pixels.length > largestLen) largestLen = c.pixels.length;
         }
         for (const c of comps) {
-          // Remove small detached islands (< 5% of main subject & not centered torso/head)
-          const isTinyIsland = c.pixels.length < Math.max(40, largestLen * 0.05) && c.pixels.length < totalOpaque * 0.05;
+          // Only prune tiny compression noise specks (< 18 px) or detached thin outer perimeter strips;
+          // never delete interior text letters, signatures, logos, or multi-part subject details!
+          const isTinyNoiseDot = c.pixels.length < 18;
           const isOuterEdgeStrip =
             c.pixels.length < largestLen * 0.14 &&
             (c.maxX < w * 0.08 || c.minX > w * 0.92 || c.minY < h * 0.06);
-          if (isTinyIsland || isOuterEdgeStrip) {
+          if (isTinyNoiseDot || isOuterEdgeStrip) {
             for (let k = 0; k < c.pixels.length; k++) {
               alpha[c.pixels[k]] = 0;
             }

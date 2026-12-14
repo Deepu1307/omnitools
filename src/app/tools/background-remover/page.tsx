@@ -116,6 +116,7 @@ export default function BackgroundRemoverPage() {
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [canUndoAlpha, setCanUndoAlpha] = useState(false);
   const [isCropped, setIsCropped] = useState(false);
+  const [darkChecker, setDarkChecker] = useState(false);
 
   // Pixel buffers
   const fullImageRef = useRef<ImageData | null>(null);
@@ -253,6 +254,8 @@ export default function BackgroundRemoverPage() {
         { id: `s-${Date.now()}`, x: sx, y: sy, ...sampled },
       ];
       setBgSamples(initialSamples);
+      const sampledLum = 0.299 * sampled.r + 0.587 * sampled.g + 0.114 * sampled.b;
+      setDarkChecker(sampledLum < 110);
 
       alphaHistoryRef.current = [];
       setCanUndoAlpha(false);
@@ -1018,6 +1021,14 @@ export default function BackgroundRemoverPage() {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => setDarkChecker((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-bold text-slate-700"
+                    title="Switch transparency grid between Light and Dark to inspect white/light logos"
+                  >
+                    <span>{darkChecker ? 'Light Grid' : 'Dark Grid'}</span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={!canUndoAlpha}
                     onClick={handleUndo}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 disabled:opacity-40 text-[11px] font-bold text-slate-700"
@@ -1049,8 +1060,9 @@ export default function BackgroundRemoverPage() {
               <div
                 className="flex-1 rounded-xl p-2 flex items-center justify-center overflow-hidden"
                 style={{
-                  backgroundImage:
-                    'conic-gradient(#e2e8f0 90deg, #ffffff 90deg 180deg, #e2e8f0 180deg 270deg, #ffffff 270deg)',
+                  backgroundImage: darkChecker
+                    ? 'conic-gradient(#1e293b 90deg, #0f172a 90deg 180deg, #1e293b 180deg 270deg, #0f172a 270deg)'
+                    : 'conic-gradient(#e2e8f0 90deg, #ffffff 90deg 180deg, #e2e8f0 180deg 270deg, #ffffff 270deg)',
                   backgroundSize: '20px 20px',
                 }}
               >
