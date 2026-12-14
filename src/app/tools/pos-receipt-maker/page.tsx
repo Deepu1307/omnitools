@@ -35,18 +35,20 @@ interface ShopProfile {
   address: string;
   gstin: string;
   phone: string;
+  website: string;
   cashier: string;
   footerNote: string;
 }
 
-const STORAGE_KEY = 'localkit_pos_shop_profile_v2';
+const STORAGE_KEY = 'localkit_pos_shop_profile_v3';
 
 const DEFAULT_PROFILE: ShopProfile = {
   shopName: 'Maa Diagnostic Centre',
   subtitle: 'Pathology & Diagnostic Lab',
-  address: 'Main Road, Near Bus Stand',
+  address: 'Enter your full shop / lab address',
   gstin: '',
-  phone: '9876543210',
+  phone: 'Enter phone number',
+  website: 'diagnostic.maagroup.shop',
   cashier: 'Reception-1',
   footerNote: 'Thank you! Get Well Soon',
 };
@@ -265,6 +267,7 @@ export default function PosReceiptMakerPage() {
     drawCentered(profile.address, baseSize - 0.5, false);
     if (enableTax && profile.gstin) drawCentered(`GST: ${profile.gstin}`, baseSize - 0.5, false);
     if (profile.phone) drawCentered(`Mob: ${profile.phone}`, baseSize - 0.5, false);
+    if (profile.website) drawCentered(profile.website, baseSize - 0.5, false);
     drawLine();
 
     drawLR(billTitle.toUpperCase(), `Bill No: ${billNo}`, baseSize, true);
@@ -470,6 +473,13 @@ export default function PosReceiptMakerPage() {
                 onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                 placeholder="Phone / Mobile"
                 className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+              />
+              <input
+                type="text"
+                value={profile.website}
+                onChange={(e) => setProfile({ ...profile, website: e.target.value })}
+                placeholder="Website (Optional, e.g. myshop.com)"
+                className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
               />
             </div>
           </div>
@@ -727,6 +737,7 @@ export default function PosReceiptMakerPage() {
               {profile.address && <p className="text-[10px] text-slate-700">{profile.address}</p>}
               {enableTax && profile.gstin && <p className="text-[10px] font-semibold">GST: {profile.gstin}</p>}
               {profile.phone && <p className="text-[10px]">Mob: {profile.phone}</p>}
+              {profile.website && <p className="text-[10px]">{profile.website}</p>}
             </div>
 
             {/* Invoice Banner */}
