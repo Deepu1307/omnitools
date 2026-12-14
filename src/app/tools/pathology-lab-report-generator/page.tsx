@@ -69,6 +69,13 @@ const TEST_TEMPLATES: Record<string, { label: string; rows: Omit<TestRow, 'id'>[
       { name: 'Total RBC Count', value: '4.8', unit: 'mill/cumm', refRange: '4.5 - 5.5', flag: 'Normal' },
       { name: 'Platelet Count', value: '245,000', unit: '/cumm', refRange: '150,000 - 450,000', flag: 'Normal' },
       { name: 'Hematocrit (PCV)', value: '42.0', unit: '%', refRange: '40.0 - 50.0', flag: 'Normal' },
+      { name: 'MCV', value: '87.5', unit: 'fL', refRange: '80.0 - 100.0', flag: 'Normal' },
+      { name: 'MCH', value: '28.8', unit: 'pg', refRange: '27.0 - 32.0', flag: 'Normal' },
+      { name: 'MCHC', value: '33.0', unit: 'g/dL', refRange: '32.0 - 36.0', flag: 'Normal' },
+      { name: 'Neutrophils', value: '60', unit: '%', refRange: '40 - 75', flag: 'Normal' },
+      { name: 'Lymphocytes', value: '32', unit: '%', refRange: '20 - 45', flag: 'Normal' },
+      { name: 'Monocytes', value: '5', unit: '%', refRange: '2 - 10', flag: 'Normal' },
+      { name: 'Eosinophils', value: '3', unit: '%', refRange: '1 - 6', flag: 'Normal' },
     ],
   },
   lipid: {
@@ -78,23 +85,33 @@ const TEST_TEMPLATES: Record<string, { label: string; rows: Omit<TestRow, 'id'>[
       { name: 'Triglycerides', value: '168', unit: 'mg/dL', refRange: '< 150', flag: 'High' },
       { name: 'HDL Cholesterol', value: '46', unit: 'mg/dL', refRange: '> 40', flag: 'Normal' },
       { name: 'LDL Cholesterol', value: '105', unit: 'mg/dL', refRange: '< 100', flag: 'High' },
+      { name: 'VLDL Cholesterol', value: '34', unit: 'mg/dL', refRange: '5 - 40', flag: 'Normal' },
+      { name: 'Total / HDL Ratio', value: '4.0', unit: 'ratio', refRange: '< 5.0', flag: 'Normal' },
     ],
   },
   lft: {
     label: 'Liver Function (LFT)',
     rows: [
       { name: 'Total Bilirubin', value: '0.8', unit: 'mg/dL', refRange: '0.2 - 1.2', flag: 'Normal' },
+      { name: 'Direct Bilirubin', value: '0.2', unit: 'mg/dL', refRange: '0.0 - 0.3', flag: 'Normal' },
+      { name: 'Indirect Bilirubin', value: '0.6', unit: 'mg/dL', refRange: '0.2 - 0.9', flag: 'Normal' },
       { name: 'SGOT (AST)', value: '28', unit: 'U/L', refRange: '5 - 40', flag: 'Normal' },
       { name: 'SGPT (ALT)', value: '32', unit: 'U/L', refRange: '7 - 56', flag: 'Normal' },
-      { name: 'Alkaline Phosphatase', value: '88', unit: 'U/L', refRange: '44 - 147', flag: 'Normal' },
+      { name: 'Alkaline Phosphatase (ALP)', value: '88', unit: 'U/L', refRange: '44 - 147', flag: 'Normal' },
+      { name: 'Total Protein', value: '7.1', unit: 'g/dL', refRange: '6.0 - 8.3', flag: 'Normal' },
+      { name: 'Serum Albumin', value: '4.2', unit: 'g/dL', refRange: '3.5 - 5.2', flag: 'Normal' },
     ],
   },
   kft: {
     label: 'Kidney Function (KFT)',
     rows: [
       { name: 'Blood Urea', value: '26', unit: 'mg/dL', refRange: '15 - 40', flag: 'Normal' },
+      { name: 'BUN (Blood Urea Nitrogen)', value: '12.1', unit: 'mg/dL', refRange: '7 - 20', flag: 'Normal' },
       { name: 'Serum Creatinine', value: '0.9', unit: 'mg/dL', refRange: '0.7 - 1.3', flag: 'Normal' },
       { name: 'Uric Acid', value: '5.4', unit: 'mg/dL', refRange: '3.5 - 7.2', flag: 'Normal' },
+      { name: 'Serum Sodium (Na+)', value: '140', unit: 'mEq/L', refRange: '136 - 145', flag: 'Normal' },
+      { name: 'Serum Potassium (K+)', value: '4.2', unit: 'mEq/L', refRange: '3.5 - 5.1', flag: 'Normal' },
+      { name: 'Serum Chloride (Cl-)', value: '102', unit: 'mEq/L', refRange: '98 - 107', flag: 'Normal' },
     ],
   },
   sugar: {
@@ -102,6 +119,7 @@ const TEST_TEMPLATES: Record<string, { label: string; rows: Omit<TestRow, 'id'>[
     rows: [
       { name: 'Fasting Blood Sugar (FBS)', value: '96', unit: 'mg/dL', refRange: '70 - 100', flag: 'Normal' },
       { name: 'Post-Prandial (PPBS)', value: '132', unit: 'mg/dL', refRange: '< 140', flag: 'Normal' },
+      { name: 'Random Blood Sugar (RBS)', value: '112', unit: 'mg/dL', refRange: '70 - 140', flag: 'Normal' },
       { name: 'HbA1c', value: '5.6', unit: '%', refRange: '< 5.7', flag: 'Normal' },
     ],
   },
@@ -177,7 +195,12 @@ export default function PathologyLabReportGeneratorPage() {
   const applyTemplate = (key: string) => {
     const tpl = TEST_TEMPLATES[key];
     if (!tpl) return;
-    setRows(tpl.rows.map((r, i) => ({ ...r, id: `${key}-${Date.now()}-${i}` })));
+    const newRows = tpl.rows.map((r, i) => ({ ...r, id: `${key}-${Date.now()}-${i}` }));
+    setRows((prev) => {
+      const existingNames = new Set(prev.map((p) => p.name.trim().toLowerCase()));
+      const filtered = newRows.filter((nr) => !existingNames.has(nr.name.trim().toLowerCase()));
+      return [...prev, ...filtered];
+    });
   };
 
   const addRow = () => {
@@ -476,14 +499,26 @@ export default function PathologyLabReportGeneratorPage() {
                 <span className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
                   Test Parameters ({rows.length})
                 </span>
-                <button
-                  type="button"
-                  onClick={addRow}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>Add Test</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  {rows.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setRows([])}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-bold text-slate-600"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Clear All</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={addRow}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Test</span>
+                  </button>
+                </div>
               </div>
 
               {rows.map((r) => (
