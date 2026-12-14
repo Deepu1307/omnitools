@@ -677,11 +677,7 @@ export default function PathologyLabReportGeneratorPage() {
               </div>
             )}
 
-            <div className="print-keep-together flex justify-between items-end pt-6 border-t border-slate-200 text-xs">
-              <span className="text-[11px] text-slate-400 flex items-center gap-1 print:hidden">
-                <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                100% browser-generated
-              </span>
+            <div className="print-keep-together flex justify-end items-end pt-6 border-t border-slate-200 text-xs">
               <div className="text-right ml-auto">
                 {profile.signatureDataUrl ? (
                   <img
