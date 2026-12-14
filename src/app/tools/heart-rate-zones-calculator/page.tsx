@@ -5,7 +5,7 @@ import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
 import AdBanner from '@/components/AdBanner';
 import ToolFaqSection from '@/components/ToolFaqSection';
-import { Heart, Activity, Flame, Zap, ShieldCheck } from 'lucide-react';
+import { Heart, Activity, Zap, ShieldCheck, RotateCcw, HelpCircle } from 'lucide-react';
 
 type Method = 'karvonen' | 'percent_max';
 
@@ -69,34 +69,44 @@ const FAQS = [
 ];
 
 export default function HeartRateZonesCalculatorPage() {
-  const [age, setAge] = useState<number>(30);
-  const [restingHr, setRestingHr] = useState<number>(62);
+  const [age, setAge] = useState<string>('30');
+  const [restingHr, setRestingHr] = useState<string>('62');
   const [customMaxHr, setCustomMaxHr] = useState<string>('');
   const [method, setMethod] = useState<Method>('karvonen');
+
+  const ageNum = Math.min(100, Math.max(10, Number(age) || 30));
+  const restingNum = Math.min(120, Math.max(35, Number(restingHr) || 62));
 
   const maxHr = useMemo(() => {
     const parsed = Number(customMaxHr);
     if (customMaxHr.trim() !== '' && Number.isFinite(parsed) && parsed >= 100 && parsed <= 230) {
       return Math.round(parsed);
     }
-    return Math.max(100, Math.round(220 - Math.min(100, Math.max(10, age))));
-  }, [age, customMaxHr]);
+    return Math.max(100, Math.round(220 - ageNum));
+  }, [ageNum, customMaxHr]);
 
-  const hrr = Math.max(20, maxHr - Math.min(120, Math.max(35, restingHr)));
+  const hrr = Math.max(20, maxHr - restingNum);
 
   const computedZones = useMemo(() => {
     return ZONES.map((z) => {
       const low =
         method === 'karvonen'
-          ? Math.round(hrr * (z.pctMin / 100) + restingHr)
+          ? Math.round(hrr * (z.pctMin / 100) + restingNum)
           : Math.round(maxHr * (z.pctMin / 100));
       const high =
         method === 'karvonen'
-          ? Math.round(hrr * (z.pctMax / 100) + restingHr)
+          ? Math.round(hrr * (z.pctMax / 100) + restingNum)
           : Math.round(maxHr * (z.pctMax / 100));
       return { ...z, low, high };
     });
-  }, [method, hrr, restingHr, maxHr]);
+  }, [method, hrr, restingNum, maxHr]);
+
+  const handleReset = () => {
+    setAge('30');
+    setRestingHr('62');
+    setCustomMaxHr('');
+    setMethod('karvonen');
+  };
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
@@ -119,6 +129,18 @@ export default function HeartRateZonesCalculatorPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Your Heart Rate Inputs</span>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-700"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Reset Values</span>
+          </button>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1.5">Age (years)</label>
@@ -126,8 +148,9 @@ export default function HeartRateZonesCalculatorPage() {
               type="number"
               min={10}
               max={100}
+              placeholder="e.g. 30"
               value={age}
-              onChange={(e) => setAge(Math.max(10, Math.min(100, Number(e.target.value) || 10)))}
+              onChange={(e) => setAge(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
             />
           </div>
@@ -137,8 +160,9 @@ export default function HeartRateZonesCalculatorPage() {
               type="number"
               min={35}
               max={120}
+              placeholder="e.g. 62"
               value={restingHr}
-              onChange={(e) => setRestingHr(Math.max(35, Math.min(120, Number(e.target.value) || 60)))}
+              onChange={(e) => setRestingHr(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
             />
           </div>
@@ -150,7 +174,7 @@ export default function HeartRateZonesCalculatorPage() {
               type="number"
               min={100}
               max={230}
-              placeholder={`Auto: ${220 - age} bpm`}
+              placeholder={`Auto: ${220 - ageNum} bpm`}
               value={customMaxHr}
               onChange={(e) => setCustomMaxHr(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-900"
@@ -216,6 +240,22 @@ export default function HeartRateZonesCalculatorPage() {
               </div>
             </div>
           ))}
+        </div>
+
+        <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 space-y-1.5">
+          <div className="font-bold text-slate-800 flex items-center gap-1.5">
+            <HelpCircle className="w-3.5 h-3.5 text-rose-600" />
+            <span>How to Use</span>
+          </div>
+          <p>
+            1. Enter your <strong>Age</strong> and <strong>Resting Heart Rate</strong> (measure first thing in the morning while relaxed, usually 50–80 bpm).
+          </p>
+          <p>
+            2. Keep <strong>Karvonen (HRR)</strong> selected for the most accurate zones, or switch to <strong>Standard % Max HR</strong> if you don&apos;t know your resting HR.
+          </p>
+          <p>
+            3. Use <strong>Zone 2</strong> for fat burn &amp; easy runs, <strong>Zone 3–4</strong> for tempo &amp; race pace, and <strong>Zone 5</strong> for short intervals.
+          </p>
         </div>
 
         <p className="text-[11px] text-slate-400 flex items-center gap-1.5">
