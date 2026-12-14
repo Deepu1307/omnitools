@@ -486,6 +486,19 @@ export default function PathologyLabReportGeneratorPage() {
                       aria-label={`Select accent color ${col}`}
                     />
                   ))}
+                  <label
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-slate-300 bg-white hover:bg-slate-100 text-[10px] font-bold text-slate-700 cursor-pointer ml-1"
+                    title="Pick any custom accent color"
+                  >
+                    <input
+                      type="color"
+                      value={profile.accentColor}
+                      onChange={(e) => setProfile({ ...profile, accentColor: e.target.value })}
+                      aria-label="Pick custom accent color"
+                      className="w-4 h-4 rounded-full cursor-pointer border-0 bg-transparent p-0"
+                    />
+                    <span>Custom</span>
+                  </label>
                 </div>
               </div>
 

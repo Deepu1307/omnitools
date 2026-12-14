@@ -1291,13 +1291,19 @@ export default function InvoiceGeneratorPage() {
                       }`}
                     />
                   ))}
-                  <input
-                    type="color"
-                    value={accentColor}
-                    onChange={(e) => setAccentColor(e.target.value)}
-                    aria-label="Custom accent color"
-                    className="w-6 h-6 rounded cursor-pointer border-0 bg-transparent p-0"
-                  />
+                  <label
+                    className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer"
+                    title="Pick any custom brand color"
+                  >
+                    <input
+                      type="color"
+                      value={accentColor}
+                      onChange={(e) => setAccentColor(e.target.value)}
+                      aria-label="Custom accent color"
+                      className="w-4 h-4 rounded-full cursor-pointer border-0 bg-transparent p-0"
+                    />
+                    <span>Custom ({accentColor.toUpperCase()})</span>
+                  </label>
 
                   <span className="text-slate-300 mx-1">|</span>
 
