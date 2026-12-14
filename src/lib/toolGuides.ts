@@ -681,6 +681,54 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['gif-compressor-discord', 'video-to-gif', 'photo-collage-grid'],
   },
+  'pdf-base64-converter': {
+    summary:
+      'Encode PDF files to Base64 Data URIs and HTML <iframe> embed snippets, or decode Base64 strings back into previewable and downloadable PDF documents locally.',
+    steps: [
+      'Drop any PDF under PDF → Base64 to generate raw Base64, Data URI, and <iframe> markup.',
+      'Or switch to Base64 → PDF, paste your Base64 string, preview the decoded document, and save.',
+    ],
+    examples: [
+      {
+        title: 'API Payloads & Embedded Document Previews',
+        detail:
+          'Inspect Base64 PDF payloads returned from REST/GraphQL APIs offline without pasting private documents into third-party sites.',
+      },
+    ],
+    relatedSlugs: ['image-base64-converter', 'file-base64-validator', 'encoder-hash'],
+  },
+  'image-base64-converter': {
+    summary:
+      'Convert PNG, JPG, WebP, and SVG graphics into Base64 Data URIs, <img> tags, and CSS background-image snippets—or decode Base64 back to images with automatic format detection.',
+    steps: [
+      'Upload PNG, JPG, WebP, or SVG to copy Data URI, raw Base64, <img>, or CSS rules.',
+      'For SVG icons, compare Base64 vs smaller UTF-8 URL-encoded Data URI sizes.',
+    ],
+    examples: [
+      {
+        title: 'Inline CSS Icons & Email Signatures',
+        detail:
+          'Embed lightweight icons or logos directly inside CSS stylesheets and HTML emails without external CDN requests.',
+      },
+    ],
+    relatedSlugs: ['pdf-base64-converter', 'file-base64-validator', 'image-color-picker'],
+  },
+  'file-base64-validator': {
+    summary:
+      'Encode MP3, WAV, font, or binary files into Base64 Data URIs (with <audio> HTML snippets), or validate, clean URL-safe characters, and repair Base64 padding offline.',
+    steps: [
+      'Drop any audio or binary file to generate Data URI, raw Base64, and <audio> snippets.',
+      'Or open Base64 Validator & Repair to inspect decoded byte length, UTF-8 text preview, and download binary output.',
+    ],
+    examples: [
+      {
+        title: 'Debug Truncated or URL-Safe Base64 Strings',
+        detail:
+          'Automatically normalize - and _ characters, strip whitespace, and restore missing = padding.',
+      },
+    ],
+    relatedSlugs: ['pdf-base64-converter', 'image-base64-converter', 'jwt-debugger'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {
