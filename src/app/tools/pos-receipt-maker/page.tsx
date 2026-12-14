@@ -93,6 +93,8 @@ export default function PosReceiptMakerPage() {
   const [savedNotice, setSavedNotice] = useState(false);
 
   const [billNo, setBillNo] = useState<string>('43001');
+  const [billTitle, setBillTitle] = useState<string>('Tax Invoice');
+  const [enableTax, setEnableTax] = useState<boolean>(true);
   const [tableNo, setTableNo] = useState<string>('4');
   const [billDateTime, setBillDateTime] = useState<string>('');
   const [taxInclusive, setTaxInclusive] = useState<boolean>(true);
@@ -153,27 +155,29 @@ export default function PosReceiptMakerPage() {
     items.forEach((it) => {
       const lineGross = Math.max(0, it.price) * Math.max(0, it.qty);
       totalQty += Math.max(0, it.qty);
-      const rate = Math.max(0, it.gstPct);
+      const rate = enableTax ? Math.max(0, it.gstPct) : 0;
 
       let saleVal = lineGross;
       let taxVal = 0;
-      if (taxInclusive && rate > 0) {
+      if (enableTax && taxInclusive && rate > 0) {
         saleVal = lineGross / (1 + rate / 100);
         taxVal = lineGross - saleVal;
-      } else if (!taxInclusive && rate > 0) {
+      } else if (enableTax && !taxInclusive && rate > 0) {
         taxVal = (lineGross * rate) / 100;
       }
 
       const halfTax = taxVal / 2;
-      netAmount += taxInclusive ? lineGross : lineGross + taxVal;
+      netAmount += enableTax && !taxInclusive ? lineGross + taxVal : lineGross;
       totalCgst += halfTax;
       totalSgst += halfTax;
 
-      const prev = slabMap.get(rate) || { saleValue: 0, cgst: 0, sgst: 0 };
-      prev.saleValue += saleVal;
-      prev.cgst += halfTax;
-      prev.sgst += halfTax;
-      slabMap.set(rate, prev);
+      if (enableTax) {
+        const prev = slabMap.get(rate) || { saleValue: 0, cgst: 0, sgst: 0 };
+        prev.saleValue += saleVal;
+        prev.cgst += halfTax;
+        prev.sgst += halfTax;
+        slabMap.set(rate, prev);
+      }
     });
 
     const grandTotal = Math.max(0, netAmount - Math.max(0, discount));
@@ -181,7 +185,7 @@ export default function PosReceiptMakerPage() {
     const slabs = Array.from(slabMap.entries()).sort((a, b) => a[0] - b[0]);
 
     return { totalQty, netAmount, totalCgst, totalSgst, grandTotal, returnAmt, slabs };
-  }, [items, taxInclusive, discount, received]);
+  }, [items, enableTax, taxInclusive, discount, received]);
 
   const addItem = () => {
     setItems((prev) => [
@@ -253,11 +257,11 @@ export default function PosReceiptMakerPage() {
     drawCentered(profile.shopName || 'Shop Name', baseSize + 3, true);
     drawCentered(profile.subtitle, baseSize, false);
     drawCentered(profile.address, baseSize - 0.5, false);
-    if (profile.gstin) drawCentered(`GST: ${profile.gstin}`, baseSize - 0.5, false);
+    if (enableTax && profile.gstin) drawCentered(`GST: ${profile.gstin}`, baseSize - 0.5, false);
     if (profile.phone) drawCentered(`Mob: ${profile.phone}`, baseSize - 0.5, false);
     drawLine();
 
-    drawLR('TAX INVOICE', `Bill No: ${billNo}`, baseSize, true);
+    drawLR(billTitle.toUpperCase(), `Bill No: ${billNo}`, baseSize, true);
     drawLR(`Date: ${billDateTime}`, tableNo ? `Table: ${tableNo}` : '', baseSize - 0.5, false);
     drawLine();
 
@@ -271,22 +275,26 @@ export default function PosReceiptMakerPage() {
 
     drawLR('Net Amount', totals.netAmount.toFixed(2), baseSize, false);
     if (discount > 0) drawLR('Discount', `-${discount.toFixed(2)}`, baseSize, false);
-    drawLR('CGST', totals.totalCgst.toFixed(2), baseSize - 0.5, false);
-    drawLR('SGST', totals.totalSgst.toFixed(2), baseSize - 0.5, false);
+    if (enableTax) {
+      drawLR('CGST', totals.totalCgst.toFixed(2), baseSize - 0.5, false);
+      drawLR('SGST', totals.totalSgst.toFixed(2), baseSize - 0.5, false);
+    }
     drawLR(`Total (Qty: ${totals.totalQty})`, totals.grandTotal.toFixed(2), baseSize + 1.5, true);
     drawCentered(numberToWordsInr(totals.grandTotal), baseSize - 1, false);
     drawLine();
 
-    drawLR('GST %   Sale Value', 'CGST    SGST', baseSize - 1, true);
-    totals.slabs.forEach(([rate, s]) => {
-      drawLR(
-        `${rate.toFixed(2)}%   ${s.saleValue.toFixed(2)}`,
-        `${s.cgst.toFixed(2)}   ${s.sgst.toFixed(2)}`,
-        baseSize - 1,
-        false
-      );
-    });
-    drawLine();
+    if (enableTax && totals.slabs.length > 0) {
+      drawLR('GST %   Sale Value', 'CGST    SGST', baseSize - 1, true);
+      totals.slabs.forEach(([rate, s]) => {
+        drawLR(
+          `${rate.toFixed(2)}%   ${s.saleValue.toFixed(2)}`,
+          `${s.cgst.toFixed(2)}   ${s.sgst.toFixed(2)}`,
+          baseSize - 1,
+          false
+        );
+      });
+      drawLine();
+    }
     drawLR(`Received: ${received.toFixed(2)}`, `Return: ${totals.returnAmt.toFixed(2)}`, baseSize - 0.5, false);
     if (profile.cashier) drawCentered(`By: ${profile.cashier}`, baseSize - 1, false);
     if (profile.footerNote) drawCentered(profile.footerNote, baseSize - 0.5, true);
@@ -443,8 +451,23 @@ export default function PosReceiptMakerPage() {
             </div>
           </div>
 
-          {/* Bill Meta */}
+          {/* Bill Meta & Tax Mode */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Receipt Header</label>
+              <select
+                value={billTitle}
+                onChange={(e) => setBillTitle(e.target.value)}
+                aria-label="Receipt header title"
+                className="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+              >
+                <option value="Invoice">Invoice</option>
+                <option value="Tax Invoice">Tax Invoice</option>
+                <option value="Bill / Receipt">Bill / Receipt</option>
+                <option value="Cash Memo">Cash Memo</option>
+                <option value="Order Slip">Order Slip</option>
+              </select>
+            </div>
             <div>
               <label className="block text-[11px] font-bold text-slate-600 mb-1">Bill No.</label>
               <input
@@ -476,17 +499,34 @@ export default function PosReceiptMakerPage() {
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
               />
             </div>
-            <div className="flex items-end">
-              <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 w-full cursor-pointer">
+          </div>
+
+          <div className="flex flex-wrap gap-3">
+            <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableTax}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setEnableTax(next);
+                  if (!next && billTitle === 'Tax Invoice') setBillTitle('Invoice');
+                  if (next && billTitle === 'Invoice') setBillTitle('Tax Invoice');
+                }}
+                className="w-4 h-4 text-indigo-600 rounded"
+              />
+              <span className="text-xs font-bold text-slate-700">Include GST / Tax Summary</span>
+            </label>
+            {enableTax && (
+              <label className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={taxInclusive}
                   onChange={(e) => setTaxInclusive(e.target.checked)}
                   className="w-4 h-4 text-indigo-600 rounded"
                 />
-                <span className="text-[11px] font-bold text-slate-700">GST Included</span>
+                <span className="text-xs font-bold text-slate-700">Prices Include GST</span>
               </label>
-            </div>
+            )}
           </div>
 
           {/* Line Items */}
@@ -518,7 +558,7 @@ export default function PosReceiptMakerPage() {
                       setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))
                     }
                     placeholder="Item name"
-                    className="col-span-12 sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                    className={`col-span-12 ${enableTax ? 'sm:col-span-5' : 'sm:col-span-7'} px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800`}
                   />
                   <input
                     type="number"
@@ -542,24 +582,26 @@ export default function PosReceiptMakerPage() {
                       )
                     }
                     aria-label="Item quantity"
-                    className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                    className="col-span-4 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
                   />
-                  <select
-                    value={it.gstPct}
-                    onChange={(e) =>
-                      setItems((prev) =>
-                        prev.map((x) => (x.id === it.id ? { ...x, gstPct: Number(e.target.value) } : x))
-                      )
-                    }
-                    aria-label="GST percentage"
-                    className="col-span-3 sm:col-span-2 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
-                  >
-                    <option value={0}>0% GST</option>
-                    <option value={5}>5% GST</option>
-                    <option value={12}>12% GST</option>
-                    <option value={18}>18% GST</option>
-                    <option value={28}>28% GST</option>
-                  </select>
+                  {enableTax && (
+                    <select
+                      value={it.gstPct}
+                      onChange={(e) =>
+                        setItems((prev) =>
+                          prev.map((x) => (x.id === it.id ? { ...x, gstPct: Number(e.target.value) } : x))
+                        )
+                      }
+                      aria-label="GST percentage"
+                      className="col-span-2 sm:col-span-2 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                    >
+                      <option value={0}>0% GST</option>
+                      <option value={5}>5% GST</option>
+                      <option value={12}>12% GST</option>
+                      <option value={18}>18% GST</option>
+                      <option value={28}>28% GST</option>
+                    </select>
+                  )}
                   <button
                     type="button"
                     onClick={() => setItems((prev) => prev.filter((x) => x.id !== it.id))}
@@ -660,14 +702,14 @@ export default function PosReceiptMakerPage() {
               <p className="font-extrabold text-sm tracking-tight">{profile.shopName || 'Shop Name'}</p>
               {profile.subtitle && <p className="font-semibold">{profile.subtitle}</p>}
               {profile.address && <p className="text-[10px] text-slate-700">{profile.address}</p>}
-              {profile.gstin && <p className="text-[10px] font-semibold">GST: {profile.gstin}</p>}
+              {enableTax && profile.gstin && <p className="text-[10px] font-semibold">GST: {profile.gstin}</p>}
               {profile.phone && <p className="text-[10px]">Mob: {profile.phone}</p>}
             </div>
 
             {/* Invoice Banner */}
             <div className="flex items-center justify-between gap-2 mb-1.5">
               <span className="bg-slate-900 text-white font-bold px-2 py-0.5 text-[10px]">
-                Tax Invoice
+                {billTitle}
               </span>
               <span className="font-bold">Bill No. {billNo}</span>
             </div>
@@ -710,14 +752,18 @@ export default function PosReceiptMakerPage() {
                   <span>-{discount.toFixed(2)}</span>
                 </div>
               )}
-              <div className="flex justify-between text-[10px]">
-                <span>CGST</span>
-                <span>{totals.totalCgst.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between text-[10px]">
-                <span>SGST</span>
-                <span>{totals.totalSgst.toFixed(2)}</span>
-              </div>
+              {enableTax && (
+                <>
+                  <div className="flex justify-between text-[10px]">
+                    <span>CGST</span>
+                    <span>{totals.totalCgst.toFixed(2)}</span>
+                  </div>
+                  <div className="flex justify-between text-[10px]">
+                    <span>SGST</span>
+                    <span>{totals.totalSgst.toFixed(2)}</span>
+                  </div>
+                </>
+              )}
               <div className="flex items-center justify-between border-t border-b border-dashed border-slate-400 py-1.5 my-1 font-extrabold text-xs">
                 <span>
                   Qty: <span className="bg-slate-900 text-white px-1.5 py-0.5">{totals.totalQty}</span> Total
@@ -728,29 +774,31 @@ export default function PosReceiptMakerPage() {
             </div>
 
             {/* GST Summary */}
-            <div className="border-t border-dashed border-slate-400 mt-2 pt-1.5">
-              <p className="font-bold text-[10px] mb-1">GST Summary :</p>
-              <table className="w-full text-[10px] border-collapse">
-                <thead>
-                  <tr className="text-left border-b border-slate-300">
-                    <th>GST(%)</th>
-                    <th className="text-right">Sale Val</th>
-                    <th className="text-right">CGST</th>
-                    <th className="text-right">SGST</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {totals.slabs.map(([rate, s]) => (
-                    <tr key={rate}>
-                      <td>{rate.toFixed(2)}</td>
-                      <td className="text-right">{s.saleValue.toFixed(2)}</td>
-                      <td className="text-right">{s.cgst.toFixed(2)}</td>
-                      <td className="text-right">{s.sgst.toFixed(2)}</td>
+            {enableTax && (
+              <div className="border-t border-dashed border-slate-400 mt-2 pt-1.5">
+                <p className="font-bold text-[10px] mb-1">GST Summary :</p>
+                <table className="w-full text-[10px] border-collapse">
+                  <thead>
+                    <tr className="text-left border-b border-slate-300">
+                      <th>GST(%)</th>
+                      <th className="text-right">Sale Val</th>
+                      <th className="text-right">CGST</th>
+                      <th className="text-right">SGST</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {totals.slabs.map(([rate, s]) => (
+                      <tr key={rate}>
+                        <td>{rate.toFixed(2)}</td>
+                        <td className="text-right">{s.saleValue.toFixed(2)}</td>
+                        <td className="text-right">{s.cgst.toFixed(2)}</td>
+                        <td className="text-right">{s.sgst.toFixed(2)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             {/* Cash & Footer */}
             <div className="border-t border-dashed border-slate-400 mt-2 pt-1.5 text-[10px] space-y-1">
