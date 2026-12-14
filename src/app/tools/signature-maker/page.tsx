@@ -36,6 +36,8 @@ export default function SignatureMakerPage() {
   const [autoTrim, setAutoTrim] = useState<boolean>(true);
   const [maxKb, setMaxKb] = useState<number>(0);
   const [filenameBase, setFilenameBase] = useState<string>('digital-signature');
+  const [printedName, setPrintedName] = useState<string>('');
+  const [jobTitle, setJobTitle] = useState<string>('');
   const [previewState, setPreviewState] = useState<{ open: boolean; url: string | null; details: string; ext: 'png' | 'jpg' }>({
     open: false,
     url: null,
@@ -190,17 +192,44 @@ export default function SignatureMakerPage() {
     const pad = 28;
     const sx = Math.max(0, minX - pad);
     const sy = Math.max(0, minY - pad);
-    const sw = Math.min(width - sx, maxX - minX + pad * 2);
-    const sh = Math.min(height - sy, maxY - minY + pad * 2);
+    const sw = Math.min(src.width - sx, maxX - minX + pad * 2);
+    const sh = Math.min(src.height - sy, maxY - minY + pad * 2);
 
-    out.width = Math.max(100, sw);
-    out.height = Math.max(60, sh);
+    const hasBlock = printedName.trim() !== '' || jobTitle.trim() !== '';
+    const extraHeight = hasBlock ? (printedName.trim() && jobTitle.trim() ? 64 : 40) : 0;
+
+    out.width = Math.max(sw, hasBlock ? 320 : sw);
+    out.height = sh + extraHeight;
     const oCtx = out.getContext('2d')!;
     if (!transparentBg) {
       oCtx.fillStyle = '#ffffff';
       oCtx.fillRect(0, 0, out.width, out.height);
     }
-    oCtx.drawImage(src, sx, sy, sw, sh, 0, 0, sw, sh);
+    const sigX = Math.round((out.width - sw) / 2);
+    oCtx.drawImage(src, sx, sy, sw, sh, sigX, 0, sw, sh);
+
+    if (hasBlock) {
+      oCtx.strokeStyle = '#cbd5e1';
+      oCtx.lineWidth = 1.5;
+      oCtx.beginPath();
+      oCtx.moveTo(24, sh + 4);
+      oCtx.lineTo(out.width - 24, sh + 4);
+      oCtx.stroke();
+
+      oCtx.fillStyle = '#0f172a';
+      oCtx.textAlign = 'center';
+      let textY = sh + 26;
+      if (printedName.trim()) {
+        oCtx.font = 'bold 18px Inter, system-ui, sans-serif';
+        oCtx.fillText(printedName.trim(), out.width / 2, textY);
+        textY += 22;
+      }
+      if (jobTitle.trim()) {
+        oCtx.fillStyle = '#475569';
+        oCtx.font = '500 13px Inter, system-ui, sans-serif';
+        oCtx.fillText(jobTitle.trim(), out.width / 2, textY);
+      }
+    }
     return out;
   };
 
@@ -435,6 +464,33 @@ export default function SignatureMakerPage() {
               />
               <span>Auto-Trim</span>
             </label>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              Printed Name (optional signature block)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Alex Rivera"
+              value={printedName}
+              onChange={(e) => setPrintedName(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-bold text-slate-600 mb-1">
+              Title / Company (optional)
+            </label>
+            <input
+              type="text"
+              placeholder="e.g. Managing Director, Acme Corp"
+              value={jobTitle}
+              onChange={(e) => setJobTitle(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+            />
           </div>
         </div>
 

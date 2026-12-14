@@ -839,6 +839,18 @@ export const TOOLS: Tool[] = [
     badge: 'Transparent PNG',
   },
   {
+    id: 'audio-pitch-changer',
+    name: 'Audio Pitch & Key Changer (Semitones)',
+    slug: 'audio-pitch-changer',
+    category: 'media',
+    professions: ['designers', 'motivators', 'teachers'],
+    description: 'Shift song pitch in semitones (-12 to +12) and adjust playback speed 100% in-browser with live preview and WAV export.',
+    keywords: ['audio pitch changer', 'hạ tone online', 'change song key online', 'mp3 pitch shifter'],
+    icon: 'Music',
+    isPopular: false,
+    badge: 'Audio Studio',
+  },
+  {
     id: 'audio-cutter',
     name: 'Audio Cutter, Speed & Fade Trimmer',
     slug: 'audio-cutter',

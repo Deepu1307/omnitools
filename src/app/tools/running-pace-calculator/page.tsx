@@ -8,6 +8,7 @@ import { loadHealthProfile, saveHealthProfile } from '@/lib/healthProfile';
 import { Activity, Heart, Timer, ShieldCheck } from 'lucide-react';
 
 const RACE_PRESETS = [
+  { label: '1500m', km: 1.5 },
   { label: '5K', km: 5 },
   { label: '10K', km: 10 },
   { label: 'Half Marathon', km: 21.0975 },
