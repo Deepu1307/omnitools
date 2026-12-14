@@ -196,7 +196,7 @@ export function ToolSeoLayout({
       {children}
 
       {/* Crawlable Server-Rendered Tool Guide & Internal Cross-Links */}
-      <section className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 pb-8 print:hidden">
+      <section className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 pb-8 print:hidden">
         <div className="bg-white rounded-3xl border border-slate-200/90 p-6 sm:p-8 shadow-2xs space-y-6">
           <div className="space-y-2">
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900">

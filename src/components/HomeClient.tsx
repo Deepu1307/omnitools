@@ -187,7 +187,7 @@ export default function HomeClient() {
   };
 
   return (
-    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8 sm:py-10">
+    <div className="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
       {/* Hero Section */}
       <div className="text-center max-w-3xl mx-auto pt-4 sm:pt-6 pb-8 sm:pb-10">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 mb-5 shadow-sm">
@@ -476,7 +476,7 @@ export default function HomeClient() {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
               {bookmarkedTools.map((tool) => (
                 <Link
                   key={`pinned-${tool.id}`}
@@ -550,7 +550,7 @@ export default function HomeClient() {
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6">
             {filteredTools.map((tool) => (
               <Link
                 key={tool.id}

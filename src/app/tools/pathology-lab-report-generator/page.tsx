@@ -247,7 +247,7 @@ export default function PathologyLabReportGeneratorPage() {
   };
 
   return (
-    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-6 sm:py-8 print:p-0 print:max-w-none print:m-0">
+    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:p-0 print:max-w-none print:m-0">
       <style jsx global>{`
         @media print {
           @page {

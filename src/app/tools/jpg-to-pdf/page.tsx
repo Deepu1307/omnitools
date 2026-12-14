@@ -223,7 +223,7 @@ export default function JpgToPdfPage() {
   const totalSizeKb = Math.round(images.reduce((acc, cur) => acc + cur.size, 0) / 1024);
 
   return (
-    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-10">
+    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
       <div className="mb-6">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <BackToToolsLink className="" />

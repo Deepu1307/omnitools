@@ -726,7 +726,7 @@ export default function SignPdfPage() {
   };
 
   return (
-    <div className="max-w-[2200px] mx-auto px-4 sm:px-6 lg:px-8 2xl:px-12 py-8">
+    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       {/* Dynamic Font Preloads for Cursive Signatures */}
       <link 
         rel="stylesheet" 
