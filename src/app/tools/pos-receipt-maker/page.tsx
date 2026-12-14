@@ -40,7 +40,7 @@ interface ShopProfile {
   footerNote: string;
 }
 
-const STORAGE_KEY = 'localkit_pos_shop_profile_v3';
+const STORAGE_KEY = 'localkit_pos_shop_profile_v4';
 const BILL_NO_STORAGE_KEY = 'localkit_pos_last_bill_no';
 
 function formatNowDateTime(): string {
@@ -53,19 +53,19 @@ function formatNowDateTime(): string {
 }
 
 const DEFAULT_PROFILE: ShopProfile = {
-  shopName: 'Maa Diagnostic Centre',
-  subtitle: 'Pathology & Diagnostic Lab',
-  address: 'Enter your full shop / lab address',
+  shopName: 'LocalKit Demo Store',
+  subtitle: 'Retail & Local Services',
+  address: '123 Main Market Road, Suite 4',
   gstin: '',
-  phone: 'Enter phone number',
-  website: 'diagnostic.maagroup.shop',
-  cashier: 'Reception-1',
-  footerNote: 'Thank you! Get Well Soon',
+  phone: '0000000000',
+  website: 'localkit.online',
+  cashier: 'Counter-1',
+  footerNote: 'Thank you! Visit Again',
 };
 
 const DEFAULT_ITEMS: PosItem[] = [
-  { id: '1', name: 'CBC (Complete Blood Count)', price: 350, qty: 1, gstPct: 0 },
-  { id: '2', name: 'Blood Sugar (Fasting / PP)', price: 120, qty: 1, gstPct: 0 },
+  { id: '1', name: 'Sample Product A', price: 250, qty: 1, gstPct: 0 },
+  { id: '2', name: 'Standard Service Fee', price: 100, qty: 1, gstPct: 0 },
 ];
 
 const FAQS = [
