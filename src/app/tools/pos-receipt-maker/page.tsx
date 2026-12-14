@@ -13,6 +13,8 @@ import {
   RotateCcw,
   Maximize2,
   Minimize2,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import BackToToolsLink from '@/components/BackToToolsLink';
@@ -139,6 +141,7 @@ export default function PosReceiptMakerPage() {
   const [customFilename, setCustomFilename] = useState<string>('pos-bill-43001');
   const [billHistory, setBillHistory] = useState<SavedBillSnapshot[]>([]);
   const [isMaximized, setIsMaximized] = useState<boolean>(false);
+  const [showPreview, setShowPreview] = useState<boolean>(true);
 
   useEffect(() => {
     setBillDateTime(formatNowDateTime());
@@ -486,24 +489,35 @@ export default function PosReceiptMakerPage() {
         )}
         <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'max-w-7xl mx-auto' : ''}`}>
           {/* Left: Clean Fast Counter Form */}
-          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
+          <div className={`${showPreview ? 'lg:col-span-7' : 'lg:col-span-12'} bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden`}>
             {/* Paper Size Selector */}
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
                 <label className="block text-xs font-bold text-slate-700">
                   Printer / Paper Size
                 </label>
-                {!isMaximized && (
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setIsMaximized(true)}
+                    onClick={() => setShowPreview((prev) => !prev)}
                     className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700"
-                    title="Expand POS workspace full screen"
+                    title={showPreview ? 'Hide live receipt preview to give form full width' : 'Show live receipt preview'}
                   >
-                    <Maximize2 className="w-3 h-3" />
-                    <span>Maximize</span>
+                    {showPreview ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                    <span>{showPreview ? 'Hide Preview' : 'Show Preview'}</span>
                   </button>
-                )}
+                  {!isMaximized && (
+                    <button
+                      type="button"
+                      onClick={() => setIsMaximized(true)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700"
+                      title="Expand POS workspace full screen"
+                    >
+                      <Maximize2 className="w-3 h-3" />
+                      <span>Maximize</span>
+                    </button>
+                  )}
+                </div>
               </div>
             <div className="flex flex-wrap gap-2">
               {(
@@ -922,7 +936,7 @@ export default function PosReceiptMakerPage() {
         </div>
 
         {/* Right: Adaptive Live Thermal / Paper Receipt Preview */}
-        <div className="lg:col-span-5 flex flex-col items-center bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-6 overflow-x-auto">
+        <div className={`${showPreview ? 'lg:col-span-5 flex' : 'hidden print:flex'} flex-col items-center bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-6 overflow-x-auto`}>
           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3 print:hidden">
             Live {paperWidthMm}mm Print Preview
           </p>
