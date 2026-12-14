@@ -14,12 +14,27 @@ import {
   Info,
   CheckCircle2,
   AlertTriangle,
-  ChevronDown
+  ChevronDown,
+  TrendingDown,
+  TrendingUp,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 
 type HeightUnit = 'ft_in' | 'cm' | 'm';
 type WeightUnit = 'kg' | 'lbs' | 'st';
+
+interface BmiLogEntry {
+  id: string;
+  date: string;
+  weightLabel: string;
+  weightKg: number;
+  bmi: number;
+  category: string;
+}
+
+const BMI_TRACKER_KEY = 'localkit_bmi_weight_tracker_v1';
 
 export default function BmiCalculatorPage() {
   // Independent unit selections
@@ -38,6 +53,19 @@ export default function BmiCalculatorPage() {
   const [weightStones, setWeightStones] = useState<number | ''>(11);
   const [weightStoneLbs, setWeightStoneLbs] = useState<number | ''>(0);
   const [hasLoadedProfile, setHasLoadedProfile] = useState(false);
+  const [bmiHistory, setBmiHistory] = useState<BmiLogEntry[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(BMI_TRACKER_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) setBmiHistory(parsed);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
 
   useEffect(() => {
     const profile = loadHealthProfile();
@@ -251,6 +279,51 @@ export default function BmiCalculatorPage() {
   };
 
   const result = calculateBmi();
+
+  const logCurrentBmi = () => {
+    if (!result) return;
+    const weightLabel =
+      weightUnit === 'kg'
+        ? `${result.wKg.toFixed(1)} kg`
+        : weightUnit === 'lbs'
+          ? `${(result.wKg * 2.20462).toFixed(1)} lbs`
+          : `${Math.floor((result.wKg * 2.20462) / 14)} st ${Math.round((result.wKg * 2.20462) % 14)} lbs`;
+
+    const entry: BmiLogEntry = {
+      id: `${Date.now()}`,
+      date: new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+      weightLabel,
+      weightKg: Number(result.wKg.toFixed(1)),
+      bmi: Number(result.bmi),
+      category: result.category,
+    };
+    const next = [entry, ...bmiHistory].slice(0, 30);
+    setBmiHistory(next);
+    try {
+      localStorage.setItem(BMI_TRACKER_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const deleteBmiEntry = (id: string) => {
+    const next = bmiHistory.filter((item) => item.id !== id);
+    setBmiHistory(next);
+    try {
+      localStorage.setItem(BMI_TRACKER_KEY, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+  };
+
+  const clearBmiHistory = () => {
+    setBmiHistory([]);
+    try {
+      localStorage.removeItem(BMI_TRACKER_KEY);
+    } catch {
+      // ignore
+    }
+  };
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
@@ -555,6 +628,15 @@ export default function BmiCalculatorPage() {
                   Recommended healthy body weight range based on your height.
                 </span>
               </div>
+
+              <button
+                type="button"
+                onClick={logCurrentBmi}
+                className="w-full py-2.5 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Log Weight &amp; BMI to Tracker</span>
+              </button>
             </div>
           ) : (
             <div className="h-full flex items-center justify-center p-8 text-center text-slate-400">
@@ -585,6 +667,107 @@ export default function BmiCalculatorPage() {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Weight & BMI History Tracker */}
+      <div className="mt-8 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
+              <Scale className="w-4 h-4 text-emerald-600" />
+              <span>Weight &amp; BMI Tracker</span>
+            </h2>
+            <p className="text-xs text-slate-500">
+              Track your healthy &amp; fit progress over time. Saved privately in your browser.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            {result && (
+              <button
+                type="button"
+                onClick={logCurrentBmi}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Log Today</span>
+              </button>
+            )}
+            {bmiHistory.length > 0 && (
+              <button
+                type="button"
+                onClick={clearBmiHistory}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold text-slate-600"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Clear</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {bmiHistory.length === 0 ? (
+          <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-200 text-center text-xs text-slate-500">
+            No entries yet. Click <strong>Log Weight &amp; BMI to Tracker</strong> above to start tracking your weight and BMI trend.
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="border-b border-slate-200 text-slate-400 uppercase text-[11px]">
+                  <th className="py-2 pr-3 font-bold">Date</th>
+                  <th className="py-2 pr-3 font-bold">Weight</th>
+                  <th className="py-2 pr-3 font-bold">BMI</th>
+                  <th className="py-2 pr-3 font-bold">Category</th>
+                  <th className="py-2 pr-3 font-bold">Change</th>
+                  <th className="py-2 text-right font-bold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {bmiHistory.map((entry, idx) => {
+                  const prev = bmiHistory[idx + 1];
+                  const diffKg = prev ? entry.weightKg - prev.weightKg : 0;
+                  return (
+                    <tr key={entry.id} className="hover:bg-slate-50/70">
+                      <td className="py-2.5 pr-3 font-semibold text-slate-700">{entry.date}</td>
+                      <td className="py-2.5 pr-3 font-bold text-slate-900">{entry.weightLabel}</td>
+                      <td className="py-2.5 pr-3 font-extrabold text-slate-900">{entry.bmi}</td>
+                      <td className="py-2.5 pr-3 text-slate-600">{entry.category}</td>
+                      <td className="py-2.5 pr-3">
+                        {prev ? (
+                          <span
+                            className={`inline-flex items-center gap-0.5 font-bold ${
+                              diffKg < 0
+                                ? 'text-emerald-600'
+                                : diffKg > 0
+                                  ? 'text-amber-600'
+                                  : 'text-slate-400'
+                            }`}
+                          >
+                            {diffKg < 0 && <TrendingDown className="w-3 h-3" />}
+                            {diffKg > 0 && <TrendingUp className="w-3 h-3" />}
+                            {diffKg === 0 ? '0.0 kg' : `${diffKg > 0 ? '+' : ''}${diffKg.toFixed(1)} kg`}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="py-2.5 text-right">
+                        <button
+                          type="button"
+                          onClick={() => deleteBmiEntry(entry.id)}
+                          className="p-1 text-slate-400 hover:text-rose-600"
+                          aria-label="Delete entry"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       <AdBanner slot="in-tool" className="mt-8" />

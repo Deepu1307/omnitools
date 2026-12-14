@@ -6,7 +6,7 @@ import ShareToolButton from '@/components/ShareToolButton';
 import OutputPreviewModal, { FilenameInput } from '@/components/OutputPreviewModal';
 import AdBanner from '@/components/AdBanner';
 import { compressCanvasToTarget, formatFileBytes } from '@/lib/imageCompression';
-import { PenTool, Type, Download, Eye, RotateCcw, Trash2, ShieldCheck } from 'lucide-react';
+import { PenTool, Type, Download, Eye, RotateCcw, Trash2, ShieldCheck, Copy, Check } from 'lucide-react';
 
 interface Stroke {
   color: string;
@@ -27,6 +27,7 @@ export default function SignatureMakerPage() {
   const [penWidth, setPenWidth] = useState<number>(4);
   const [strokes, setStrokes] = useState<Stroke[]>([]);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [typedName, setTypedName] = useState<string>('Alex Morgan');
   const [fontStyleId, setFontStyleId] = useState<string>('cursive');
@@ -445,6 +446,28 @@ export default function SignatureMakerPage() {
           >
             <Eye className="w-4 h-4" />
             <span>Preview Signature</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const out = buildTrimmedCanvas();
+              out.toBlob(async (blob) => {
+                if (!blob) return;
+                try {
+                  if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+                    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 2000);
+                  }
+                } catch {
+                  // fallback silently if browser blocks clipboard image write
+                }
+              }, 'image/png');
+            }}
+            className="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center gap-1.5"
+          >
+            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            <span>{copied ? 'Copied!' : 'Copy Signature'}</span>
           </button>
           <button
             type="button"
