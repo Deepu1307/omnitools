@@ -629,39 +629,39 @@ export default function PathologyLabReportGeneratorPage() {
               </div>
 
               {rows.map((r) => (
-                <div key={r.id} className="grid grid-cols-12 gap-1.5 items-center p-2 rounded-xl border border-slate-200 bg-slate-50/70">
+                <div key={r.id} className="grid grid-cols-12 gap-1.5 items-center p-2.5 sm:p-2 rounded-xl border border-slate-200 bg-slate-50/70">
                   <input
                     type="text"
                     placeholder="Test Name"
                     value={r.name}
                     onChange={(e) => updateRow(r.id, { name: e.target.value })}
-                    className="col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                    className="col-span-12 sm:col-span-4 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
                   />
                   <input
                     type="text"
                     placeholder="Result"
                     value={r.value}
                     onChange={(e) => updateRow(r.id, { value: e.target.value })}
-                    className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold"
+                    className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold"
                   />
                   <input
                     type="text"
                     placeholder="Unit"
                     value={r.unit}
                     onChange={(e) => updateRow(r.id, { unit: e.target.value })}
-                    className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                   />
                   <input
                     type="text"
                     placeholder="Ref Range"
                     value={r.refRange}
                     onChange={(e) => updateRow(r.id, { refRange: e.target.value })}
-                    className="col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
+                    className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs"
                   />
                   <select
                     value={r.flag}
                     onChange={(e) => updateRow(r.id, { flag: e.target.value as TestRow['flag'] })}
-                    className="col-span-1 px-1 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold"
+                    className="col-span-2 sm:col-span-1 px-1 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold"
                   >
                     <option value="Normal">OK</option>
                     <option value="High">H</option>
