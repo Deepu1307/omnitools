@@ -958,6 +958,66 @@ export const TOOLS: Tool[] = [
     isPopular: false,
     badge: 'Collage + Stitch + Split',
   },
+  {
+    id: 'shipping-label-cropper',
+    name: 'E-Commerce Shipping Label Cropper (4×6 PDF)',
+    slug: 'shipping-label-cropper',
+    category: 'pdf',
+    professions: ['beauticians', 'drivers', 'real-estate'],
+    description: 'Crop multi-page Flipkart, Meesho, Amazon, and Shopify seller PDFs into 4×6 thermal stickers or 4-labels-per-A4 pages locally.',
+    keywords: ['flipkart label cropper', 'meesho label cropper', 'amazon shipping label cropper', '4x6 thermal pdf crop'],
+    icon: 'ReceiptIcon',
+    isPopular: true,
+    badge: 'Flipkart • Meesho • Amazon',
+  },
+  {
+    id: 'text-to-handwriting',
+    name: 'Text to Handwriting & Notebook PDF',
+    slug: 'text-to-handwriting',
+    category: 'text',
+    professions: ['teachers', 'motivators', 'designers'],
+    description: 'Convert typed notes and assignments into realistic handwritten ruled, grid, or ivory A4 sheets and export multi-page PDF or PNG ZIP.',
+    keywords: ['text to handwriting', 'handwritten assignment pdf', 'notebook paper generator', 'cursive handwriting converter'],
+    icon: 'PenToolIcon',
+    isPopular: true,
+    badge: 'Ruled A4 + PDF',
+  },
+  {
+    id: 'pdf-page-bates-numbers',
+    name: 'PDF Page & Legal Bates Numbering',
+    slug: 'pdf-page-bates-numbers',
+    category: 'pdf',
+    professions: ['lawyers', 'teachers', 'real-estate', 'finance'],
+    description: 'Stamp crisp vector page numbers (Page 1 of N, Roman) or sequential legal Bates stamps (EXH-000001) on any corner of your PDF locally.',
+    keywords: ['add page numbers to pdf', 'bates numbering pdf free', 'legal bates stamp pdf', 'page x of y pdf'],
+    icon: 'FileTextIcon',
+    isPopular: false,
+    badge: 'Vector + Legal Bates',
+  },
+  {
+    id: 'latex-to-image',
+    name: 'LaTeX Math Equation to PNG & SVG',
+    slug: 'latex-to-image',
+    category: 'developer',
+    professions: ['teachers', 'engineers', 'designers'],
+    description: 'Render LaTeX equations, fractions, integrals, and matrices into crisp standalone SVG vectors or high-DPI transparent PNGs offline.',
+    keywords: ['latex to image', 'math equation to png transparent', 'latex to svg converter', 'formula image maker'],
+    icon: 'CodeIcon',
+    isPopular: false,
+    badge: 'SVG + Retina PNG',
+  },
+  {
+    id: 'image-color-picker',
+    name: 'Image Color Picker & Palette Extractor',
+    slug: 'image-color-picker',
+    category: 'media',
+    professions: ['designers', 'engineers', 'beauticians'],
+    description: 'Pick HEX, RGB, and HSL codes from any photo or logo, inspect WCAG contrast, auto-extract dominant colors, and export CSS or PNG palettes.',
+    keywords: ['image color picker', 'color code from image hex', 'extract palette from photo', 'css variables palette'],
+    icon: 'SparklesIcon',
+    isPopular: true,
+    badge: 'HEX + CSS + WCAG',
+  },
 ];
 
 export interface CategoryHub {
@@ -992,6 +1052,10 @@ export const CATEGORY_HUBS: CategoryHub[] = [
         'protect-pdf',
         'organize-crop-pdf',
         'increase-pdf-size',
+        'shipping-label-cropper',
+        'pdf-page-bates-numbers',
+        'image-color-picker',
+        'latex-to-image',
         'gst-calculator',
         'sip-calculator',
         'income-tax-calculator',
@@ -1012,8 +1076,12 @@ export const CATEGORY_HUBS: CategoryHub[] = [
   {
     slug: 'business-tools',
     title: 'Small Business & Freelance Tools',
-    description: 'Create PDF invoices, generate WhatsApp chat links, track billable hours, and compute profit margins & GST locally with zero signups.',
-    filter: (t) => t.category === 'business' || t.id === 'gst-calculator',
+    description: 'Create PDF invoices, crop Amazon/Flipkart/Meesho shipping labels, generate WhatsApp chat links, track billable hours, and compute profit margins & GST locally.',
+    filter: (t) =>
+      t.category === 'business' ||
+      t.id === 'gst-calculator' ||
+      t.id === 'shipping-label-cropper' ||
+      t.id === 'pdf-page-bates-numbers',
   },
   {
     slug: 'health-fitness',
@@ -1036,23 +1104,29 @@ export const CATEGORY_HUBS: CategoryHub[] = [
   {
     slug: 'image-media-tools',
     title: 'Image, Photo & Video Utilities',
-    description: 'Resize, crop, convert WebP/PNG/JPG formats, make Passport Photos, remove backgrounds, generate Favicons, and trim videos inside your browser.',
-    filter: (t) => t.category === 'media',
+    description: 'Resize, crop, convert WebP/PNG/JPG formats, extract palettes, render LaTeX equations, make Passport Photos, remove backgrounds, and trim videos inside your browser.',
+    filter: (t) => t.category === 'media' || t.id === 'latex-to-image',
   },
   {
     slug: 'developer-security-tools',
     title: 'Developer, Security & Diagram Tools',
-    description: 'Format & validate JSON, convert JSON to TS/Pydantic/Go/Rust, decode JWTs, compute SHA-256 hashes, lock PDFs, diff text, and draw architecture boards.',
-    filter: (t) => t.category === 'developer' || t.category === 'security' || t.id === 'whiteboard' || t.id === 'protect-pdf',
+    description: 'Format & validate JSON, convert JSON to TS/Pydantic/Go/Rust, pick color palettes, render LaTeX, decode JWTs, lock PDFs, diff text, and draw architecture boards.',
+    filter: (t) =>
+      t.category === 'developer' ||
+      t.category === 'security' ||
+      t.id === 'whiteboard' ||
+      t.id === 'protect-pdf' ||
+      t.id === 'image-color-picker',
   },
   {
     slug: 'india-tools',
     title: 'India Daily Utility & Business Suite',
-    description: 'Print e-Aadhaar cards both-sides on A4, make Indian Passport/PAN photos, calculate GST, SIP, FD/PPF, Income Tax New vs Old Regime, and Loan EMI in INR.',
+    description: 'Print e-Aadhaar cards both-sides on A4, crop Flipkart/Meesho shipping labels, make Indian Passport/PAN photos, calculate GST, SIP, FD/PPF, Income Tax, and Loan EMI in INR.',
     filter: (t) =>
       [
         'aadhaar-id-card-printer',
         'passport-photo-maker',
+        'shipping-label-cropper',
         'compress-image-to-kb',
         'increase-image-size',
         'increase-pdf-size',

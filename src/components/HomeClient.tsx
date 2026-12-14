@@ -62,12 +62,14 @@ const POPULAR_WORKFLOW_ITEMS = [
   { href: '/tools/compress-image-to-kb', label: 'Compress Image to KB' },
   { href: '/tools/increase-image-size', label: 'Increase Image KB Size' },
   { href: '/tools/bulk-image-resizer', label: 'Bulk Image Resizer (ZIP)' },
+  { href: '/tools/shipping-label-cropper', label: 'Flipkart / Meesho / Amazon Label Cropper' },
+  { href: '/tools/text-to-handwriting', label: 'Text to Handwriting PDF' },
   { href: '/tools/protect-pdf', label: 'Protect PDF Password' },
   { href: '/tools/organize-crop-pdf', label: 'Organize & Crop PDF' },
   { href: '/tools/signature-maker', label: 'Online Signature Maker' },
   { href: '/tools/loan-emi-calculator', label: 'Loan, EMI & Refinance' },
   { href: '/tools/passport-photo-maker', label: 'Passport Photo Maker (US / EU / IN)' },
-  { href: '/tools/invoice-generator', label: 'Tax Invoice & POS Bill Studio' },
+  { href: '/tools/image-color-picker', label: 'Image Color Picker (HEX / CSS)' },
 ];
 
 export default function HomeClient() {

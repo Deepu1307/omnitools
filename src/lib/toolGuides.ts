@@ -521,6 +521,96 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['image-cropper', 'photo-signature-merger', 'photo-effects-studio'],
   },
+  'shipping-label-cropper': {
+    summary:
+      'Crop multi-page A4 seller shipping PDFs for Flipkart, Meesho, Amazon Easy Ship, and Shopify into clean 4×6 thermal stickers or 4-labels-per-A4 sheets inside your browser with crisp barcodes.',
+    steps: [
+      'Upload your bulk multi-page shipping label PDF downloaded from Seller Central / Supplier Panel.',
+      'Select Flipkart, Meesho, Amazon, or Custom and verify the indigo crop overlay on Page 1.',
+      'Choose 4×6 Thermal PDF, 4-Labels-per-A4 Sheet, or Tight Vector Crop.',
+      'Preview the generated PDF, customize the filename, and print directly.',
+    ],
+    examples: [
+      {
+        title: 'Save 75% Paper on Inkjet & Laser Printers',
+        detail:
+          'Use the 4-Labels-per-A4 mode when printing without a thermal printer so four cropped shipping stickers fit cleanly per sheet.',
+      },
+    ],
+    relatedSlugs: ['organize-crop-pdf', 'invoice-generator', 'pdf-merger'],
+  },
+  'text-to-handwriting': {
+    summary:
+      'Convert typed assignments, essays, and study notes into realistic handwritten pages on ruled notebook, grid, or ivory paper with ballpoint ink colors, pen jitter, and A4 PDF export.',
+    steps: [
+      'Type or paste your assignment text and optional top-right date.',
+      'Pick handwriting style, paper template (Ruled / Grid / Ivory / Plain), and pen ink color.',
+      'Preview paginated sheets live across multiple pages and optionally toggle Scanned Shadow.',
+      'Export the full assignment as an A4 PDF or download crisp PNG pages (ZIP).',
+    ],
+    examples: [
+      {
+        title: 'Study Notes, Lab Records & Handwritten Letters',
+        detail:
+          'Automatically wraps paragraphs across numbered A4 pages without cutting words mid-line.',
+      },
+    ],
+    relatedSlugs: ['word-counter', 'doc-scanner', 'jpg-to-pdf'],
+  },
+  'pdf-page-bates-numbers': {
+    summary:
+      'Add sharp vector page numbers (Page 1 of N, 1 / N, Roman numerals) or sequential legal Bates numbers (EXH-000001) to any corner of a PDF privately in your browser.',
+    steps: [
+      'Upload your PDF report, contract, or court discovery bundle.',
+      'Choose Standard Page Numbers or Legal Bates Numbering and pick format/prefix/digits.',
+      'Select one of 6 top/bottom positions, font, size, color, and optional Skip Cover Page.',
+      'Stamp all pages locally, check the PDF preview, and download.',
+    ],
+    examples: [
+      {
+        title: 'Legal Exhibit & Court Discovery Bundles',
+        detail:
+          'Apply EXH-000001 sequential numbering across multi-page PDF filings using Helvetica, Times Roman, or Courier vector fonts.',
+      },
+    ],
+    relatedSlugs: ['organize-crop-pdf', 'protect-pdf', 'watermark-pdf'],
+  },
+  'latex-to-image': {
+    summary:
+      'Render LaTeX math expressions, fractions, integrals, summations, and matrices into infinite-scale SVG vectors or 1x–4x high-DPI transparent PNGs offline in your browser.',
+    steps: [
+      'Type or insert LaTeX syntax using the clickable equation symbols or formula presets.',
+      'Inspect the rendered math SVG preview live as you type.',
+      'Choose Transparent, White, or Dark background, ink color, and PNG DPI scale (1x–4x).',
+      'Copy raw SVG markup or download crisp .png or .svg files.',
+    ],
+    examples: [
+      {
+        title: 'Slides, Notion Docs & Technical Papers',
+        detail:
+          'Drop crisp 3x transparent PNG formulas into Google Slides, Word, or PowerPoint without blurry screenshots.',
+      },
+    ],
+    relatedSlugs: ['whiteboard', 'image-color-picker', 'word-counter'],
+  },
+  'image-color-picker': {
+    summary:
+      'Inspect exact pixel HEX, RGB, and HSL codes from any photo or logo, check WCAG AA/AAA text contrast, auto-extract dominant brand colors, and export CSS variables or PNG swatch cards.',
+    steps: [
+      'Upload an image, brand logo, or UI screenshot (or click Try Sample Image).',
+      'Hover over any pixel and click to lock its HEX, RGB, HSL, and WCAG contrast ratio.',
+      'Browse the auto-extracted 6-color dominant palette and copy individual HEX codes or :root CSS variables.',
+      'Preview and save a visual PNG color palette card.',
+    ],
+    examples: [
+      {
+        title: 'Extract Brand Colors & Check Accessibility Contrast',
+        detail:
+          'Verify whether a sampled brand shade achieves 4.5:1 WCAG AA readability against white or black before coding CSS.',
+      },
+    ],
+    relatedSlugs: ['favicon-generator', 'image-cropper', 'photo-effects-studio'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {
