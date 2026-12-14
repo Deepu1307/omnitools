@@ -17,6 +17,8 @@ import {
   Maximize2,
   Minimize2,
   ShieldCheck,
+  ImagePlus,
+  X,
 } from 'lucide-react';
 
 interface TestRow {
@@ -35,6 +37,11 @@ interface LabProfile {
   phone: string;
   website: string;
   pathologist: string;
+  reportTitle: string;
+  footerText: string;
+  accentColor: string;
+  logoDataUrl: string;
+  signatureDataUrl: string;
 }
 
 const LAB_PROFILE_KEY = 'localkit_pathology_lab_profile_v1';
@@ -46,6 +53,11 @@ const DEFAULT_PROFILE: LabProfile = {
   phone: '+91 9876543210',
   website: 'localkit.online',
   pathologist: 'Dr. A. Sharma, MD (Pathology)',
+  reportTitle: 'CLINICAL PATHOLOGY REPORT',
+  footerText: 'Tested at LocalKit Diagnostics • Electronically verified report • Not valid for medico-legal purposes.',
+  accentColor: '#0e7490',
+  logoDataUrl: '',
+  signatureDataUrl: '',
 };
 
 const TEST_TEMPLATES: Record<string, { label: string; rows: Omit<TestRow, 'id'>[] }> = {
@@ -150,6 +162,16 @@ export default function PathologyLabReportGeneratorPage() {
     } catch {
       // ignore
     }
+  };
+
+  const handleImageUpload = (file: File, field: 'logoDataUrl' | 'signatureDataUrl') => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setProfile((prev) => ({ ...prev, [field]: reader.result as string }));
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const applyTemplate = (key: string) => {
@@ -303,6 +325,92 @@ export default function PathologyLabReportGeneratorPage() {
                   onChange={(e) => setProfile({ ...profile, pathologist: e.target.value })}
                   className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
                 />
+                <input
+                  type="text"
+                  placeholder="Website / Email"
+                  value={profile.website}
+                  onChange={(e) => setProfile({ ...profile, website: e.target.value })}
+                  className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                />
+                <input
+                  type="text"
+                  placeholder="Report Header Title (e.g. CLINICAL PATHOLOGY REPORT)"
+                  value={profile.reportTitle}
+                  onChange={(e) => setProfile({ ...profile, reportTitle: e.target.value })}
+                  className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                />
+                <input
+                  type="text"
+                  placeholder="Custom Footer Text"
+                  value={profile.footerText}
+                  onChange={(e) => setProfile({ ...profile, footerText: e.target.value })}
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-800"
+                />
+              </div>
+
+              {/* Separate Logo, Signature & Accent Color */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <ImagePlus className="w-3.5 h-3.5 text-cyan-700" />
+                  <span>{profile.logoDataUrl ? 'Change Lab Logo' : 'Upload Lab Logo'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(f, 'logoDataUrl');
+                    }}
+                  />
+                </label>
+                {profile.logoDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ ...profile, logoDataUrl: '' })}
+                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Remove Lab Logo"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <ImagePlus className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>{profile.signatureDataUrl ? 'Change Sign/Stamp' : 'Upload Sign/Stamp'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(f, 'signatureDataUrl');
+                    }}
+                  />
+                </label>
+                {profile.signatureDataUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ ...profile, signatureDataUrl: '' })}
+                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Remove Signature/Stamp"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <div className="flex items-center gap-1.5 ml-auto">
+                  <span className="text-[11px] font-bold text-slate-500">Accent:</span>
+                  {['#0e7490', '#0f172a', '#2563eb', '#059669', '#7c3aed'].map((col) => (
+                    <button
+                      key={col}
+                      type="button"
+                      onClick={() => setProfile({ ...profile, accentColor: col })}
+                      style={{ backgroundColor: col }}
+                      className={`w-5 h-5 rounded-full border-2 ${profile.accentColor === col ? 'border-slate-900 scale-110' : 'border-white'}`}
+                      aria-label={`Select accent color ${col}`}
+                    />
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -438,17 +546,37 @@ export default function PathologyLabReportGeneratorPage() {
 
           {/* Right: Live A4 Printable Report */}
           <div className={`${showPreview ? 'lg:col-span-6 block' : 'hidden print:block'} bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:p-0`}>
-            <div className="border-b-2 border-slate-900 pb-4 mb-4 flex justify-between items-start gap-4">
-              <div>
-                <h2 className="text-xl font-black text-slate-900">{profile.labName}</h2>
-                <p className="text-xs font-semibold text-cyan-700">{profile.tagline}</p>
-                <p className="text-[11px] text-slate-500 mt-1">{profile.address}</p>
+            <div style={{ borderBottomColor: profile.accentColor }} className="border-b-2 pb-4 mb-4 flex justify-between items-start gap-4">
+              <div className="flex items-start gap-3">
+                {profile.logoDataUrl && (
+                  <img
+                    src={profile.logoDataUrl}
+                    alt="Lab Logo"
+                    className="w-14 h-14 object-contain rounded-lg shrink-0"
+                  />
+                )}
+                <div>
+                  <h2 style={{ color: profile.accentColor }} className="text-xl font-black">{profile.labName}</h2>
+                  <p className="text-xs font-semibold text-slate-600">{profile.tagline}</p>
+                  <p className="text-[11px] text-slate-500 mt-1">{profile.address}</p>
+                </div>
               </div>
-              <div className="text-right text-[11px] text-slate-600">
+              <div className="text-right text-[11px] text-slate-600 shrink-0">
                 <p className="font-bold">{profile.phone}</p>
                 <p>{profile.website}</p>
               </div>
             </div>
+
+            {profile.reportTitle && (
+              <div className="text-center mb-4">
+                <span
+                  style={{ backgroundColor: `${profile.accentColor}15`, color: profile.accentColor }}
+                  className="inline-block px-3 py-1 rounded-md text-xs font-black tracking-wider uppercase"
+                >
+                  {profile.reportTitle}
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200 mb-5">
               <div><span className="text-slate-500">Patient:</span> <strong>{patientName}</strong></div>
@@ -495,11 +623,25 @@ export default function PathologyLabReportGeneratorPage() {
                 100% browser-generated
               </span>
               <div className="text-right">
-                <div className="h-8" />
+                {profile.signatureDataUrl ? (
+                  <img
+                    src={profile.signatureDataUrl}
+                    alt="Authorized Signature"
+                    className="h-12 object-contain ml-auto mb-1"
+                  />
+                ) : (
+                  <div className="h-8" />
+                )}
                 <p className="font-bold text-slate-900">{profile.pathologist}</p>
                 <p className="text-[11px] text-slate-500">Authorized Signatory</p>
               </div>
             </div>
+
+            {profile.footerText && (
+              <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-500">
+                {profile.footerText}
+              </div>
+            )}
           </div>
         </div>
       </div>
