@@ -423,7 +423,7 @@ export default function PosReceiptMakerPage() {
   };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 py-5 sm:py-7">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
       <style>{`
         @media print {
           body * { visibility: hidden !important; }
@@ -470,7 +470,7 @@ export default function PosReceiptMakerPage() {
         }
       >
         {isMaximized && (
-          <div className="max-w-[1600px] mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
             <span className="text-sm font-extrabold text-slate-900">
               POS Counter Mode — {profile.shopName || 'LocalKit POS'}
             </span>
@@ -484,7 +484,7 @@ export default function PosReceiptMakerPage() {
             </button>
           </div>
         )}
-        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-5 items-start ${isMaximized ? 'max-w-[1600px] mx-auto' : ''}`}>
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'max-w-7xl mx-auto' : ''}`}>
           {/* Left: Clean Fast Counter Form */}
           <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
             {/* Paper Size Selector */}
@@ -581,28 +581,28 @@ export default function PosReceiptMakerPage() {
                 value={profile.shopName}
                 onChange={(e) => setProfile({ ...profile, shopName: e.target.value })}
                 placeholder="Shop / Restaurant Name"
-                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-bold text-slate-800"
               />
               <input
                 type="text"
                 value={profile.subtitle}
                 onChange={(e) => setProfile({ ...profile, subtitle: e.target.value })}
                 placeholder="Subtitle (e.g. Family Restaurant)"
-                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800"
               />
               <input
                 type="text"
                 value={profile.address}
                 onChange={(e) => setProfile({ ...profile, address: e.target.value })}
                 placeholder="Address"
-                className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800"
               />
               <input
                 type="text"
                 value={profile.gstin}
                 onChange={(e) => setProfile({ ...profile, gstin: e.target.value })}
                 placeholder="GSTIN (Optional)"
-                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-semibold text-slate-800"
+                className="px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-mono font-semibold text-slate-800"
               />
               <div className="flex rounded-xl border border-slate-300 bg-white overflow-hidden">
                 <select
@@ -639,7 +639,7 @@ export default function PosReceiptMakerPage() {
                   onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
                   placeholder="Phone number"
                   aria-label="Phone number"
-                  className="flex-1 min-w-0 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none"
+                  className="flex-1 min-w-0 px-3.5 py-2.5 text-sm font-semibold text-slate-800 focus:outline-none"
                 />
               </div>
               <input
@@ -647,7 +647,7 @@ export default function PosReceiptMakerPage() {
                 value={profile.website}
                 onChange={(e) => setProfile({ ...profile, website: e.target.value })}
                 placeholder="Website (Optional, e.g. myshop.com)"
-                className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+                className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-slate-800"
               />
             </div>
           </div>
@@ -678,7 +678,7 @@ export default function PosReceiptMakerPage() {
                   setBillNo(e.target.value);
                   setCustomFilename(`pos-bill-${e.target.value || 'receipt'}`);
                 }}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
               />
             </div>
             <div>
@@ -688,7 +688,7 @@ export default function PosReceiptMakerPage() {
                 value={tableNo}
                 onChange={(e) => setTableNo(e.target.value)}
                 placeholder="Optional"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
               />
             </div>
             <div>
@@ -697,7 +697,7 @@ export default function PosReceiptMakerPage() {
                 type="text"
                 value={profile.cashier}
                 onChange={(e) => setProfile({ ...profile, cashier: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800"
               />
             </div>
           </div>
@@ -844,7 +844,7 @@ export default function PosReceiptMakerPage() {
                 min={0}
                 value={discount}
                 onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
               />
             </div>
             <div>
@@ -854,7 +854,7 @@ export default function PosReceiptMakerPage() {
                 min={0}
                 value={received}
                 onChange={(e) => setReceived(Math.max(0, Number(e.target.value) || 0))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-800"
               />
             </div>
             <div>
@@ -863,7 +863,7 @@ export default function PosReceiptMakerPage() {
                 type="text"
                 value={profile.footerNote}
                 onChange={(e) => setProfile({ ...profile, footerNote: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800"
               />
             </div>
           </div>
