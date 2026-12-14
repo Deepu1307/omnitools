@@ -34,6 +34,7 @@ interface ShopProfile {
   subtitle: string;
   address: string;
   gstin: string;
+  countryCode: string;
   phone: string;
   website: string;
   cashier: string;
@@ -57,6 +58,7 @@ const DEFAULT_PROFILE: ShopProfile = {
   subtitle: 'Retail & Local Services',
   address: '123 Main Market Road, Suite 4',
   gstin: '',
+  countryCode: '+91',
   phone: '0000000000',
   website: 'localkit.online',
   cashier: 'Counter-1',
@@ -284,7 +286,10 @@ export default function PosReceiptMakerPage() {
     drawCentered(profile.subtitle, baseSize, false);
     drawCentered(profile.address, baseSize - 0.5, false);
     if (enableTax && profile.gstin) drawCentered(`GST: ${profile.gstin}`, baseSize - 0.5, false);
-    if (profile.phone) drawCentered(`Mob: ${profile.phone}`, baseSize - 0.5, false);
+    if (profile.phone) {
+      const fullPhone = profile.countryCode ? `${profile.countryCode} ${profile.phone}` : profile.phone;
+      drawCentered(`Mob: ${fullPhone}`, baseSize - 0.5, false);
+    }
     if (profile.website) drawCentered(profile.website, baseSize - 0.5, false);
     drawLine();
 
@@ -485,13 +490,31 @@ export default function PosReceiptMakerPage() {
                 placeholder="GSTIN (Optional)"
                 className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-semibold text-slate-800"
               />
-              <input
-                type="text"
-                value={profile.phone}
-                onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
-                placeholder="Phone / Mobile"
-                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
-              />
+              <div className="flex rounded-xl border border-slate-300 bg-white overflow-hidden">
+                <select
+                  value={profile.countryCode}
+                  onChange={(e) => setProfile({ ...profile, countryCode: e.target.value })}
+                  aria-label="Country code"
+                  className="px-2 py-2 bg-slate-100 border-r border-slate-200 text-xs font-bold text-slate-700 shrink-0"
+                >
+                  <option value="+91">+91 (IN)</option>
+                  <option value="+1">+1 (US/CA)</option>
+                  <option value="+44">+44 (UK)</option>
+                  <option value="+971">+971 (AE)</option>
+                  <option value="+61">+61 (AU)</option>
+                  <option value="+65">+65 (SG)</option>
+                  <option value="+49">+49 (DE)</option>
+                  <option value="">None</option>
+                </select>
+                <input
+                  type="tel"
+                  value={profile.phone}
+                  onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                  placeholder="Phone number"
+                  aria-label="Phone number"
+                  className="flex-1 min-w-0 px-3 py-2 text-xs font-semibold text-slate-800 focus:outline-none"
+                />
+              </div>
               <input
                 type="text"
                 value={profile.website}
@@ -754,7 +777,11 @@ export default function PosReceiptMakerPage() {
               {profile.subtitle && <p className="font-semibold">{profile.subtitle}</p>}
               {profile.address && <p className="text-[10px] text-slate-700">{profile.address}</p>}
               {enableTax && profile.gstin && <p className="text-[10px] font-semibold">GST: {profile.gstin}</p>}
-              {profile.phone && <p className="text-[10px]">Mob: {profile.phone}</p>}
+              {profile.phone && (
+                <p className="text-[10px]">
+                  Mob: {profile.countryCode ? `${profile.countryCode} ` : ''}{profile.phone}
+                </p>
+              )}
               {profile.website && <p className="text-[10px]">{profile.website}</p>}
             </div>
 
