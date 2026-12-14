@@ -11,6 +11,8 @@ import {
   Check,
   ShieldCheck,
   RotateCcw,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
 import BackToToolsLink from '@/components/BackToToolsLink';
@@ -136,6 +138,7 @@ export default function PosReceiptMakerPage() {
   const [customMm, setCustomMm] = useState<number>(72);
   const [customFilename, setCustomFilename] = useState<string>('pos-bill-43001');
   const [billHistory, setBillHistory] = useState<SavedBillSnapshot[]>([]);
+  const [isMaximized, setIsMaximized] = useState<boolean>(false);
 
   useEffect(() => {
     setBillDateTime(formatNowDateTime());
@@ -163,6 +166,14 @@ export default function PosReceiptMakerPage() {
 
     return () => window.clearInterval(clockTimer);
   }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isMaximized) setIsMaximized(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isMaximized]);
 
   const saveShopProfile = () => {
     try {
@@ -451,14 +462,49 @@ export default function PosReceiptMakerPage() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Clean Fast Counter Form */}
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
-          {/* Paper Size Selector */}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-2">
-              Printer / Paper Size
-            </label>
+      <div
+        className={
+          isMaximized
+            ? 'fixed inset-0 z-50 bg-slate-100 overflow-y-auto p-4 sm:p-6'
+            : ''
+        }
+      >
+        {isMaximized && (
+          <div className="max-w-7xl mx-auto flex items-center justify-between gap-2 mb-4 print:hidden">
+            <span className="text-sm font-extrabold text-slate-900">
+              POS Counter Mode — {profile.shopName || 'LocalKit POS'}
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsMaximized(false)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-sm"
+            >
+              <Minimize2 className="w-3.5 h-3.5" />
+              <span>Minimize (Esc)</span>
+            </button>
+          </div>
+        )}
+        <div className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-start ${isMaximized ? 'max-w-7xl mx-auto' : ''}`}>
+          {/* Left: Clean Fast Counter Form */}
+          <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
+            {/* Paper Size Selector */}
+            <div>
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label className="block text-xs font-bold text-slate-700">
+                  Printer / Paper Size
+                </label>
+                {!isMaximized && (
+                  <button
+                    type="button"
+                    onClick={() => setIsMaximized(true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700"
+                    title="Expand POS workspace full screen"
+                  >
+                    <Maximize2 className="w-3 h-3" />
+                    <span>Maximize</span>
+                  </button>
+                )}
+              </div>
             <div className="flex flex-wrap gap-2">
               {(
                 [
@@ -1019,6 +1065,7 @@ export default function PosReceiptMakerPage() {
             <span>100% browser billing • Shop details saved locally</span>
           </div>
         </div>
+      </div>
       </div>
 
       <div className="my-8 print:hidden">
