@@ -1037,7 +1037,7 @@ export default function InvoiceGeneratorPage() {
           ? `${customPaperHeight}${customPaperUnit} ${customPaperWidth}${customPaperUnit}`
           : `${customPaperWidth}${customPaperUnit} ${customPaperHeight}${customPaperUnit}`
       }; margin: 10mm; }`
-    : `@page { size: ${activePaper.cssSize} ${orientation}; margin: 10mm; }`;
+    : `@page { size: ${activePaper.cssSize} ${orientation}; margin: 0; }`;
 
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 print:p-0 print:max-w-none">
