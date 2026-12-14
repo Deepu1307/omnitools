@@ -42,18 +42,18 @@ interface ShopProfile {
 const STORAGE_KEY = 'localkit_pos_shop_profile_v1';
 
 const DEFAULT_PROFILE: ShopProfile = {
-  shopName: 'Hotel The Crown Plaza',
-  subtitle: 'Family Restaurant',
-  address: 'Main Market Road, City Center',
-  gstin: '10AYQPS4153E1ZH',
-  phone: '9876543210, 9123456780',
-  cashier: 'Counter-1',
-  footerNote: 'Thank you! Visit Again',
+  shopName: 'Maa Diagnostic Centre',
+  subtitle: 'Pathology & Diagnostic Lab',
+  address: 'Main Road, Near Bus Stand',
+  gstin: '',
+  phone: '9876543210',
+  cashier: 'Reception-1',
+  footerNote: 'Thank you! Get Well Soon',
 };
 
 const DEFAULT_ITEMS: PosItem[] = [
-  { id: '1', name: 'Veg Hakka Chowmein', price: 160, qty: 1, gstPct: 5 },
-  { id: '2', name: 'Water Bottle 1L', price: 20, qty: 1, gstPct: 0 },
+  { id: '1', name: 'CBC (Complete Blood Count)', price: 350, qty: 1, gstPct: 0 },
+  { id: '2', name: 'Blood Sugar (Fasting / PP)', price: 120, qty: 1, gstPct: 0 },
 ];
 
 const FAQS = [
@@ -93,13 +93,13 @@ export default function PosReceiptMakerPage() {
   const [savedNotice, setSavedNotice] = useState(false);
 
   const [billNo, setBillNo] = useState<string>('43001');
-  const [billTitle, setBillTitle] = useState<string>('Tax Invoice');
-  const [enableTax, setEnableTax] = useState<boolean>(true);
-  const [tableNo, setTableNo] = useState<string>('4');
+  const [billTitle, setBillTitle] = useState<string>('Invoice');
+  const [enableTax, setEnableTax] = useState<boolean>(false);
+  const [tableNo, setTableNo] = useState<string>('');
   const [billDateTime, setBillDateTime] = useState<string>('');
   const [taxInclusive, setTaxInclusive] = useState<boolean>(true);
   const [discount, setDiscount] = useState<number>(0);
-  const [received, setReceived] = useState<number>(200);
+  const [received, setReceived] = useState<number>(500);
   const [items, setItems] = useState<PosItem[]>(DEFAULT_ITEMS);
 
   const [paperPreset, setPaperPreset] = useState<PaperPreset>('80mm');
