@@ -27,6 +27,7 @@ interface PosItem {
   price: number;
   qty: number;
   gstPct: number;
+  discountPct?: number;
 }
 
 interface ShopProfile {
@@ -194,10 +195,15 @@ export default function PosReceiptMakerPage() {
     let totalCgst = 0;
     let totalSgst = 0;
 
+    let totalItemDiscount = 0;
     const slabMap = new Map<number, { saleValue: number; cgst: number; sgst: number }>();
 
     items.forEach((it) => {
-      const lineGross = Math.max(0, it.price) * Math.max(0, it.qty);
+      const rawGross = Math.max(0, it.price) * Math.max(0, it.qty);
+      const discPct = Math.max(0, Math.min(100, it.discountPct || 0));
+      const itemDiscAmt = (rawGross * discPct) / 100;
+      totalItemDiscount += itemDiscAmt;
+      const lineGross = Math.max(0, rawGross - itemDiscAmt);
       totalQty += Math.max(0, it.qty);
       const rate = enableTax ? Math.max(0, it.gstPct) : 0;
 
@@ -224,11 +230,12 @@ export default function PosReceiptMakerPage() {
       }
     });
 
+    const totalDiscountShown = totalItemDiscount + Math.max(0, discount);
     const grandTotal = Math.max(0, netAmount - Math.max(0, discount));
     const returnAmt = Math.max(0, received - grandTotal);
     const slabs = Array.from(slabMap.entries()).sort((a, b) => a[0] - b[0]);
 
-    return { totalQty, netAmount, totalCgst, totalSgst, grandTotal, returnAmt, slabs };
+    return { totalQty, netAmount, totalItemDiscount, totalDiscountShown, totalCgst, totalSgst, grandTotal, returnAmt, slabs };
   }, [items, enableTax, taxInclusive, discount, received]);
 
   const addItem = () => {
@@ -358,14 +365,16 @@ export default function PosReceiptMakerPage() {
 
     drawLR('Description', 'Price  Qty  Amt', baseSize - 0.5, true);
     items.forEach((it) => {
-      const amt = (it.price * it.qty).toFixed(2);
-      const name = (it.name || 'Item').slice(0, isCompact ? 16 : 24);
+      const rawGross = it.price * it.qty;
+      const discPct = Math.max(0, Math.min(100, it.discountPct || 0));
+      const amt = (rawGross * (1 - discPct / 100)).toFixed(2);
+      const name = `${(it.name || 'Item').slice(0, isCompact ? 13 : 20)}${discPct > 0 ? ` (-${discPct}%)` : ''}`;
       drawLR(name, `${it.price.toFixed(0)} x${it.qty}  ${amt}`, baseSize - 0.5, false);
     });
     drawLine();
 
     drawLR('Net Amount', totals.netAmount.toFixed(2), baseSize, false);
-    if (discount > 0) drawLR('Discount', `-${discount.toFixed(2)}`, baseSize, false);
+    if (totals.totalDiscountShown > 0) drawLR('Discount', `-${totals.totalDiscountShown.toFixed(2)}`, baseSize, false);
     if (enableTax) {
       drawLR('CGST', totals.totalCgst.toFixed(2), baseSize - 0.5, false);
       drawLR('SGST', totals.totalSgst.toFixed(2), baseSize - 0.5, false);
@@ -728,7 +737,26 @@ export default function PosReceiptMakerPage() {
                       )
                     }
                     aria-label="Item quantity"
-                    className="col-span-4 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                    className="col-span-3 sm:col-span-1 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={it.discountPct || 0}
+                    onChange={(e) =>
+                      setItems((prev) =>
+                        prev.map((x) =>
+                          x.id === it.id
+                            ? { ...x, discountPct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) }
+                            : x
+                        )
+                      )
+                    }
+                    title="Item Discount %"
+                    placeholder="Disc%"
+                    aria-label="Item discount percentage"
+                    className="col-span-3 sm:col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
                   />
                   {enableTax && (
                     <select
@@ -897,14 +925,21 @@ export default function PosReceiptMakerPage() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((it) => (
-                  <tr key={it.id} className="align-top">
-                    <td className="py-0.5 pr-1">{it.name || 'Item'}</td>
-                    <td className="py-0.5 text-right">{it.price.toFixed(0)}</td>
-                    <td className="py-0.5 text-right">{it.qty}</td>
-                    <td className="py-0.5 text-right font-bold">{(it.price * it.qty).toFixed(2)}</td>
-                  </tr>
-                ))}
+                {items.map((it) => {
+                  const discPct = Math.max(0, Math.min(100, it.discountPct || 0));
+                  const lineNet = it.price * it.qty * (1 - discPct / 100);
+                  return (
+                    <tr key={it.id} className="align-top">
+                      <td className="py-0.5 pr-1">
+                        {it.name || 'Item'}
+                        {discPct > 0 && <span className="text-[9px] text-slate-600"> (-{discPct}%)</span>}
+                      </td>
+                      <td className="py-0.5 text-right">{it.price.toFixed(0)}</td>
+                      <td className="py-0.5 text-right">{it.qty}</td>
+                      <td className="py-0.5 text-right font-bold">{lineNet.toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
 
@@ -914,10 +949,10 @@ export default function PosReceiptMakerPage() {
                 <span>Net Amount</span>
                 <span className="font-bold">{totals.netAmount.toFixed(2)}</span>
               </div>
-              {discount > 0 && (
+              {totals.totalDiscountShown > 0 && (
                 <div className="flex justify-between">
                   <span>Dis Amount</span>
-                  <span>-{discount.toFixed(2)}</span>
+                  <span>-{totals.totalDiscountShown.toFixed(2)}</span>
                 </div>
               )}
               {enableTax && (
