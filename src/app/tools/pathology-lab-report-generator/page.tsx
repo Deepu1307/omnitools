@@ -229,6 +229,20 @@ export default function PathologyLabReportGeneratorPage() {
           body {
             background: #ffffff !important;
           }
+          table {
+            page-break-inside: auto;
+          }
+          thead {
+            display: table-header-group;
+          }
+          tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
+          .print-keep-together {
+            break-inside: avoid;
+            page-break-inside: avoid;
+          }
         }
       `}</style>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6 print:hidden">
@@ -657,13 +671,13 @@ export default function PathologyLabReportGeneratorPage() {
             </table>
 
             {notes && (
-              <div className="text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-8">
+              <div className="print-keep-together text-xs text-slate-700 bg-slate-50 p-3 rounded-xl border border-slate-200 mb-8">
                 <strong className="block text-[11px] uppercase text-slate-500 mb-1">Clinical Notes</strong>
                 {notes}
               </div>
             )}
 
-            <div className="flex justify-between items-end pt-6 border-t border-slate-200 text-xs">
+            <div className="print-keep-together flex justify-between items-end pt-6 border-t border-slate-200 text-xs">
               <span className="text-[11px] text-slate-400 flex items-center gap-1 print:hidden">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 100% browser-generated
