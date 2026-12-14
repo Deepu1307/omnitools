@@ -19,7 +19,7 @@ import AdBanner from '@/components/AdBanner';
 import ToolFaqSection from '@/components/ToolFaqSection';
 import { FilenameInput } from '@/components/OutputPreviewModal';
 
-type PaperPreset = '58mm' | '80mm' | 'a5' | 'a4' | 'custom';
+type PaperPreset = '58mm' | '76mm' | '80mm' | '104mm' | '112mm' | 'a5' | 'a4' | 'custom';
 
 interface PosItem {
   id: string;
@@ -136,8 +136,14 @@ export default function PosReceiptMakerPage() {
   const paperWidthMm =
     paperPreset === '58mm'
       ? 58
+      : paperPreset === '76mm'
+      ? 76
       : paperPreset === '80mm'
       ? 80
+      : paperPreset === '104mm'
+      ? 104
+      : paperPreset === '112mm'
+      ? 112
       : paperPreset === 'a5'
       ? 148
       : paperPreset === 'a4'
@@ -362,10 +368,13 @@ export default function PosReceiptMakerPage() {
             <div className="flex flex-wrap gap-2">
               {(
                 [
-                  ['58mm', '58mm Thermal (2")'],
-                  ['80mm', '80mm Thermal (3")'],
-                  ['a5', 'A5 Half Page'],
-                  ['a4', 'A4 Full Page'],
+                  ['58mm', '58mm (2" Mini / Sunmi)'],
+                  ['76mm', '76mm (3" Kitchen / U220)'],
+                  ['80mm', '80mm (3" Epson / TVS / Star)'],
+                  ['104mm', '104mm (4" Zebra / Field)'],
+                  ['112mm', '112mm (4.4" Wholesale / Lab)'],
+                  ['a5', 'A5 (148mm)'],
+                  ['a4', 'A4 (210mm)'],
                   ['custom', 'Custom mm'],
                 ] as [PaperPreset, string][]
               ).map(([id, label]) => (
