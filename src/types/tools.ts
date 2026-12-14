@@ -1163,6 +1163,18 @@ export const TOOLS: Tool[] = [
     badge: '100KB Web Preset',
   },
   {
+    id: 'pathology-lab-report-generator',
+    name: 'Pathology Lab Report Generator (CBC, LFT, KFT)',
+    slug: 'pathology-lab-report-generator',
+    category: 'business',
+    professions: ['doctors'],
+    description: 'Generate printable A4 pathology & diagnostic lab reports with CBC, LFT, KFT, Lipid, Thyroid & Blood Sugar templates and abnormal value flags.',
+    keywords: ['pathology lab report generator', 'cbc report format pdf', 'diagnostic lab report maker', 'blood test report template'],
+    icon: 'FlaskConical',
+    isPopular: false,
+    badge: 'Diagnostic Lab',
+  },
+  {
     id: 'pos-receipt-maker',
     name: 'POS Receipt & Thermal Bill Maker (58mm/80mm)',
     slug: 'pos-receipt-maker',
