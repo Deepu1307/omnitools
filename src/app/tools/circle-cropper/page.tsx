@@ -132,7 +132,7 @@ export default function CircleCropperPage() {
   };
 
   return (
-    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <BackToToolsLink className="" />
         <ShareToolButton toolName="Circle Image Cropper & Avatar Maker" slug="circle-cropper" />

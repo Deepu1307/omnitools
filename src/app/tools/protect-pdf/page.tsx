@@ -121,7 +121,7 @@ export default function ProtectPdfPage() {
   };
 
   return (
-    <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
         <BackToToolsLink />
         <ShareToolButton toolName="Protect PDF with Password" slug="protect-pdf" />

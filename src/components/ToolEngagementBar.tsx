@@ -240,7 +240,7 @@ export default function ToolEngagementBar() {
   const nextTool = idxInPool >= 0 && hubPool.length > 1 ? hubPool[(idxInPool + 1) % hubPool.length] : null;
 
   return (
-    <section className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 mb-4 space-y-6 print:hidden">
+    <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 mt-10 mb-4 space-y-6 print:hidden">
       {/* Breadcrumb + Previous / Next Tool Quick Navigation */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 space-y-3 shadow-2xs">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
