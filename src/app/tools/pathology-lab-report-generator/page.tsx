@@ -42,6 +42,8 @@ interface LabProfile {
   accentColor: string;
   logoDataUrl: string;
   signatureDataUrl: string;
+  headerImageUrl: string;
+  footerImageUrl: string;
 }
 
 const LAB_PROFILE_KEY = 'localkit_pathology_lab_profile_v1';
@@ -58,7 +60,30 @@ const DEFAULT_PROFILE: LabProfile = {
   accentColor: '#0e7490',
   logoDataUrl: '',
   signatureDataUrl: '',
+  headerImageUrl: '',
+  footerImageUrl: '',
 };
+
+const SAMPLE_HEADER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="110" viewBox="0 0 800 110">
+    <rect width="800" height="110" fill="#0e7490" rx="8"/>
+    <circle cx="58" cy="55" r="28" fill="#ffffff" fill-opacity="0.18"/>
+    <text x="58" y="63" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff">+</text>
+    <text x="105" y="48" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff">LOCALKIT DIAGNOSTICS &amp; PATHOLOGY</text>
+    <text x="105" y="72" font-family="Arial,sans-serif" font-size="13" fill="#cffafe">NABL Accredited Lab • 24x7 Automated Biochemistry &amp; Hematology</text>
+    <text x="775" y="48" text-anchor="end" font-family="Arial,sans-serif" font-size="13" font-weight="bold" fill="#ffffff">+91 9876543210</text>
+    <text x="775" y="70" text-anchor="end" font-family="Arial,sans-serif" font-size="12" fill="#cffafe">101 Health Plaza, Main Market Road</text>
+  </svg>`
+)}`;
+
+const SAMPLE_FOOTER_SVG = `data:image/svg+xml;utf8,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="56" viewBox="0 0 800 56">
+    <rect width="800" height="56" fill="#f1f5f9" rx="6"/>
+    <line x1="0" y1="2" x2="800" y2="2" stroke="#0e7490" stroke-width="3"/>
+    <text x="400" y="25" text-anchor="middle" font-family="Arial,sans-serif" font-size="12" font-weight="bold" fill="#0f172a">Home Sample Collection Available • Reports Online at localkit.online</text>
+    <text x="400" y="43" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" fill="#475569">Electronically verified clinical report • Not valid for medico-legal purposes</text>
+  </svg>`
+)}`;
 
 const TEST_TEMPLATES: Record<string, { label: string; rows: Omit<TestRow, 'id'>[] }> = {
   cbc: {
@@ -182,7 +207,10 @@ export default function PathologyLabReportGeneratorPage() {
     }
   };
 
-  const handleImageUpload = (file: File, field: 'logoDataUrl' | 'signatureDataUrl') => {
+  const handleImageUpload = (
+    file: File,
+    field: 'logoDataUrl' | 'signatureDataUrl' | 'headerImageUrl' | 'footerImageUrl'
+  ) => {
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -460,6 +488,71 @@ export default function PathologyLabReportGeneratorPage() {
                   ))}
                 </div>
               </div>
+
+              {/* Optional Full-Width Header & Footer Banner Uploads + Sample Testers */}
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <ImagePlus className="w-3.5 h-3.5 text-cyan-700" />
+                  <span>{profile.headerImageUrl ? 'Change Header Banner' : 'Upload Header Banner'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(f, 'headerImageUrl');
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setProfile({ ...profile, headerImageUrl: SAMPLE_HEADER_SVG })}
+                  className="px-2 py-1.5 rounded-lg bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 text-[11px] font-bold text-cyan-800"
+                >
+                  Sample Header
+                </button>
+                {profile.headerImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ ...profile, headerImageUrl: '' })}
+                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Remove Header Banner"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+
+                <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 cursor-pointer">
+                  <ImagePlus className="w-3.5 h-3.5 text-indigo-600" />
+                  <span>{profile.footerImageUrl ? 'Change Footer Banner' : 'Upload Footer Banner'}</span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleImageUpload(f, 'footerImageUrl');
+                    }}
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setProfile({ ...profile, footerImageUrl: SAMPLE_FOOTER_SVG })}
+                  className="px-2 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-[11px] font-bold text-indigo-800"
+                >
+                  Sample Footer
+                </button>
+                {profile.footerImageUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setProfile({ ...profile, footerImageUrl: '' })}
+                    className="p-1 rounded-lg text-rose-600 hover:bg-rose-50"
+                    title="Remove Footer Banner"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Patient Details */}
@@ -606,26 +699,36 @@ export default function PathologyLabReportGeneratorPage() {
 
           {/* Right: Live A4 Printable Report */}
           <div className={`${showPreview ? 'lg:col-span-6 flex' : 'hidden print:flex'} flex-col print:min-h-[297mm] bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:rounded-none print:p-[14mm]`}>
-            <div style={{ borderBottomColor: profile.accentColor }} className="border-b-2 pb-4 mb-4 flex justify-between items-start gap-4">
-              <div className="flex items-start gap-3">
-                {profile.logoDataUrl && (
-                  <img
-                    src={profile.logoDataUrl}
-                    alt="Lab Logo"
-                    className="w-14 h-14 object-contain rounded-lg shrink-0"
-                  />
-                )}
-                <div>
-                  <h2 style={{ color: profile.accentColor }} className="text-xl font-black">{profile.labName}</h2>
-                  <p className="text-xs font-semibold text-slate-600">{profile.tagline}</p>
-                  <p className="text-[11px] text-slate-500 mt-1">{profile.address}</p>
+            {profile.headerImageUrl ? (
+              <div className="mb-4">
+                <img
+                  src={profile.headerImageUrl}
+                  alt="Lab Header Banner"
+                  className="w-full max-h-28 object-contain"
+                />
+              </div>
+            ) : (
+              <div style={{ borderBottomColor: profile.accentColor }} className="border-b-2 pb-4 mb-4 flex justify-between items-start gap-4">
+                <div className="flex items-start gap-3">
+                  {profile.logoDataUrl && (
+                    <img
+                      src={profile.logoDataUrl}
+                      alt="Lab Logo"
+                      className="w-14 h-14 object-contain rounded-lg shrink-0"
+                    />
+                  )}
+                  <div>
+                    <h2 style={{ color: profile.accentColor }} className="text-xl font-black">{profile.labName}</h2>
+                    <p className="text-xs font-semibold text-slate-600">{profile.tagline}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">{profile.address}</p>
+                  </div>
+                </div>
+                <div className="text-right text-[11px] text-slate-600 shrink-0">
+                  <p className="font-bold">{profile.phone}</p>
+                  <p>{profile.website}</p>
                 </div>
               </div>
-              <div className="text-right text-[11px] text-slate-600 shrink-0">
-                <p className="font-bold">{profile.phone}</p>
-                <p>{profile.website}</p>
-              </div>
-            </div>
+            )}
 
             {profile.reportTitle && (
               <div className="text-center mb-4">
@@ -694,10 +797,20 @@ export default function PathologyLabReportGeneratorPage() {
                 </div>
               </div>
 
-              {profile.footerText && (
-                <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-500">
-                  {profile.footerText}
+              {profile.footerImageUrl ? (
+                <div className="mt-4 pt-2">
+                  <img
+                    src={profile.footerImageUrl}
+                    alt="Lab Footer Banner"
+                    className="w-full max-h-20 object-contain"
+                  />
                 </div>
+              ) : (
+                profile.footerText && (
+                  <div className="mt-4 pt-3 border-t border-slate-100 text-center text-[10px] text-slate-500">
+                    {profile.footerText}
+                  </div>
+                )
               )}
             </div>
           </div>
