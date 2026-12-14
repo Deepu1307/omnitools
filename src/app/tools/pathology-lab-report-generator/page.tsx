@@ -196,7 +196,18 @@ export default function PathologyLabReportGeneratorPage() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 print:p-0 print:max-w-none print:m-0">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4;
+            margin: 0;
+          }
+          body {
+            background: #ffffff !important;
+          }
+        }
+      `}</style>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6 print:hidden">
         <BackToToolsLink className="" />
         <ShareToolButton toolName="Pathology Lab Report Generator" slug="pathology-lab-report-generator" />
@@ -545,7 +556,7 @@ export default function PathologyLabReportGeneratorPage() {
           </div>
 
           {/* Right: Live A4 Printable Report */}
-          <div className={`${showPreview ? 'lg:col-span-6 block' : 'hidden print:block'} bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:p-0`}>
+          <div className={`${showPreview ? 'lg:col-span-6 block' : 'hidden print:block'} bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 shadow-sm print:border-0 print:shadow-none print:rounded-none print:p-[14mm]`}>
             <div style={{ borderBottomColor: profile.accentColor }} className="border-b-2 pb-4 mb-4 flex justify-between items-start gap-4">
               <div className="flex items-start gap-3">
                 {profile.logoDataUrl && (
@@ -622,7 +633,7 @@ export default function PathologyLabReportGeneratorPage() {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 100% browser-generated
               </span>
-              <div className="text-right">
+              <div className="text-right ml-auto">
                 {profile.signatureDataUrl ? (
                   <img
                     src={profile.signatureDataUrl}
