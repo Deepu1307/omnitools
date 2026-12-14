@@ -791,6 +791,18 @@ export const TOOLS: Tool[] = [
     badge: 'Cardio & Pace',
   },
   {
+    id: 'heart-rate-zones-calculator',
+    name: 'Heart Rate Zones Calculator (Karvonen & Max HR)',
+    slug: 'heart-rate-zones-calculator',
+    category: 'health',
+    professions: ['doctors', 'motivators'],
+    description: 'Calculate your 5 heart rate training zones (Fat Burn, Aerobic, Threshold, VO2 Max) using Age, Resting HR, or custom Max HR.',
+    keywords: ['heart rate zones calculator', 'karvonen heart rate calculator', 'sykealueet laskuri', 'fat burn heart rate zone'],
+    icon: 'Heart',
+    isPopular: false,
+    badge: 'Cardio & HR',
+  },
+  {
     id: 'signature-maker',
     name: 'Online Signature Maker (Draw or Type PNG)',
     slug: 'signature-maker',
