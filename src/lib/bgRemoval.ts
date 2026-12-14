@@ -229,7 +229,7 @@ export function detectPhotoCardRect(img: ImageData): CropRect | null {
       const bh = maxY - minY + 1;
       const areaFrac = (bw * bh) / (sw * sh);
       const aspect = bw / Math.max(1, bh);
-      if (areaFrac < 0.025 || areaFrac > 0.85 || aspect < 0.45 || aspect > 1.7) continue;
+      if (areaFrac < 0.12 || areaFrac > 0.88 || aspect < 0.45 || aspect > 1.7) continue;
 
       const fillRatio = count / Math.max(1, bw * bh);
       const centerDistX = Math.abs((minX + maxX) / 2 / sw - 0.5);
@@ -359,9 +359,15 @@ export function computeCutoutMask(img: ImageData, opts: CutoutOptions): Uint8Arr
         }
       };
 
+      const topMidP = Math.floor(w / 2) * 4;
+      const botMidP = ((h - 1) * w + Math.floor(w / 2)) * 4;
+      const bottomMatchesTopFrame =
+        perceptualColorDist(data[topMidP], data[topMidP + 1], data[topMidP + 2], data[botMidP], data[botMidP + 1], data[botMidP + 2]) < 24 &&
+        lum[(h - 1) * w + Math.floor(w / 2)] > 195;
+
       for (let x = 0; x < w; x++) {
         seedOuter(x);
-        if (x < w * 0.14 || x > w * 0.86) seedOuter((h - 1) * w + x);
+        if (bottomMatchesTopFrame || x < w * 0.14 || x > w * 0.86) seedOuter((h - 1) * w + x);
       }
       for (let y = 0; y < h; y++) {
         seedOuter(y * w);
@@ -380,7 +386,7 @@ export function computeCutoutMask(img: ImageData, opts: CutoutOptions): Uint8Arr
           cx < stripX * 1.6 ||
           cx >= w - stripX * 1.6 ||
           cy < stripY * 1.6 ||
-          (cy >= h - stripY && (cx < w * 0.16 || cx > w * 0.84));
+          (cy >= h - stripY && (bottomMatchesTopFrame || cx < w * 0.16 || cx > w * 0.84));
         if (!inFrameZone) continue;
 
         const nbs = [cur - 1, cur + 1, cur - w, cur + w];
