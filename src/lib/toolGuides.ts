@@ -729,6 +729,24 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['pdf-base64-converter', 'image-base64-converter', 'jwt-debugger'],
   },
+  'pos-receipt-maker': {
+    summary:
+      'Create fast, authentic restaurant, cafe, and retail counter receipts with saved shop profile, auto-incrementing bill numbers, GST slab summaries (CGST/SGST), cash/return calculation, and adaptive 58mm/80mm/A5/A4 thermal printing or PDF export.',
+    steps: [
+      'Select your printer roll width (58mm, 80mm, A5, A4, or custom mm).',
+      'Enter your Shop/Restaurant Name, Address, GSTIN, and Phone once and click Save Shop Info.',
+      'Add line items with Price, Qty, and per-item GST % (0–28%).',
+      'Click Print or Save PDF matching your exact thermal paper width.',
+    ],
+    examples: [
+      {
+        title: 'Restaurants, Cafes & Retail Counters',
+        detail:
+          'Print authentic 80mm/58mm bills with Table No., Amount in Words, and GST Summary slabs without paying monthly POS software fees.',
+      },
+    ],
+    relatedSlugs: ['invoice-generator', 'gst-calculator', 'profit-margin-calculator'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

@@ -1138,6 +1138,18 @@ export const TOOLS: Tool[] = [
     isPopular: false,
     badge: '100KB Web Preset',
   },
+  {
+    id: 'pos-receipt-maker',
+    name: 'POS Receipt & Thermal Bill Maker (58mm/80mm)',
+    slug: 'pos-receipt-maker',
+    category: 'business',
+    professions: ['beauticians', 'drivers', 'finance'],
+    description: 'Fast restaurant & retail POS receipt maker with 58mm, 80mm, A5, A4, or custom print sizes, GST slab summary, saved shop profile, and PDF/Print.',
+    keywords: ['thermal receipt maker', 'restaurant pos bill generator', '80mm 58mm bill print', 'shop receipt pdf maker'],
+    icon: 'ReceiptIcon',
+    isPopular: true,
+    badge: '58mm • 80mm • A4',
+  },
 ];
 
 export interface CategoryHub {
@@ -1186,6 +1198,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
         'compress-image-to-20kb',
         'compress-image-to-50kb',
         'compress-image-to-100kb',
+        'pos-receipt-maker',
         'gst-calculator',
         'sip-calculator',
         'income-tax-calculator',
@@ -1268,6 +1281,7 @@ export const CATEGORY_HUBS: CategoryHub[] = [
         'loan-emi-calculator',
         'unlock-pdf',
         'protect-pdf',
+        'pos-receipt-maker',
       ].includes(t.id),
   },
 ];

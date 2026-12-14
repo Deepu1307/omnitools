@@ -1,0 +1,782 @@
+'use client';
+
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Receipt,
+  Plus,
+  Trash2,
+  Printer,
+  Download,
+  Save,
+  Check,
+  ShieldCheck,
+  RotateCcw,
+} from 'lucide-react';
+import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import BackToToolsLink from '@/components/BackToToolsLink';
+import ShareToolButton from '@/components/ShareToolButton';
+import AdBanner from '@/components/AdBanner';
+import ToolFaqSection from '@/components/ToolFaqSection';
+import { FilenameInput } from '@/components/OutputPreviewModal';
+
+type PaperPreset = '58mm' | '80mm' | 'a5' | 'a4' | 'custom';
+
+interface PosItem {
+  id: string;
+  name: string;
+  price: number;
+  qty: number;
+  gstPct: number;
+}
+
+interface ShopProfile {
+  shopName: string;
+  subtitle: string;
+  address: string;
+  gstin: string;
+  phone: string;
+  cashier: string;
+  footerNote: string;
+}
+
+const STORAGE_KEY = 'localkit_pos_shop_profile_v1';
+
+const DEFAULT_PROFILE: ShopProfile = {
+  shopName: 'Hotel The Crown Plaza',
+  subtitle: 'Family Restaurant',
+  address: 'Main Market Road, City Center',
+  gstin: '10AYQPS4153E1ZH',
+  phone: '9876543210, 9123456780',
+  cashier: 'Counter-1',
+  footerNote: 'Thank you! Visit Again',
+};
+
+const DEFAULT_ITEMS: PosItem[] = [
+  { id: '1', name: 'Veg Hakka Chowmein', price: 160, qty: 1, gstPct: 5 },
+  { id: '2', name: 'Water Bottle 1L', price: 20, qty: 1, gstPct: 0 },
+];
+
+const FAQS = [
+  {
+    q: 'Are GST Summary slabs (CGST / SGST) calculated automatically?',
+    a: 'Yes. Each item can have its own GST % (0%, 5%, 12%, 18%, 28%). The receipt automatically groups Sale Value, CGST, and SGST by tax slab just like standard POS billing software.',
+  },
+  {
+    q: 'Does my shop billing data go to any cloud server?',
+    a: 'Never. Everything runs locally in your browser with zero logins or monthly fees.',
+  },
+];
+
+function numberToWordsInr(amount: number): string {
+  const n = Math.round(amount);
+  if (n <= 0) return 'Rupees Zero Only';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Thirteen', 'Eighteen', 'Nineteen'];
+  ones[17] = 'Seventeen';
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+
+  const twoDigits = (x: number) =>
+    x < 20 ? ones[x] : `${tens[Math.floor(x / 10)]}${x % 10 ? ' ' + ones[x % 10] : ''}`;
+
+  const convert = (num: number): string => {
+    if (num < 100) return twoDigits(num);
+    if (num < 1000) return `${ones[Math.floor(num / 100)]} Hundred${num % 100 ? ' ' + convert(num % 100) : ''}`;
+    if (num < 100000) return `${convert(Math.floor(num / 1000))} Thousand${num % 1000 ? ' ' + convert(num % 1000) : ''}`;
+    if (num < 10000000) return `${convert(Math.floor(num / 100000))} Lakh${num % 100000 ? ' ' + convert(num % 100000) : ''}`;
+    return `${convert(Math.floor(num / 10000000))} Crore${num % 10000000 ? ' ' + convert(num % 10000000) : ''}`;
+  };
+
+  return `Rupees ${convert(n)} Only`;
+}
+
+export default function PosReceiptMakerPage() {
+  const [profile, setProfile] = useState<ShopProfile>(DEFAULT_PROFILE);
+  const [savedNotice, setSavedNotice] = useState(false);
+
+  const [billNo, setBillNo] = useState<string>('43001');
+  const [tableNo, setTableNo] = useState<string>('4');
+  const [billDateTime, setBillDateTime] = useState<string>('');
+  const [taxInclusive, setTaxInclusive] = useState<boolean>(true);
+  const [discount, setDiscount] = useState<number>(0);
+  const [received, setReceived] = useState<number>(200);
+  const [items, setItems] = useState<PosItem[]>(DEFAULT_ITEMS);
+
+  const [paperPreset, setPaperPreset] = useState<PaperPreset>('80mm');
+  const [customMm, setCustomMm] = useState<number>(72);
+  const [customFilename, setCustomFilename] = useState<string>('pos-bill-43001');
+
+  useEffect(() => {
+    const now = new Date();
+    const pad = (v: number) => String(v).padStart(2, '0');
+    const hrs = now.getHours();
+    const ampm = hrs >= 12 ? 'PM' : 'AM';
+    const h12 = hrs % 12 || 12;
+    setBillDateTime(
+      `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(h12)}:${pad(now.getMinutes())} ${ampm}`
+    );
+
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        setProfile((prev) => ({ ...prev, ...parsed }));
+      }
+    } catch (_) {}
+  }, []);
+
+  const saveShopProfile = () => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      setSavedNotice(true);
+      setTimeout(() => setSavedNotice(false), 1800);
+    } catch (_) {}
+  };
+
+  const paperWidthMm =
+    paperPreset === '58mm'
+      ? 58
+      : paperPreset === '80mm'
+      ? 80
+      : paperPreset === 'a5'
+      ? 148
+      : paperPreset === 'a4'
+      ? 210
+      : Math.max(48, Math.min(250, customMm));
+
+  const totals = useMemo(() => {
+    let totalQty = 0;
+    let netAmount = 0;
+    let totalCgst = 0;
+    let totalSgst = 0;
+
+    const slabMap = new Map<number, { saleValue: number; cgst: number; sgst: number }>();
+
+    items.forEach((it) => {
+      const lineGross = Math.max(0, it.price) * Math.max(0, it.qty);
+      totalQty += Math.max(0, it.qty);
+      const rate = Math.max(0, it.gstPct);
+
+      let saleVal = lineGross;
+      let taxVal = 0;
+      if (taxInclusive && rate > 0) {
+        saleVal = lineGross / (1 + rate / 100);
+        taxVal = lineGross - saleVal;
+      } else if (!taxInclusive && rate > 0) {
+        taxVal = (lineGross * rate) / 100;
+      }
+
+      const halfTax = taxVal / 2;
+      netAmount += taxInclusive ? lineGross : lineGross + taxVal;
+      totalCgst += halfTax;
+      totalSgst += halfTax;
+
+      const prev = slabMap.get(rate) || { saleValue: 0, cgst: 0, sgst: 0 };
+      prev.saleValue += saleVal;
+      prev.cgst += halfTax;
+      prev.sgst += halfTax;
+      slabMap.set(rate, prev);
+    });
+
+    const grandTotal = Math.max(0, netAmount - Math.max(0, discount));
+    const returnAmt = Math.max(0, received - grandTotal);
+    const slabs = Array.from(slabMap.entries()).sort((a, b) => a[0] - b[0]);
+
+    return { totalQty, netAmount, totalCgst, totalSgst, grandTotal, returnAmt, slabs };
+  }, [items, taxInclusive, discount, received]);
+
+  const addItem = () => {
+    setItems((prev) => [
+      ...prev,
+      { id: `${Date.now()}`, name: 'New Item', price: 50, qty: 1, gstPct: 5 },
+    ]);
+  };
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  const handleNewBill = () => {
+    const nextNum = (Number(billNo) || 43000) + 1;
+    setBillNo(String(nextNum));
+    setCustomFilename(`pos-bill-${nextNum}`);
+    setItems([{ id: `${Date.now()}`, name: '', price: 0, qty: 1, gstPct: 5 }]);
+    setDiscount(0);
+    setReceived(0);
+  };
+
+  const handleDownloadPdf = async () => {
+    const doc = await PDFDocument.create();
+    const ptPerMm = 2.83465;
+    const wPt = paperWidthMm * ptPerMm;
+    const estHeightPt = Math.max(320, 250 + items.length * 16 + totals.slabs.length * 14);
+    const page = doc.addPage([wPt, estHeightPt]);
+
+    const fontReg = await doc.embedFont(StandardFonts.Helvetica);
+    const fontBold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+    const isCompact = paperWidthMm <= 62;
+    const pad = isCompact ? 10 : 14;
+    const baseSize = isCompact ? 7.5 : paperWidthMm <= 85 ? 8.5 : 10;
+    let y = estHeightPt - pad - 10;
+
+    const drawCentered = (txt: string, size: number, bold = false) => {
+      if (!txt.trim()) return;
+      const f = bold ? fontBold : fontReg;
+      const tw = f.widthOfTextAtSize(txt, size);
+      page.drawText(txt, {
+        x: Math.max(pad, (wPt - tw) / 2),
+        y,
+        size,
+        font: f,
+        color: rgb(0.08, 0.08, 0.08),
+      });
+      y -= size + 3;
+    };
+
+    const drawLR = (left: string, right: string, size = baseSize, bold = false) => {
+      const f = bold ? fontBold : fontReg;
+      page.drawText(left, { x: pad, y, size, font: f, color: rgb(0.08, 0.08, 0.08) });
+      const rw = f.widthOfTextAtSize(right, size);
+      page.drawText(right, { x: Math.max(pad, wPt - pad - rw), y, size, font: f, color: rgb(0.08, 0.08, 0.08) });
+      y -= size + 3.5;
+    };
+
+    const drawLine = () => {
+      page.drawLine({
+        start: { x: pad, y: y + 2 },
+        end: { x: wPt - pad, y: y + 2 },
+        thickness: 0.6,
+        color: rgb(0.3, 0.3, 0.3),
+      });
+      y -= 6;
+    };
+
+    drawCentered(profile.shopName || 'Shop Name', baseSize + 3, true);
+    drawCentered(profile.subtitle, baseSize, false);
+    drawCentered(profile.address, baseSize - 0.5, false);
+    if (profile.gstin) drawCentered(`GST: ${profile.gstin}`, baseSize - 0.5, false);
+    if (profile.phone) drawCentered(`Mob: ${profile.phone}`, baseSize - 0.5, false);
+    drawLine();
+
+    drawLR('TAX INVOICE', `Bill No: ${billNo}`, baseSize, true);
+    drawLR(`Date: ${billDateTime}`, tableNo ? `Table: ${tableNo}` : '', baseSize - 0.5, false);
+    drawLine();
+
+    drawLR('Description', 'Price  Qty  Amt', baseSize - 0.5, true);
+    items.forEach((it) => {
+      const amt = (it.price * it.qty).toFixed(2);
+      const name = (it.name || 'Item').slice(0, isCompact ? 16 : 24);
+      drawLR(name, `${it.price.toFixed(0)} x${it.qty}  ${amt}`, baseSize - 0.5, false);
+    });
+    drawLine();
+
+    drawLR('Net Amount', totals.netAmount.toFixed(2), baseSize, false);
+    if (discount > 0) drawLR('Discount', `-${discount.toFixed(2)}`, baseSize, false);
+    drawLR('CGST', totals.totalCgst.toFixed(2), baseSize - 0.5, false);
+    drawLR('SGST', totals.totalSgst.toFixed(2), baseSize - 0.5, false);
+    drawLR(`Total (Qty: ${totals.totalQty})`, totals.grandTotal.toFixed(2), baseSize + 1.5, true);
+    drawCentered(numberToWordsInr(totals.grandTotal), baseSize - 1, false);
+    drawLine();
+
+    drawLR('GST %   Sale Value', 'CGST    SGST', baseSize - 1, true);
+    totals.slabs.forEach(([rate, s]) => {
+      drawLR(
+        `${rate.toFixed(2)}%   ${s.saleValue.toFixed(2)}`,
+        `${s.cgst.toFixed(2)}   ${s.sgst.toFixed(2)}`,
+        baseSize - 1,
+        false
+      );
+    });
+    drawLine();
+    drawLR(`Received: ${received.toFixed(2)}`, `Return: ${totals.returnAmt.toFixed(2)}`, baseSize - 0.5, false);
+    if (profile.cashier) drawCentered(`By: ${profile.cashier}`, baseSize - 1, false);
+    if (profile.footerNote) drawCentered(profile.footerNote, baseSize - 0.5, true);
+
+    const bytes = await doc.save();
+    const outBuf = new ArrayBuffer(bytes.length);
+    new Uint8Array(outBuf).set(bytes);
+    const blob = new Blob([outBuf], { type: 'application/pdf' });
+    const u = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = u;
+    a.download = `${(customFilename || `pos-bill-${billNo}`).trim()}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(u), 1000);
+  };
+
+  return (
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+      <style>{`
+        @media print {
+          body * { visibility: hidden !important; }
+          #pos-receipt-print-area, #pos-receipt-print-area * { visibility: visible !important; }
+          #pos-receipt-print-area {
+            position: fixed !important;
+            left: 0 !important;
+            top: 0 !important;
+            width: ${paperWidthMm}mm !important;
+            margin: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+          }
+          @page {
+            size: ${paperWidthMm}mm auto;
+            margin: 2mm;
+          }
+        }
+      `}</style>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-5 print:hidden">
+        <BackToToolsLink />
+        <ShareToolButton toolName="POS Receipt & Thermal Bill Maker" slug="pos-receipt-maker" />
+      </div>
+
+      <div className="text-center max-w-2xl mx-auto mb-7 print:hidden">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold mb-3">
+          <Receipt className="w-3.5 h-3.5" />
+          <span>58mm &amp; 80mm Thermal • A5 / A4 • Saved Shop Profile</span>
+        </div>
+        <h1 className="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+          POS Receipt &amp; Restaurant Thermal Bill Maker
+        </h1>
+        <p className="text-xs sm:text-sm text-slate-500 mt-2">
+          Simple counter billing for restaurants, cafes, and local shops—auto GST summary, table number, cash/return math, and adaptive thermal printer sizing.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left: Clean Fast Counter Form */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-5 print:hidden">
+          {/* Paper Size Selector */}
+          <div>
+            <label className="block text-xs font-bold text-slate-700 mb-2">
+              Printer / Paper Size
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ['58mm', '58mm Thermal (2")'],
+                  ['80mm', '80mm Thermal (3")'],
+                  ['a5', 'A5 Half Page'],
+                  ['a4', 'A4 Full Page'],
+                  ['custom', 'Custom mm'],
+                ] as [PaperPreset, string][]
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setPaperPreset(id)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
+                    paperPreset === id
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+              {paperPreset === 'custom' && (
+                <input
+                  type="number"
+                  min={48}
+                  max={250}
+                  value={customMm}
+                  onChange={(e) => setCustomMm(Math.max(48, Number(e.target.value) || 72))}
+                  aria-label="Custom paper width in mm"
+                  className="w-24 px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Shop Details (Saveable) */}
+          <div className="bg-slate-50 rounded-2xl p-4 border border-slate-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                Shop / Restaurant Details
+              </span>
+              <button
+                type="button"
+                onClick={saveShopProfile}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold"
+              >
+                {savedNotice ? <Check className="w-3 h-3 text-emerald-400" /> : <Save className="w-3 h-3" />}
+                <span>{savedNotice ? 'Saved!' : 'Save Shop Info'}</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <input
+                type="text"
+                value={profile.shopName}
+                onChange={(e) => setProfile({ ...profile, shopName: e.target.value })}
+                placeholder="Shop / Restaurant Name"
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
+              />
+              <input
+                type="text"
+                value={profile.subtitle}
+                onChange={(e) => setProfile({ ...profile, subtitle: e.target.value })}
+                placeholder="Subtitle (e.g. Family Restaurant)"
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+              />
+              <input
+                type="text"
+                value={profile.address}
+                onChange={(e) => setProfile({ ...profile, address: e.target.value })}
+                placeholder="Address"
+                className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+              />
+              <input
+                type="text"
+                value={profile.gstin}
+                onChange={(e) => setProfile({ ...profile, gstin: e.target.value })}
+                placeholder="GSTIN (Optional)"
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono font-semibold text-slate-800"
+              />
+              <input
+                type="text"
+                value={profile.phone}
+                onChange={(e) => setProfile({ ...profile, phone: e.target.value })}
+                placeholder="Phone / Mobile"
+                className="px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-slate-800"
+              />
+            </div>
+          </div>
+
+          {/* Bill Meta */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Bill No.</label>
+              <input
+                type="text"
+                value={billNo}
+                onChange={(e) => {
+                  setBillNo(e.target.value);
+                  setCustomFilename(`pos-bill-${e.target.value || 'receipt'}`);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Table / Token</label>
+              <input
+                type="text"
+                value={tableNo}
+                onChange={(e) => setTableNo(e.target.value)}
+                placeholder="e.g. 4"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Cashier / Counter</label>
+              <input
+                type="text"
+                value={profile.cashier}
+                onChange={(e) => setProfile({ ...profile, cashier: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+              />
+            </div>
+            <div className="flex items-end">
+              <label className="flex items-center gap-2 p-2 rounded-xl border border-slate-200 bg-slate-50 w-full cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={taxInclusive}
+                  onChange={(e) => setTaxInclusive(e.target.checked)}
+                  className="w-4 h-4 text-indigo-600 rounded"
+                />
+                <span className="text-[11px] font-bold text-slate-700">GST Included</span>
+              </label>
+            </div>
+          </div>
+
+          {/* Line Items */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                Bill Items ({items.length})
+              </span>
+              <button
+                type="button"
+                onClick={addItem}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Item</span>
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {items.map((it) => (
+                <div
+                  key={it.id}
+                  className="grid grid-cols-12 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200"
+                >
+                  <input
+                    type="text"
+                    value={it.name}
+                    onChange={(e) =>
+                      setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, name: e.target.value } : x)))
+                    }
+                    placeholder="Item name"
+                    className="col-span-12 sm:col-span-5 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={it.price}
+                    onChange={(e) =>
+                      setItems((prev) =>
+                        prev.map((x) => (x.id === it.id ? { ...x, price: Number(e.target.value) || 0 } : x))
+                      )
+                    }
+                    aria-label="Item price"
+                    className="col-span-4 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={it.qty}
+                    onChange={(e) =>
+                      setItems((prev) =>
+                        prev.map((x) => (x.id === it.id ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) } : x))
+                      )
+                    }
+                    aria-label="Item quantity"
+                    className="col-span-3 sm:col-span-2 px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  />
+                  <select
+                    value={it.gstPct}
+                    onChange={(e) =>
+                      setItems((prev) =>
+                        prev.map((x) => (x.id === it.id ? { ...x, gstPct: Number(e.target.value) } : x))
+                      )
+                    }
+                    aria-label="GST percentage"
+                    className="col-span-3 sm:col-span-2 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-bold text-slate-800"
+                  >
+                    <option value={0}>0% GST</option>
+                    <option value={5}>5% GST</option>
+                    <option value={12}>12% GST</option>
+                    <option value={18}>18% GST</option>
+                    <option value={28}>28% GST</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setItems((prev) => prev.filter((x) => x.id !== it.id))}
+                    aria-label="Delete item"
+                    className="col-span-2 sm:col-span-1 p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 flex justify-center"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Discount & Cash Tendered */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Discount (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={discount}
+                onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Cash / UPI Received (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={received}
+                onChange={(e) => setReceived(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-800"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">Footer Note</label>
+              <input
+                type="text"
+                value={profile.footerNote}
+                onChange={(e) => setProfile({ ...profile, footerNote: e.target.value })}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800"
+              />
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="pt-2 border-t border-slate-100 space-y-3">
+            <FilenameInput
+              value={customFilename}
+              onChange={setCustomFilename}
+              extension="pdf"
+            />
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleNewBill}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-bold text-slate-700"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>Next Bill</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+              >
+                <Printer className="w-4 h-4" />
+                <span>Print ({paperWidthMm}mm)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm"
+              >
+                <Download className="w-4 h-4" />
+                <span>Save PDF ({paperWidthMm}mm)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right: Adaptive Live Thermal / Paper Receipt Preview */}
+        <div className="lg:col-span-5 flex flex-col items-center bg-slate-100 rounded-2xl border border-slate-200 p-4 sm:p-6 overflow-x-auto">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-3 print:hidden">
+            Live {paperWidthMm}mm Print Preview
+          </p>
+
+          <div
+            id="pos-receipt-print-area"
+            style={{ width: `${Math.min(440, Math.max(220, paperWidthMm * 3.78))}px` }}
+            className={`bg-white text-slate-900 shadow-lg border border-slate-200 p-4 font-mono leading-snug ${
+              paperWidthMm <= 62 ? 'text-[10px]' : paperWidthMm <= 85 ? 'text-[11px]' : 'text-xs'
+            }`}
+          >
+            {/* Header */}
+            <div className="text-center border-b border-dashed border-slate-400 pb-2 mb-2">
+              <p className="font-extrabold text-sm tracking-tight">{profile.shopName || 'Shop Name'}</p>
+              {profile.subtitle && <p className="font-semibold">{profile.subtitle}</p>}
+              {profile.address && <p className="text-[10px] text-slate-700">{profile.address}</p>}
+              {profile.gstin && <p className="text-[10px] font-semibold">GST: {profile.gstin}</p>}
+              {profile.phone && <p className="text-[10px]">Mob: {profile.phone}</p>}
+            </div>
+
+            {/* Invoice Banner */}
+            <div className="flex items-center justify-between gap-2 mb-1.5">
+              <span className="bg-slate-900 text-white font-bold px-2 py-0.5 text-[10px]">
+                Tax Invoice
+              </span>
+              <span className="font-bold">Bill No. {billNo}</span>
+            </div>
+            <div className="flex justify-between text-[10px] border-b border-dashed border-slate-400 pb-2 mb-2">
+              <span>Date: {billDateTime}</span>
+              {tableNo && <span className="font-bold">Table: {tableNo}</span>}
+            </div>
+
+            {/* Items Table */}
+            <table className="w-full border-collapse mb-2">
+              <thead>
+                <tr className="border-b border-dashed border-slate-400 text-left font-bold">
+                  <th className="py-1">Description</th>
+                  <th className="py-1 text-right">Price</th>
+                  <th className="py-1 text-right">Qty</th>
+                  <th className="py-1 text-right">Amt</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((it) => (
+                  <tr key={it.id} className="align-top">
+                    <td className="py-0.5 pr-1">{it.name || 'Item'}</td>
+                    <td className="py-0.5 text-right">{it.price.toFixed(0)}</td>
+                    <td className="py-0.5 text-right">{it.qty}</td>
+                    <td className="py-0.5 text-right font-bold">{(it.price * it.qty).toFixed(2)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Totals */}
+            <div className="border-t border-dashed border-slate-400 pt-1.5 space-y-0.5">
+              <div className="flex justify-between">
+                <span>Net Amount</span>
+                <span className="font-bold">{totals.netAmount.toFixed(2)}</span>
+              </div>
+              {discount > 0 && (
+                <div className="flex justify-between">
+                  <span>Dis Amount</span>
+                  <span>-{discount.toFixed(2)}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-[10px]">
+                <span>CGST</span>
+                <span>{totals.totalCgst.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-[10px]">
+                <span>SGST</span>
+                <span>{totals.totalSgst.toFixed(2)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-b border-dashed border-slate-400 py-1.5 my-1 font-extrabold text-xs">
+                <span>
+                  Qty: <span className="bg-slate-900 text-white px-1.5 py-0.5">{totals.totalQty}</span> Total
+                </span>
+                <span>{totals.grandTotal.toFixed(2)}</span>
+              </div>
+              <p className="text-[10px] italic">{numberToWordsInr(totals.grandTotal)}</p>
+            </div>
+
+            {/* GST Summary */}
+            <div className="border-t border-dashed border-slate-400 mt-2 pt-1.5">
+              <p className="font-bold text-[10px] mb-1">GST Summary :</p>
+              <table className="w-full text-[10px] border-collapse">
+                <thead>
+                  <tr className="text-left border-b border-slate-300">
+                    <th>GST(%)</th>
+                    <th className="text-right">Sale Val</th>
+                    <th className="text-right">CGST</th>
+                    <th className="text-right">SGST</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {totals.slabs.map(([rate, s]) => (
+                    <tr key={rate}>
+                      <td>{rate.toFixed(2)}</td>
+                      <td className="text-right">{s.saleValue.toFixed(2)}</td>
+                      <td className="text-right">{s.cgst.toFixed(2)}</td>
+                      <td className="text-right">{s.sgst.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Cash & Footer */}
+            <div className="border-t border-dashed border-slate-400 mt-2 pt-1.5 text-[10px] space-y-1">
+              <div className="flex justify-between font-bold">
+                <span>Received: {received.toFixed(2)}</span>
+                <span>Return: {totals.returnAmt.toFixed(2)}</span>
+              </div>
+              {profile.cashier && <p className="text-center">Bill Generated By: {profile.cashier}</p>}
+              {profile.footerNote && <p className="text-center font-bold pt-1">{profile.footerNote}</p>}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-slate-500 mt-4 print:hidden">
+            <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>100% browser billing • Shop details saved locally</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="my-8 print:hidden">
+        <AdBanner slot="in-tool" />
+      </div>
+
+      <div className="print:hidden">
+        <ToolFaqSection faqs={FAQS} />
+      </div>
+    </div>
+  );
+}

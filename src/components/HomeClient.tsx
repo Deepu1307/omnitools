@@ -65,6 +65,7 @@ const POPULAR_WORKFLOW_ITEMS = [
   { href: '/tools/shipping-label-cropper', label: 'Flipkart / Meesho / Amazon Label Cropper' },
   { href: '/tools/text-to-handwriting', label: 'Text to Handwriting PDF' },
   { href: '/tools/protect-pdf', label: 'Protect PDF Password' },
+  { href: '/tools/pos-receipt-maker', label: 'POS Thermal Receipt (58mm/80mm)' },
   { href: '/tools/organize-crop-pdf', label: 'Organize & Crop PDF' },
   { href: '/tools/gif-compressor-discord', label: 'Discord GIF & Sticker Maker' },
   { href: '/tools/audio-merger-studio', label: 'Merge & Boost Audio EQ' },
