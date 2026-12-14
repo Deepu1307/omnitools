@@ -41,6 +41,16 @@ interface ShopProfile {
 }
 
 const STORAGE_KEY = 'localkit_pos_shop_profile_v3';
+const BILL_NO_STORAGE_KEY = 'localkit_pos_last_bill_no';
+
+function formatNowDateTime(): string {
+  const now = new Date();
+  const pad = (v: number) => String(v).padStart(2, '0');
+  const hrs = now.getHours();
+  const ampm = hrs >= 12 ? 'PM' : 'AM';
+  const h12 = hrs % 12 || 12;
+  return `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(h12)}:${pad(now.getMinutes())} ${ampm}`;
+}
 
 const DEFAULT_PROFILE: ShopProfile = {
   shopName: 'Maa Diagnostic Centre',
@@ -109,14 +119,10 @@ export default function PosReceiptMakerPage() {
   const [customFilename, setCustomFilename] = useState<string>('pos-bill-43001');
 
   useEffect(() => {
-    const now = new Date();
-    const pad = (v: number) => String(v).padStart(2, '0');
-    const hrs = now.getHours();
-    const ampm = hrs >= 12 ? 'PM' : 'AM';
-    const h12 = hrs % 12 || 12;
-    setBillDateTime(
-      `${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()} ${pad(h12)}:${pad(now.getMinutes())} ${ampm}`
-    );
+    setBillDateTime(formatNowDateTime());
+    const clockTimer = window.setInterval(() => {
+      setBillDateTime(formatNowDateTime());
+    }, 30_000);
 
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -124,7 +130,14 @@ export default function PosReceiptMakerPage() {
         const parsed = JSON.parse(raw);
         setProfile((prev) => ({ ...prev, ...parsed }));
       }
+      const savedBillNo = localStorage.getItem(BILL_NO_STORAGE_KEY);
+      if (savedBillNo) {
+        setBillNo(savedBillNo);
+        setCustomFilename(`pos-bill-${savedBillNo}`);
+      }
     } catch (_) {}
+
+    return () => window.clearInterval(clockTimer);
   }, []);
 
   const saveShopProfile = () => {
@@ -208,8 +221,13 @@ export default function PosReceiptMakerPage() {
 
   const handleNewBill = () => {
     const nextNum = (Number(billNo) || 43000) + 1;
-    setBillNo(String(nextNum));
-    setCustomFilename(`pos-bill-${nextNum}`);
+    const nextStr = String(nextNum);
+    setBillNo(nextStr);
+    setBillDateTime(formatNowDateTime());
+    setCustomFilename(`pos-bill-${nextStr}`);
+    try {
+      localStorage.setItem(BILL_NO_STORAGE_KEY, nextStr);
+    } catch (_) {}
     setItems([{ id: `${Date.now()}`, name: '', price: 0, qty: 1, gstPct: 5 }]);
     setDiscount(0);
     setReceived(0);
