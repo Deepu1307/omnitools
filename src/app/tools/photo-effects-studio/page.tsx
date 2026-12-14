@@ -359,7 +359,7 @@ export default function PhotoEffectsStudioPage() {
   const ext = outputFormat === 'image/jpeg' ? 'jpg' : outputFormat === 'image/webp' ? 'webp' : 'png';
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
         <BackToToolsLink />
         <ShareToolButton toolName="Photo Blur, Censor & Effects Studio" slug="photo-effects-studio" />

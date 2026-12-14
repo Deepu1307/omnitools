@@ -187,7 +187,7 @@ export default function HomeClient() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
       {/* Hero Section */}
       <div className="text-center max-w-3xl mx-auto pt-4 sm:pt-6 pb-8 sm:pb-10">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/80 mb-5 shadow-sm">

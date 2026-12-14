@@ -53,7 +53,7 @@ export default function Footer() {
     <footer className="border-t border-slate-200 bg-white mt-20">
       {/* Trust & Privacy Highlights */}
       <div className="border-b border-slate-100 py-8 bg-slate-50/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-center md:text-left">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-3 gap-6 text-center md:text-left">
           <div className="flex items-center justify-center md:justify-start gap-3">
             <div className="p-2.5 rounded-lg bg-emerald-100 text-emerald-700">
               <Lock className="w-5 h-5" />
@@ -85,7 +85,7 @@ export default function Footer() {
       </div>
 
       {/* Main Footer Links */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           <div className="md:col-span-1 space-y-3">
             <Link href="/" className="inline-block">

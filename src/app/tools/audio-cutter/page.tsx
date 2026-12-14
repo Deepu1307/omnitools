@@ -269,7 +269,7 @@ export default function AudioCutterPage() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-6">
         <BackToToolsLink className="" />
         <ShareToolButton toolName="Audio Cutter, Speed & Fade Trimmer" slug="audio-cutter" />

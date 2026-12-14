@@ -210,7 +210,7 @@ export default function AudioMergerStudioPage() {
   const estOutputBytes = Math.round((totalRawSec / Math.max(0.5, speed)) * 44100 * 2 * 2);
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
         <BackToToolsLink />
         <ShareToolButton toolName="Audio Merger, Volume Booster & EQ Studio" slug="audio-merger-studio" />
