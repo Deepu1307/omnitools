@@ -413,6 +413,18 @@ export const TOOLS: Tool[] = [
     badge: 'Popular',
   },
   {
+    id: 'clickable-photo-link-maker',
+    name: 'Clickable Photo Link & QR Overlay Maker',
+    slug: 'clickable-photo-link-maker',
+    category: 'media',
+    professions: ['beauticians', 'motivators', 'designers', 'real-estate'],
+    description: 'Stamp a scannable QR + URL banner on any social photo, export a clickable SVG (<a href>), or generate an Open Graph redirect card.',
+    keywords: ['add link to photo', 'clickable image link generator', 'photo with qr code link maker', 'clickable svg image'],
+    icon: 'Link2',
+    isPopular: false,
+    badge: 'Social Link',
+  },
+  {
     id: 'image-resizer',
     name: 'Image Resizer & Compressor',
     slug: 'image-resizer',

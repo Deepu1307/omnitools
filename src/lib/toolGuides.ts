@@ -810,6 +810,26 @@ export const CURATED_TOOL_GUIDES: Record<string, ToolGuideContent> = {
     ],
     relatedSlugs: ['pos-receipt-maker', 'invoice-generator', 'bmi-calculator'],
   },
+  'clickable-photo-link-maker': {
+    summary:
+      'Clickable Photo Link & QR Overlay Maker lets creators and businesses attach destination links to social photos—via scannable QR + CTA overlays for Instagram/WhatsApp Photos & Lens, clickable SVG (<a href>) exports for web/Notion/GitHub, and Open Graph redirect cards for X/Facebook/LinkedIn.',
+    steps: [
+      'Upload any JPG, PNG, or WebP photo or customize the sample banner.',
+      'Enter your Destination URL (link to redirect users to) and Call-to-Action label.',
+      'Download PNG (or Copy Photo) with an embedded QR + link pill, export Clickable SVG (<a href>), or copy the Open Graph Redirect HTML card.',
+    ],
+    examples: [
+      {
+        title: 'Instagram Stories, WhatsApp Status & Print Flyers',
+        detail: 'Viewers long-press or scan the embedded QR right on the photo via iPhone Photos or Google Lens to open your website.',
+      },
+      {
+        title: 'Clickable Social Previews & Web Images',
+        detail: 'Use the Clickable SVG (<a href>) or Open Graph Redirect HTML card when sharing as a clickable link across X, Facebook, LinkedIn, or WhatsApp.',
+      },
+    ],
+    relatedSlugs: ['qr-code-generator', 'whatsapp-link-generator', 'photo-collage-grid'],
+  },
 };
 
 export function resolveToolGuide(tool?: Tool, titleFallback = 'Tool'): {

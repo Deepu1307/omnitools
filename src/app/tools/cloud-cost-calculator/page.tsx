@@ -74,6 +74,8 @@ export default function CloudCostCalculatorPage() {
   const [logIngestGB, setLogIngestGB] = useState<number>(100);
   const [logRetentionDays, setLogRetentionDays] = useState<number>(30);
   const [horizonMonths, setHorizonMonths] = useState<1 | 12 | 36>(1);
+  const [vmVCpus, setVmVCpus] = useState<number>(4);
+  const [vmRamGb, setVmRamGb] = useState<number>(16);
   const [copiedMd, setCopiedMd] = useState(false);
   const [savedScenarios, setSavedScenarios] = useState<SavedScenario[]>([]);
 
@@ -585,6 +587,67 @@ export default function CloudCostCalculatorPage() {
               </tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      {/* Cloud Compute VM Cost Comparison (AWS EC2 / GCP / DigitalOcean / Hetzner) */}
+      <section className="mt-8 bg-white rounded-3xl border border-slate-200/90 p-5 sm:p-7 shadow-2xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-extrabold text-slate-900">
+              Cloud Compute VM Estimator (vCPU + RAM)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Compare on-demand monthly server cost across AWS EC2, Google Compute Engine, DigitalOcean, and Hetzner.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-700">
+            <label className="inline-flex items-center gap-1.5">
+              <span>vCPUs:</span>
+              <input
+                type="number"
+                min={1}
+                max={64}
+                value={vmVCpus}
+                onChange={(e) => setVmVCpus(Math.max(1, Math.min(64, Number(e.target.value) || 1)))}
+                className="w-16 px-2.5 py-1 rounded-lg border border-slate-300 font-mono text-slate-900"
+              />
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <span>RAM (GB):</span>
+              <input
+                type="number"
+                min={1}
+                max={256}
+                value={vmRamGb}
+                onChange={(e) => setVmRamGb(Math.max(1, Math.min(256, Number(e.target.value) || 1)))}
+                className="w-16 px-2.5 py-1 rounded-lg border border-slate-300 font-mono text-slate-900"
+              />
+            </label>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {[
+            { name: 'Hetzner Cloud', usd: vmVCpus * 1.65 + vmRamGb * 0.55, tag: 'Best Value EU/US' },
+            { name: 'DigitalOcean Droplet', usd: vmVCpus * 6.0 + vmRamGb * 3.0, tag: 'Predictable Tier' },
+            { name: 'AWS EC2 (On-Demand)', usd: vmVCpus * 15.2 + vmRamGb * 3.8, tag: 'General Purpose t3/m6i' },
+            { name: 'GCP Compute Engine', usd: vmVCpus * 14.8 + vmRamGb * 3.6, tag: 'N2 / E2 Standard' },
+          ].map((vm) => (
+            <div key={vm.name} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-600 block">
+                {vm.tag}
+              </span>
+              <h3 className="text-sm font-extrabold text-slate-900 mt-0.5">{vm.name}</h3>
+              <p className="text-xl font-black text-slate-900 mt-2">
+                {currSym}
+                {Math.round(vm.usd * mult).toLocaleString()}
+                <span className="text-xs font-semibold text-slate-400">
+                  {' '}/ {horizonMonths === 1 ? 'mo' : `${horizonMonths}m`}
+                </span>
+              </p>
+            </div>
+          ))}
         </div>
       </section>
 

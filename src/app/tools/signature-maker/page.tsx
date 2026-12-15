@@ -15,10 +15,14 @@ interface Stroke {
 }
 
 const FONT_STYLES = [
-  { id: 'script', label: 'Classic Script', css: 'italic 700 68px Georgia, "Times New Roman", serif' },
-  { id: 'editorial', label: 'Formal Serif', css: '600 60px "Palatino Linotype", Georgia, serif' },
-  { id: 'cursive', label: 'Brush Italic', css: 'italic 700 72px "Brush Script MT", "Segoe Script", cursive' },
-  { id: 'modern', label: 'Minimal Sans', css: 'italic 600 54px system-ui, -apple-system, sans-serif' },
+  { id: 'script', label: 'Classic Script', css: 'italic 700 68px Georgia, "Times New Roman", serif', previewClass: 'italic font-bold font-serif' },
+  { id: 'editorial', label: 'Formal Serif', css: '600 60px "Palatino Linotype", Georgia, serif', previewClass: 'font-semibold font-serif' },
+  { id: 'cursive', label: 'Brush Italic', css: 'italic 700 72px "Brush Script MT", "Segoe Script", cursive', previewClass: 'italic font-bold' },
+  { id: 'calligraphy', label: 'Calligraphy Flow', css: 'italic 600 74px "Caveat", "Dancing Script", cursive', previewClass: 'italic font-semibold' },
+  { id: 'royal', label: 'Executive Ink', css: 'italic 700 64px "Times New Roman", Georgia, serif', previewClass: 'italic font-bold font-serif tracking-wide' },
+  { id: 'modern', label: 'Minimal Sans', css: 'italic 600 54px system-ui, -apple-system, sans-serif', previewClass: 'italic font-semibold font-sans' },
+  { id: 'monogram', label: 'Bold Signature', css: '700 58px Impact, "Arial Black", sans-serif', previewClass: 'font-bold tracking-tight uppercase' },
+  { id: 'tech', label: 'Architectural Mono', css: '600 48px "Courier New", monospace', previewClass: 'font-semibold font-mono' },
 ];
 
 export default function SignatureMakerPage() {
@@ -345,25 +349,38 @@ export default function SignatureMakerPage() {
         </div>
 
         {mode === 'type' && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-3">
             <input
               type="text"
               value={typedName}
               onChange={(e) => setTypedName(e.target.value)}
-              placeholder="Type your full name"
-              className="px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
+              placeholder="Type your full name (preview 8 styles below)"
+              className="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-slate-900"
             />
-            <select
-              value={fontStyleId}
-              onChange={(e) => setFontStyleId(e.target.value)}
-              className="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-xs font-bold text-slate-800"
-            >
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {FONT_STYLES.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.label}
-                </option>
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setFontStyleId(f.id)}
+                  className={`p-3 rounded-xl border text-left transition-all ${
+                    fontStyleId === f.id
+                      ? 'border-indigo-600 bg-indigo-50/70 ring-1 ring-indigo-600'
+                      : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                  }`}
+                >
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1">
+                    {f.label}
+                  </span>
+                  <span
+                    style={{ color: inkColor }}
+                    className={`block text-lg truncate ${f.previewClass}`}
+                  >
+                    {typedName.trim() || 'Alex Morgan'}
+                  </span>
+                </button>
               ))}
-            </select>
+            </div>
           </div>
         )}
 

@@ -13,6 +13,10 @@ import {
   Users,
   Clock,
   Sparkles,
+  Image as ImageIcon,
+  Download,
+  Copy,
+  Check,
 } from 'lucide-react';
 import AdBanner from '@/components/AdBanner';
 import ToolFaqSection from '@/components/ToolFaqSection';
@@ -262,12 +266,129 @@ export default function AgeCalculatorPage() {
     setProfileLabel('');
   };
 
+  const [copiedImg, setCopiedImg] = useState(false);
+
+  const buildAgeCardBlob = async (): Promise<Blob | null> => {
+    if (!stats) return null;
+    const c = document.createElement('canvas');
+    c.width = 920;
+    c.height = 520;
+    const ctx = c.getContext('2d');
+    if (!ctx) return null;
+
+    const grad = ctx.createLinearGradient(0, 0, 920, 520);
+    grad.addColorStop(0, '#0f172a');
+    grad.addColorStop(0.55, '#312e81');
+    grad.addColorStop(1, '#4f46e5');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(0, 0, 920, 520, 28);
+    ctx.fill();
+
+    // Subtle card frame
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(24, 24, 872, 472, 20);
+    ctx.stroke();
+
+    // Header pill
+    ctx.fillStyle = 'rgba(255,255,255,0.12)';
+    ctx.beginPath();
+    ctx.roundRect(48, 48, 280, 34, 17);
+    ctx.fill();
+    ctx.fillStyle = '#c7d2fe';
+    ctx.font = 'bold 14px Inter, system-ui, sans-serif';
+    ctx.fillText('CHRONOLOGICAL AGE MILESTONE', 68, 70);
+
+    ctx.fillStyle = '#e0e7ff';
+    ctx.font = '600 15px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Born ${birthDate}`, 872, 70);
+
+    // Hero Age
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 72px Inter, system-ui, sans-serif';
+    ctx.fillText(`${stats.years} yrs • ${stats.months} mos • ${stats.days} days`, 48, 170);
+
+    ctx.fillStyle = '#a5b4fc';
+    ctx.font = '600 22px Inter, system-ui, sans-serif';
+    ctx.fillText(
+      `Next birthday in ${stats.daysUntilNextBday} days • Born on a ${stats.birthDayOfWeek} • Zodiac: ${stats.zodiac}`,
+      48,
+      218
+    );
+
+    // 3 Stat Tiles
+    const tiles = [
+      { label: 'TOTAL DAYS LIVED', val: stats.totalDays.toLocaleString() },
+      { label: 'TOTAL HOURS LIVED', val: stats.totalHours.toLocaleString() },
+      { label: 'LIVE SECONDS', val: stats.totalSeconds.toLocaleString() },
+    ];
+    tiles.forEach((tile, idx) => {
+      const tx = 48 + idx * 282;
+      const ty = 266;
+      ctx.fillStyle = 'rgba(255,255,255,0.09)';
+      ctx.beginPath();
+      ctx.roundRect(tx, ty, 264, 128, 16);
+      ctx.fill();
+
+      ctx.fillStyle = '#c7d2fe';
+      ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+      ctx.fillText(tile.label, tx + 20, ty + 36);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '900 32px Inter, system-ui, sans-serif';
+      ctx.fillText(tile.val, tx + 20, ty + 88);
+    });
+
+    // Footer branding
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 15px Inter, system-ui, sans-serif';
+    ctx.fillText('Generated privately on LocalKit.online/tools/age-calculator', 48, 456);
+
+    return new Promise((resolve) => c.toBlob((blob) => resolve(blob), 'image/png'));
+  };
+
   const handleCopySummary = () => {
     if (!stats) return;
     const text = `I am ${stats.years} years, ${stats.months} months, and ${stats.days} days old (${stats.totalDays.toLocaleString()} days / ${stats.totalSeconds.toLocaleString()} seconds)! Calculated on LocalKit.online`;
     navigator.clipboard.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleCopyAgeImage = async () => {
+    const blob = await buildAgeCardBlob();
+    if (!blob) return;
+    try {
+      if (typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setCopiedImg(true);
+        setTimeout(() => setCopiedImg(false), 2500);
+        return;
+      }
+    } catch {
+      // fallback to download if clipboard image write is blocked
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `age-milestone-${stats?.years || 0}yrs.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const handleDownloadAgeImage = async () => {
+    const blob = await buildAgeCardBlob();
+    if (!blob) return;
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `age-milestone-${stats?.years || 0}yrs.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -285,13 +406,32 @@ export default function AgeCalculatorPage() {
           </p>
         </div>
         {stats && mode === 'single' && (
-          <button
-            onClick={handleCopySummary}
-            className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors self-start"
-          >
-            <Share2 className="w-4 h-4" />
-            <span>{copied ? 'Copied!' : 'Share Age Card'}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2 self-start">
+            <button
+              type="button"
+              onClick={handleCopyAgeImage}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-indigo-600 text-white hover:bg-indigo-500 shadow-sm transition-colors"
+            >
+              {copiedImg ? <Check className="w-4 h-4" /> : <ImageIcon className="w-4 h-4" />}
+              <span>{copiedImg ? 'Copied Card Image!' : 'Copy Image Card'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDownloadAgeImage}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition-colors"
+            >
+              <Download className="w-4 h-4" />
+              <span>Save PNG</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCopySummary}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{copied ? 'Copied Text!' : 'Copy Text'}</span>
+            </button>
+          </div>
         )}
       </div>
 

@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import BackToToolsLink from '@/components/BackToToolsLink';
 import ShareToolButton from '@/components/ShareToolButton';
 import AdBanner from '@/components/AdBanner';
-import { Moon, Sun, ShieldCheck, Clock } from 'lucide-react';
+import { Moon, Sun, ShieldCheck, Clock, Copy, Check, Coffee } from 'lucide-react';
 
 function formatTime12(totalMinutes: number): string {
   const m = ((totalMinutes % 1440) + 1440) % 1440;
@@ -19,6 +19,16 @@ export default function SleepCalculatorPage() {
   const [mode, setMode] = useState<'wake' | 'bed'>('wake');
   const [timeStr, setTimeStr] = useState<string>('07:00');
   const [latencyMin, setLatencyMin] = useState<number>(15);
+  const [copiedSchedule, setCopiedSchedule] = useState<boolean>(false);
+
+  const nowNaps = useMemo(() => {
+    const now = new Date();
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+    return [
+      { label: '20-min Power Nap', wake: formatTime12(nowMin + 20 + latencyMin), note: 'Alertness boost, no grogginess' },
+      { label: '90-min Full Cycle', wake: formatTime12(nowMin + 90 + latencyMin), note: 'Complete REM + deep recovery' },
+    ];
+  }, [latencyMin]);
 
   const cycles = useMemo(() => {
     const [hh, mm] = timeStr.split(':').map((n) => parseInt(n, 10) || 0);
@@ -142,13 +152,28 @@ export default function SleepCalculatorPage() {
         </div>
 
         <div className="md:col-span-7 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 rounded-2xl p-6 text-white shadow-lg space-y-4">
-          <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-indigo-300 block">
-              {mode === 'wake' ? 'Best Times to Go to Bed' : 'Best Times to Wake Up'}
-            </span>
-            <p className="text-xs text-slate-300 mt-0.5">
-              Includes {latencyMin} minutes to fall asleep + complete 90-minute cycles.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span className="text-xs font-bold uppercase tracking-wider text-indigo-300 block">
+                {mode === 'wake' ? 'Best Times to Go to Bed' : 'Best Times to Wake Up'}
+              </span>
+              <p className="text-xs text-slate-300 mt-0.5">
+                Includes {latencyMin} minutes to fall asleep + complete 90-minute cycles.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                const txt = cycles.map((c) => `${c.timeLabel} (${c.hours}h / ${c.count} cycles)`).join('\n');
+                navigator.clipboard.writeText(txt);
+                setCopiedSchedule(true);
+                setTimeout(() => setCopiedSchedule(false), 2000);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white"
+            >
+              {copiedSchedule ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+              <span>{copiedSchedule ? 'Copied!' : 'Copy Times'}</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -163,6 +188,20 @@ export default function SleepCalculatorPage() {
                 <p className="text-xs text-slate-300">
                   {c.hours} hrs sleep • <span className="font-semibold text-white">{c.quality}</span>
                 </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-white/10">
+            {nowNaps.map((nap) => (
+              <div key={nap.label} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[11px] font-bold text-indigo-300 inline-flex items-center gap-1">
+                    <Coffee className="w-3 h-3" /> {nap.label}
+                  </span>
+                  <p className="text-[11px] text-slate-400">{nap.note}</p>
+                </div>
+                <span className="text-sm font-black text-white shrink-0">{nap.wake}</span>
               </div>
             ))}
           </div>
