@@ -17,6 +17,8 @@ import {
   FileCode,
   ShieldCheck,
   ExternalLink,
+  EyeOff,
+  Globe,
 } from 'lucide-react';
 
 const FAQS = [
@@ -54,9 +56,15 @@ export default function ClickablePhotoLinkMakerPage() {
   const [targetUrl, setTargetUrl] = useState<string>('https://localkit.online');
   const [ctaLabel, setCtaLabel] = useState<string>('Tap / Scan to Open Link');
   const [cardTitle, setCardTitle] = useState<string>('Check Out Our New Launch');
-  const [badgePos, setBadgePos] = useState<'bottom-bar' | 'bottom-right' | 'bottom-left'>('bottom-bar');
+  const [badgePos, setBadgePos] = useState<'none' | 'qr-only' | 'bottom-bar' | 'bottom-right' | 'bottom-left'>('none');
   const [copiedHtml, setCopiedHtml] = useState(false);
   const [copiedImg, setCopiedImg] = useState(false);
+
+  const normalizedUrl = (() => {
+    const raw = targetUrl.trim();
+    if (!raw) return 'https://localkit.online';
+    return /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  })();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const loadedImgRef = useRef<HTMLImageElement | null>(null);
@@ -80,7 +88,9 @@ export default function ClickablePhotoLinkMakerPage() {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(img, 0, 0, w, h);
 
-    const safeUrl = targetUrl.trim() || 'https://localkit.online';
+    if (badgePos === 'none') return;
+
+    const safeUrl = normalizedUrl;
     const qrSize = Math.max(84, Math.round(Math.min(w, h) * 0.16));
     const qrCanvas = document.createElement('canvas');
     await QRCode.toCanvas(qrCanvas, safeUrl, {
@@ -91,7 +101,13 @@ export default function ClickablePhotoLinkMakerPage() {
 
     const pad = Math.max(14, Math.round(w * 0.025));
 
-    if (badgePos === 'bottom-bar') {
+    if (badgePos === 'qr-only') {
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.roundRect(w - qrSize - pad - 6, h - qrSize - pad - 6, qrSize + 12, qrSize + 12, 12);
+      ctx.fill();
+      ctx.drawImage(qrCanvas, w - qrSize - pad, h - qrSize - pad, qrSize, qrSize);
+    } else if (badgePos === 'bottom-bar') {
       const barH = qrSize + pad * 1.4;
       ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
       ctx.fillRect(0, h - barH, w, barH);
@@ -130,7 +146,7 @@ export default function ClickablePhotoLinkMakerPage() {
       ctx.font = `600 ${Math.max(10, Math.round(w * 0.014))}px Inter, system-ui, sans-serif`;
       ctx.fillText(safeUrl.replace(/^https?:\/\//, '').slice(0, 28), bx + qrSize + 20, by + boxH / 2 + 16);
     }
-  }, [targetUrl, ctaLabel, badgePos]);
+  }, [normalizedUrl, ctaLabel, badgePos]);
 
   useEffect(() => {
     if (!imageSrc) return;
@@ -181,10 +197,10 @@ export default function ClickablePhotoLinkMakerPage() {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const pngDataUrl = canvas.toDataURL('image/png');
-    const safeUrl = (targetUrl.trim() || 'https://localkit.online').replace(/"/g, '&quot;');
+    const safeUrl = normalizedUrl.replace(/"/g, '&quot;');
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 ${canvas.width} ${canvas.height}" width="${canvas.width}" height="${canvas.height}">
   <a xlink:href="${safeUrl}" href="${safeUrl}" target="_blank">
-    <image width="${canvas.width}" height="${canvas.height}" xlink:href="${pngDataUrl}" href="${pngDataUrl}" />
+    <image width="${canvas.width}" height="${canvas.height}" xlink:href="${pngDataUrl}" href="${pngDataUrl}" style="cursor:pointer" />
   </a>
 </svg>`;
     const blob = new Blob([svg], { type: 'image/svg+xml' });
@@ -196,6 +212,37 @@ export default function ClickablePhotoLinkMakerPage() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  const downloadClickableHtmlPage = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const pngDataUrl = canvas.toDataURL('image/png');
+    const safeUrl = normalizedUrl.replace(/"/g, '&quot;');
+    const safeTitle = cardTitle.trim().replace(/</g, '&lt;').replace(/>/g, '&gt;') || 'Tap Photo to Open Link';
+    const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>${safeTitle}</title>
+  <meta property="og:title" content="${safeTitle}" />
+  <meta property="og:description" content="Tap photo to open ${safeUrl}" />
+  <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0f172a;font-family:system-ui,sans-serif;padding:16px}a{display:block;max-width:900px;width:100%;border-radius:16px;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.45)}img{display:block;width:100%;height:auto}</style>
+</head>
+<body>
+  <a href="${safeUrl}" title="Tap photo to open ${safeUrl}">
+    <img src="${pngDataUrl}" alt="${safeTitle}" />
+  </a>
+</body>
+</html>`;
+    const blob = new Blob([html], { type: 'text/html' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'clickable-photo-page.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const ogHtml = `<!DOCTYPE html>
 <html>
 <head>
@@ -203,13 +250,13 @@ export default function ClickablePhotoLinkMakerPage() {
   <title>${cardTitle}</title>
   <meta property="og:type" content="website" />
   <meta property="og:title" content="${cardTitle}" />
-  <meta property="og:description" content="${ctaLabel} — ${targetUrl}" />
+  <meta property="og:description" content="${ctaLabel} — ${normalizedUrl}" />
   <meta property="og:image" content="YOUR_HOSTED_IMAGE_URL.png" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta http-equiv="refresh" content="0; url=${targetUrl}" />
+  <meta http-equiv="refresh" content="0; url=${normalizedUrl}" />
 </head>
 <body>
-  <p>Redirecting to <a href="${targetUrl}">${targetUrl}</a>...</p>
+  <p>Redirecting to <a href="${normalizedUrl}">${normalizedUrl}</a>...</p>
 </body>
 </html>`;
 
@@ -272,58 +319,69 @@ export default function ClickablePhotoLinkMakerPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1.5">QR + Link Overlay Style</label>
-            <div className="grid grid-cols-3 gap-2">
+            <label className="block text-xs font-bold text-slate-700 mb-1.5">Photo Bar / QR Overlay Option</label>
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
+                  ['none', 'Hide Bar (Clean Photo)'],
+                  ['qr-only', 'Corner QR Only'],
                   ['bottom-bar', 'Full Bar'],
-                  ['bottom-right', 'Bottom Right'],
-                  ['bottom-left', 'Bottom Left'],
+                  ['bottom-right', 'Right Pill'],
+                  ['bottom-left', 'Left Pill'],
                 ] as const
               ).map(([id, label]) => (
                 <button
                   key={id}
                   type="button"
                   onClick={() => setBadgePos(id)}
-                  className={`py-2 px-2 rounded-xl border text-xs font-bold ${
+                  className={`py-1.5 px-2.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1 ${
                     badgePos === id
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  {label}
+                  {id === 'none' && <EyeOff className="w-3 h-3" />}
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
           </div>
 
           <div className="pt-2 space-y-2 border-t border-slate-100">
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={downloadPng}
-                className="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
-              >
-                <Download className="w-4 h-4" />
-                <span>Download PNG</span>
-              </button>
-              <button
-                type="button"
-                onClick={copyCompositePng}
-                className="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center justify-center gap-1.5"
-              >
-                {copiedImg ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedImg ? 'Copied PNG!' : 'Copy Photo'}</span>
-              </button>
-            </div>
             <button
               type="button"
               onClick={downloadClickableSvg}
               className="w-full py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
             >
               <FileCode className="w-4 h-4" />
-              <span>Download Clickable SVG (&lt;a href&gt; Redirect)</span>
+              <span>Download Clickable SVG (Tap Photo → Opens Link)</span>
             </button>
+            <button
+              type="button"
+              onClick={downloadClickableHtmlPage}
+              className="w-full py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5"
+            >
+              <Globe className="w-4 h-4" />
+              <span>Download Clickable Photo Page (HTML)</span>
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={downloadPng}
+                className="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                <Download className="w-4 h-4" />
+                <span>Save PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={copyCompositePng}
+                className="py-2 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700 text-xs font-bold inline-flex items-center justify-center gap-1.5"
+              >
+                {copiedImg ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedImg ? 'Copied PNG!' : 'Copy Photo'}</span>
+              </button>
+            </div>
           </div>
 
           {/* Open Graph Social Redirect HTML Card */}
@@ -354,7 +412,7 @@ export default function ClickablePhotoLinkMakerPage() {
               className="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800"
             />
             <p className="text-[11px] text-slate-500 leading-relaxed">
-              Upload this tiny HTML file anywhere (Vercel, Netlify, GitHub Pages) to get a rich clickable social card that opens <strong>{targetUrl}</strong> on tap!
+              Upload this tiny HTML file anywhere (Vercel, Netlify, GitHub Pages) to get a rich clickable social card that opens <strong>{normalizedUrl}</strong> on tap!
             </p>
           </div>
         </div>
@@ -364,10 +422,10 @@ export default function ClickablePhotoLinkMakerPage() {
           <div className="w-full flex items-center justify-between text-xs font-bold text-slate-500">
             <span className="inline-flex items-center gap-1.5">
               <QrCode className="w-4 h-4 text-indigo-600" />
-              Live Photo + Embedded QR Link Preview
+              Tappable Photo Preview (Click / Tap photo to redirect!)
             </span>
             <a
-              href={targetUrl || '#'}
+              href={normalizedUrl}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-indigo-600 hover:underline"
@@ -376,10 +434,24 @@ export default function ClickablePhotoLinkMakerPage() {
               <ExternalLink className="w-3 h-3" />
             </a>
           </div>
-          <canvas ref={canvasRef} className="max-w-full max-h-[540px] rounded-xl shadow-md bg-white" />
-          <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-            <span>Note: JPG/PNG photos use the embedded QR code (scannable via iPhone Photos/Lens); Clickable SVG &amp; OG HTML redirect directly on tap.</span>
+          <a
+            href={normalizedUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`Click or tap photo to open ${normalizedUrl}`}
+            className="block relative group cursor-pointer rounded-xl overflow-hidden shadow-md"
+          >
+            <canvas ref={canvasRef} className="max-w-full max-h-[540px] bg-white block" />
+            <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-slate-900/80 text-white text-[11px] font-bold opacity-90 group-hover:opacity-100 transition-opacity inline-flex items-center gap-1">
+              <span>Tap photo → {normalizedUrl.replace(/^https?:\/\//, '').slice(0, 28)}</span>
+              <ExternalLink className="w-3 h-3" />
+            </span>
+          </a>
+          <p className="text-[11px] text-slate-500 flex items-center gap-1.5 text-center">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+            <span>
+              Even with <strong>Hide Bar (Clean Photo)</strong> active, tapping this preview, the exported <strong>Clickable SVG</strong>, or the <strong>HTML Photo Page</strong> opens <strong>{normalizedUrl}</strong> directly! (Note: Raw JPG/PNG files cannot execute redirects in WhatsApp/Instagram.)
+            </span>
           </p>
         </div>
       </div>
