@@ -386,7 +386,7 @@ export function computeCutoutMask(img: ImageData, opts: CutoutOptions): Uint8Arr
           cx < stripX * 1.6 ||
           cx >= w - stripX * 1.6 ||
           cy < stripY * 1.6 ||
-          (cy >= h - stripY && (bottomMatchesTopFrame || cx < w * 0.16 || cx > w * 0.84));
+          (cy >= h - stripY * 1.6 && (bottomMatchesTopFrame || cx < w * 0.16 || cx > w * 0.84));
         if (!inFrameZone) continue;
 
         const nbs = [cur - 1, cur + 1, cur - w, cur + w];
